@@ -115,8 +115,17 @@ wrong) and add it to the ledger. A finding in an unrelated file (Setup 3) is rep
 Fix every blocking finding and every nit, each with the smallest change that resolves it. Record any fix
 that touches permissions, access control or visibility, from this step, Check or Final verification, in
 the ledger for item 4. No optional extras from the reviewer's Recommendations, no drive-by refactors.
-If blocking findings were fixed and Step 4 did not decide to stop, start round N+1, whose Simplify and
-Check cover these fixes before they are reviewed.
+If blocking findings were fixed and Step 4 did not decide to stop, round N+1 follows, whose Simplify and
+Check cover these fixes before they are reviewed. It runs in a fresh session (Step 6).
+
+### 6. Hand off
+Between every two rounds, run `amit-mizrachi:next-prompt` instead of starting round N+1 here, so each
+round starts with a clean context. First write the ledger: round N's fixes, and "round N+1, step
+Simplify, handed off". The prompt names the ledger path, this skill, the round to start, the base SHA,
+any review still running (its run id or session id) and the gotchas this session hit; it tells the new
+session to resume from the ledger, not to run Setup again. Once the agent is launched, this session
+stops working on the loop: two sessions never fix the same tree. A user who asked for the whole loop in
+one session skips this step. Not after the last round: Final verification and the report run here.
 
 ## Stop conditions
 
