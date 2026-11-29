@@ -711,7 +711,7 @@ interview plus a brief approval. The user invokes these skills to walk away. Eve
 kickoff is a run that has not started when they come back.
 
 **Rule.** From invocation on, neither skill calls `AskUserQuestion` or asks in text. Each setting
-comes from the invocation or a default (`auto`, no test session, Standard depth, the fitting
+comes from the invocation or a default (`auto`, a test session walked in the default dev env, Standard depth, the fitting
 connectors read only, autonomous mode). Every call that would have been a question is written
 under `Decided without asking` (night-sprint `LOG.md`, night-marathon `BRIEF.md`) and named in
 the kickoff summary, so the user can stop the run and re-invoke with the setting named.

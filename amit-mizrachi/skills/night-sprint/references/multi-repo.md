@@ -20,7 +20,7 @@ gets `state/T<NN>.repo` holding that key. Settle the key from, in order:
 
 A ticket that names several repos (`[all three]`) is two cases. **It only verifies** (boots the
 stack, walks a path, writes results into the PRs): it is the golden path, not a ticket - fold it
-into PLAN.md section 4 and the TEST session, and turn a test session on if the invocation set
+into PLAN.md section 4 and the TEST session, and keep the test session on even if the invocation set
 none. **It writes code in several repos**: split it at kickoff into one ticket per repo, keeping
 its edges (the parts block whatever it blocked, and the consumer side blocks on the provider
 side). Log either call.

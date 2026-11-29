@@ -48,7 +48,7 @@ Read <NS_DIR>/SKILL.md and follow it as the conductor, with these settings alrea
 - **approval: delegated.** night-marathon asks <USER> nothing, and neither do you. Kickoff step 1 is answered (below) and step 2's tickets exist in <WS>/build/tickets/. Do not ask.
 - **permission: auto.**
 - **speed: <SPEED>, parallel: <MAX_PARALLEL>.** Write `BLITZ=<BLITZ>` and `MAX_PARALLEL=<MAX_PARALLEL>` into the build sprint's facts.env. With `BLITZ=1` this is a blitz sprint: follow the skill's blitz wiring (every ticket queued with its real blockers) and its "Blitz mode" section.
-- **test: <BUILD_TEST>.** If it names a dev stack, find the repo's dev-environment skill and its boot command yourself and write both into PLAN.md.
+- **test: <BUILD_TEST>, env: <BUILD_ENV>.** `default` means night-sprint picks the dev env its usual way (an instruction-file line, else its default). Follow its dev env step at kickoff.
 - **Workspace: <WS>/build**, not `~/.claude/night-sprint/<SLUG>/`. Claude Code guards writes under `~/.claude`, and this conductor is a background session that cannot answer that prompt.
 - **SLUG=<SLUG>**, `REPO_PATH=<REPO_PATH>`, `BASE=<BASE>`. The worktree and the branch are night-sprint's usual ones.
 - **The review cadence**: decide it yourself per the skill's rules, and say which in LOG.md. Every review is one `deep-review` run; there are no lanes to pick.

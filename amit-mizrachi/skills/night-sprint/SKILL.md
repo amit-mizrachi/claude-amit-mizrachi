@@ -13,8 +13,11 @@ description: >-
   at checkpoints, runs every checkpoint review ASYNC (it reads a snapshot while the next ticket
   keeps building, and nothing waits for it) and fixes every finding of the night once, at the end,
   with every review run by ONE deep-review reviewer (`deep-review` ships in this plugin) unless the
-  invocation or an AGENTS.md line names a roster of reviewers to run side by side, optionally
-  runs a test session that boots the stack or runs evals, and ends with the PR ready for review plus
+  invocation or an AGENTS.md line names a roster of reviewers to run side by side, runs a
+  test session by default that walks the feature in the sprint's dev env (a pluggable choice: a
+  Shapes cloud box by default for Shapes repos, the laptop stack elsewhere, or any env doc an
+  instruction-file line names), records screenshots and a video into one Artifact, and leaves the
+  env up for the user, and ends with the PR ready for review plus
   an ASYNC CI ticket: a session the runner launches, revives and closes like any other, that fixes
   what CI finds red in its own tree while the tester runs beside it and the morning report is
   written without waiting for it. Last, an ASYNC RETRO ticket runs `/amit-mizrachi:retro` over the
@@ -23,7 +26,7 @@ description: >-
   instead of a PR. Use when the user says "night sprint", "sprint this feature", "build this
   overnight", "run this while I sleep", "ticket after ticket", "blitz", or wants a feature taken end
   to end unattended in a single PR.
-argument-hint: "<feature | spec path | ticket dir | issue URL> [speed: serial|blitz] [parallel: <n>] [test: none|dev-stack|evals|<command>] [permission: auto|<mode>] [approval: delegated] [retro: on|none] [mode: research]"
+argument-hint: "<feature | spec path | ticket dir | issue URL> [speed: serial|blitz] [parallel: <n>] [test: walk|none|evals|<command>] [env: cloud-box|local-stack|none|<env doc path>] [permission: auto|<mode>] [approval: delegated] [retro: on|none] [mode: research]"
 ---
 
 # Night Sprint
@@ -124,17 +127,26 @@ Decide that deliberately rather than discovering it in the morning.
      one-time interactive disclaimer nobody can accept for the user: if the invocation names it
      and `T01` then stalls on that disclaimer, switch `PERMISSION_MODE` to `auto`, relaunch, and
      log the switch.
-   - **Test session**: `test: none|dev-stack|evals|<cmd>` from the invocation, else **`none`**.
-     For the stack, find your repo's dev-environment skill and its boot command yourself and
-     write both into `PLAN.md`; if you cannot find them, fall back to `none` and log it.
-     **Look for a stack that is already up** before anything plans to boot one: `keep-stack.sh
-     list` in this workspace AND in any earlier sprint's workspace on the same branch (a
-     follow-up sprint), plus the stack the user left running (its health URL answers). Write it
-     into PLAN.md's `Stacks already up` row - name, health URL, the tree it serves, log, stop
-     command - with the services that do NOT hot-reload. Every session then reuses it (pull in
-     place, hot reload, restart one service at most); no ticket you write says "restart the
-     stack" or "rebuild the env". A follow-up sprint's verify ticket that rebuilt a healthy
-     stack twice cost about 20 minutes of boots on 2026-11-19 and inflated every measurement.
+   - **Test session - ON by default.** `test:` from the invocation, else a `night-sprint test:`
+     line in the instruction files (same files and order as the dev env below), else **`walk`**.
+     `walk` walks the golden path in the dev env, records it and publishes one Artifact
+     (test-prompt mode W). `none` turns the session off. `evals` and `<cmd>` are modes B and C;
+     they still publish the report Artifact. Old values still work: `box` = `walk` + `env:
+     cloud-box`, `local` and `dev-stack` = `walk` + `env: local-stack`.
+   - **Dev env - one per sprint, pluggable** (`references/dev-envs/README.md`). `env:` from the
+     invocation, else a `night-sprint dev env: <name | path>` line in `~/AGENTS.md`,
+     `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, then the repo's `AGENTS.md` / `CLAUDE.md`, else
+     the default: **`cloud-box`** when a sprint repo is `dreamteamapp/shapes-platform` or
+     `dreamteamapp/shapes-machina`, else **`local-stack`**. A name is a built-in doc in
+     `references/dev-envs/`; a path is the user's own env doc, written to the contract in that
+     README. Run the env's `Preflight` now and fall back down `cloud-box` -> `local-stack` -> `none`
+     on a failure, logging it and putting the fix in "What needs a human". Write `DEV_ENV=<name or
+     absolute path>` into `facts.env` (`bootstrap.sh` turns it into `<WS>/dev-env.md` and refuses an
+     env it cannot resolve), and fill PLAN.md's `Dev env` row: the env, why, the branches it serves,
+     what it does not cover. A `local-stack` preflight is where you find the boot command and the
+     stacks already up (`dev-envs/local-stack.md`); no ticket you write says "restart the stack" or
+     "rebuild the env". Write the golden path so each step names what a human should see: the
+     tester records it.
    - **Retro**: `retro: none` in the invocation turns the async `RETRO` ticket off. Anything else
      keeps it **on**. It needs the `retro` skill (it ships here); if `/amit-mizrachi:retro` is not
      in your skill list, turn it off and log it. Every
@@ -220,7 +232,7 @@ Decide that deliberately rather than discovering it in the morning.
    **What to render now:** every ticket prompt, every review finder, `FIX-FINAL`, `CI` from
    `ci-prompt.md`, and `RETRO` from `retro-prompt.md` unless the retro is off. There is no
    checkpoint fixer. Render `TEST`
-   only if the user opted in - and **when you do, also render `prompt-FIX-TEST.txt` from
+   unless the test session is `none` - and **when you do, also render `prompt-FIX-TEST.txt` from
    `review-fix-prompt.md`** with `FIND_TAG=TEST`, keeping its FIX-TEST-ONLY section and deleting
    the FINAL-ONLY one, **and `prompt-CI2.txt` from `ci-prompt.md`** with `TAG=CI2`, which fixes
    CI over the head `FIX-TEST` pushes. The tester routes an in-scope failure to `FIX-TEST`, and `launch.sh`
@@ -229,7 +241,7 @@ Decide that deliberately rather than discovering it in the morning.
 
    **What to delete from each rendered file:** the FINAL-ONLY section from a checkpoint review's
    find prompt; the FIX-TEST-ONLY section from `FIX-FINAL`; the FINAL-ONLY section from
-   `FIX-TEST`; the two unused modes from the `TEST` prompt.
+   `FIX-TEST`; the unused modes from the `TEST` prompt.
 7. **Wire the chain and queue the rest.** Two mechanisms, one per kind of tag:
    - **The chain** - `state/<TAG>.next`, one tag per file. `advance.sh` reads these; a session may
      overwrite its own before it writes its status. Serial: `T01.next` -> `T02` ... the last
@@ -339,7 +351,9 @@ holds the sprint (and the user) for a run CI does anyway, on the commit that act
 | `references/implementer-prompt.md` | one ticket, one session |
 | `references/review-find-prompt.md` | the FIND step - the roster's reviewers at once (default one deep-review), merge, triage, the manifest, the fix route |
 | `references/review-fix-prompt.md` | the FIX step - work the manifest, external threads, the acceptance gate |
-| `references/test-prompt.md` | the opt-in tester - pick ONE of its three modes and delete the rest |
+| `references/test-prompt.md` | the tester (on by default) - pick ONE of its modes (W walk in the dev env, B evals, C custom) and delete the rest; every mode publishes one Artifact |
+| `references/dev-envs/` | the dev env contract (`README.md`: sections every env doc has, how the sprint picks one) and the built-ins `cloud-box.md` (Shapes cloud dev box, `cloud-boxes` MCP) and `local-stack.md` (`keep-stack.sh`). The chosen one is copied to `<WS>/dev-env.md` |
+| `references/walk-capture.sh` + `walk-capture.mjs` | record a walk on any env URL: Playwright (through Cloudflare Access for a box), a screenshot per `shot` step, one video, and `gallery.html` to publish as the Artifact |
 | `references/continuation-prompt.md` | a relayed tag's successor - sessions fill this one themselves |
 | `references/render.sh` | fill a template from `facts.env` + per-tag vars, and refuse a half-filled one |
 | `references/launch.sh` | atomic claim + launch + session-id capture. Refuses while the sprint is paused |
@@ -894,6 +908,12 @@ The final message must contain, in this order (a multi-repo sprint reports per r
 10. **Stacks left up** - `bash <WS>/keep-stack.sh <WS> list`, verbatim, with each stack's
     URLs from its log: the user keeps using them, and each line carries its stop command.
     None up? Say so in one line.
+11. **The env and the recording** - `state/ENV.md` verbatim (the env link, the sign-in, its id and
+    how to stop it) and the Artifact link from `state/TEST.artifact`. Then
+    **send them**: post the same block, the Artifact link and the PR link to the user as a Slack
+    DM to themselves (`slack_search_users` for the user, then `slack_send_message` to that user
+    id) when the Slack MCP is connected, and as a `PushNotification` either way. Say in the
+    report that you sent it. No env and no Artifact? Say so in one line.
 
 ## The PR
 
@@ -914,6 +934,10 @@ never bypass hooks with `--no-verify`.
 | "The tickets touch three repos; I'll route each one by hand in its prompt." | That is a multi-repo sprint. Write `state/<TAG>.repo` and `repos/<key>.env`, and the scripts run each tag in its repo and the sprint ends with one PR per repo. Hand routing leaves one branch, one PR and one CI ticket for three repos. |
 | "I'll `make dev &` from my shell; the next session can use it." | It dies with you: the runner stops your session when the tag ends, and the memory reaper stops anything an ended session started. Boot it with `keep-stack.sh` - it then stays up past the sprint until the user stops it. |
 | "Testing is done, I'll tear the stack down to free memory." | The user keeps using it after the sprint. Leave every kept stack up and list it in the report; only the user stops one. |
+| "The box costs money idle, I'll `cloud_box_stop` it." | The dev env is the morning demo. Leave it up (a box with `sleep_after_hours: 6`) and send its link and sign-in; only the user stops it. |
+| "The test passed; the screenshots I looked at are enough." | The user was asleep. Record the walk with `walk-capture.sh` and publish it: screenshots, one video and the step table in an Artifact, linked in the report. |
+| "This is a Shapes repo, but the box is fiddly; I'll boot the laptop stack." | The env is the user's choice, made once in an instruction-file line or the invocation. Run the default unless its preflight fails, and log the fallback. |
+| "Testing is optional; I'll skip it to finish sooner." | The test session is on unless the user said `test: none`. The Artifact is how the user sees the night's work. |
 | "Tickets 3 and 4 are independent, I'll run both." | In a serial sprint, serial is the contract - it is what removes conflicts and integration. Concurrency is blitz mode, and only the invocation turns it on. |
 | "This is a big sprint, I'll switch it to blitz." | Blitz spends more tokens and quota per hour; that trade is the user's. Run what they invoked. |
 | "The checkpoint found a BLOCKER - I'll launch a fixer now." | Reviews are async and fixes happen once, in `FIX-FINAL`. REVIEW-FINAL re-checks it against the finished code and carries it forward. |
