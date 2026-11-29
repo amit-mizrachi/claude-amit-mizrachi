@@ -1,6 +1,6 @@
 ---
 name: review-and-fix
-description: Loop simplify -> deep-review -> fix over the current change, fixing every finding, until a review surfaces only nits (Minor findings), which are fixed without another round. Use only when the user names it ("review-and-fix", /review-and-fix) or asks for the loop itself ("simplify, review and fix until clean", "loop the review until only nits"), not for a one-off "review and fix this". Invoking it is the explicit request agent-skills:simplify requires.
+description: Loop simplify -> deep-review (Astra 6.2 by default) -> fix over the current change, with each round's edits in fresh subagents, fixing every finding, until a review surfaces only nits (Minor findings), which are fixed without another round. Use only when the user names it ("review-and-fix", /review-and-fix) or asks for the loop itself ("simplify, review and fix until clean", "loop the review until only nits"), not for a one-off "review and fix this". Invoking it is the explicit request agent-skills:simplify requires.
 ---
 
 # review-and-fix
@@ -12,6 +12,28 @@ review finds nothing above a nit (deep-review's **Minor**), fix those nits and s
 Invoking this skill is the user's explicit request for a review -> fix -> re-review loop and for
 simplification. A standing preference for a single fix round does not apply here; the one about not
 running tests mid-task still does (see Check).
+
+## Who runs what
+
+This session is the **conductor**. It runs Setup, the review (Step 3), the round decision (Step 4),
+Final verification and the report, and it owns the ledger. The edits run in fresh subagents, so the
+conductor's context holds only their short summaries and the loop does not need a new session:
+
+- **Prep worker** (Steps 1-2): one subagent per round that simplifies and checks.
+- **Fix worker** (Step 5, plus the verify half of Step 4): one subagent per round that checks every
+  finding against the code and fixes the confirmed ones.
+
+Invoking this skill is the user's request for these subagents. Each worker is exactly one `Agent`
+call, `subagent_type: general-purpose`, `model: opus`, run in the foreground of the loop: wait for it
+before the next step, and never edit the tree while a worker runs. Its prompt names the ledger path,
+the literal `BASE_SHA`, the round, its steps (quote them from this skill), and the unrelated files
+it must not edit. A worker reads the ledger, writes its results there, runs no nested subagents,
+never asks the user (it returns open questions instead) and ends with a summary of at most 15 lines:
+what it changed (file:line), the counts, and anything left for the conductor. If a worker fails or
+returns nothing, run it once more; a second failure stops the loop as "check failed" or "review
+incomplete", whichever step it was on.
+
+In Codex (no `Agent` tool), the conductor runs every step itself.
 
 ## Setup (once)
 
@@ -66,8 +88,8 @@ Run `agent-skills:simplify` on the changed code: in round 1 the changed hunks of
 untouched code around them, and never the unrelated files); in later rounds only the lines the previous
 round's fixes changed: simplify their form, but never remove, revert or weaken what a fix added or
 restored to resolve a finding. Behavior must stay identical, permissions, access-control and visibility logic
-included; record any edit there in the ledger for the report (item 4). Do the work yourself, no
-sub-agents. Do not run tests after each simplification; Step 2 checks the result. If nothing needs
+included; record any edit there in the ledger for the report (item 4). The prep worker does this itself, with no
+further subagents. Do not run tests after each simplification; Step 2 checks the result. If nothing needs
 simplifying, say so and move on.
 
 ### 2. Check
@@ -83,25 +105,38 @@ the loop.
 ### 3. Deep review
 Run the `deep-review` skill, Steps 1-4, on a **fresh snapshot of the whole change** against the fixed
 `BASE_SHA`, with the Setup intent and description. Tell the user a review round is running; a large diff
-takes a while.
-- Claude Code: exactly one `Agent` call, `general-purpose`, `model: opus`, `effort: high`. Do not hand
-  the reviewer the ledger or earlier findings, because that anchors it.
-- Codex: review in this session per deep-review's Codex rule. This session already knows the earlier
-  findings and wrote the fixes, so read the diff as if new and judge each line against the code, not
-  against the ledger.
+takes a while. Never hand the reviewer the ledger or earlier findings, because that anchors it.
+
+The reviewer is **Astra 6.2** by default: Codex model `gpt-6.2-astra` through the codex-bridge MCP,
+instead of deep-review's Opus subagent. If the user named another reviewer for this run (`opus`,
+`fable`, another Codex slug), use that one every round.
+- **Astra (Claude Code)**: check `codex_status` once, at round 1. Then one `codex_start` per round:
+  `model: gpt-6.2-astra`, `effort: high`, `sandbox: read-only`, `cwd` the repo root, and the prompt
+  deep-review Step 3 fills from `references/reviewer-prompt.md` (snapshot SHA as `{HEAD_SHA}`). Poll
+  with `codex_check` until it finishes, show the user the `codex resume <session_id>` line, and record
+  the run id in the ledger. The reviewer only reads; it never edits.
+- **Astra unavailable** (Codex not installed or not logged in, or the run fails twice): tell the user,
+  run that round with deep-review's Opus subagent (one `Agent` call, `general-purpose`, `model: opus`,
+  `effort: high`), and note the swap in the ledger for the report (item 2).
+- **Codex session**: review in this session per deep-review's Codex rule. This session already knows
+  the earlier findings and wrote the fixes, so read the diff as if new and judge each line against the
+  code, not against the ledger.
 
 ### 4. Decide
-Check every finding with confidence >= 50 against the code (deep-review Step 5: confirmed / partly /
-wrong) and add it to the ledger. A finding in an unrelated file (Setup 3) is reported only.
+The fix worker checks every finding with confidence >= 50 against the code (deep-review Step 5:
+confirmed / partly / wrong), adds it to the ledger and fixes it (Step 5). Hand it the review report
+as written. The conductor then reads the worker's verdicts and makes the calls below. A finding in an
+unrelated file (Setup 3) is reported only.
 - **Blocking** = confirmed or partly-confirmed Critical/Important anywhere else, including unchanged
   files the change breaks (a caller, a consumer of a changed helper).
 - **Nit** = confirmed or partly-confirmed Minor. Nits are fixed but never cause another round.
 - **Article 9**: a finding that touches permissions, access control or visibility rules is fixed like
   any other, at its own severity. Never silently: record it in the ledger so the report lists it for
   human review (item 4).
-- **Needs a decision**: a blocking finding you cannot or should not fix in place (it needs a product
-  decision, an infra apply, or work outside this task). Ask the user and record the answer. If the answer
-  calls for a code change, it counts as blocking (reviewed next round, or listed as not re-reviewed after
+- **Needs a decision**: a blocking finding that cannot or should not be fixed in place (it needs a
+  product decision, an infra apply, or work outside this task). The fix worker leaves it unfixed and
+  returns it. The conductor asks the user and records the answer. If the answer calls for a code change,
+  `SendMessage` the same fix worker with the answer, and the finding counts as blocking (reviewed next round, or listed as not re-reviewed after
   the last round). Otherwise stop counting it as blocking.
 - **Stuck**: a blocking finding that comes back after two fix attempts in earlier rounds becomes a
   needs-a-decision item (above); the rest of the round carries on.
@@ -112,20 +147,12 @@ wrong) and add it to the ledger. A finding in an unrelated file (Setup 3) is rep
   not re-reviewed, and the report says so (item 3).
 
 ### 5. Fix
-Fix every blocking finding and every nit, each with the smallest change that resolves it. Record any fix
+The fix worker fixes every confirmed or partly-confirmed finding, blocking and nit, each with the
+smallest change that resolves it. Record any fix
 that touches permissions, access control or visibility, from this step, Check or Final verification, in
 the ledger for item 4. No optional extras from the reviewer's Recommendations, no drive-by refactors.
-If blocking findings were fixed and Step 4 did not decide to stop, round N+1 follows, whose Simplify and
-Check cover these fixes before they are reviewed. It runs in a fresh session (Step 6).
-
-### 6. Hand off
-Between every two rounds, run `amit-mizrachi:next-prompt` instead of starting round N+1 here, so each
-round starts with a clean context. First write the ledger: round N's fixes, and "round N+1, step
-Simplify, handed off". The prompt names the ledger path, this skill, the round to start, the base SHA,
-any review still running (its run id or session id) and the gotchas this session hit; it tells the new
-session to resume from the ledger, not to run Setup again. Once the agent is launched, this session
-stops working on the loop: two sessions never fix the same tree. A user who asked for the whole loop in
-one session skips this step. Not after the last round: Final verification and the report run here.
+If blocking findings were fixed and Step 4 did not decide to stop, round N+1 follows, with a new prep
+worker whose Simplify and Check cover these fixes before they are reviewed.
 
 ## Stop conditions
 
@@ -136,7 +163,7 @@ one session skips this step. Not after the last round: Final verification and th
 - **Round cap**: the user chose to stop at the cap; the last blocking findings are fixed but not
   re-reviewed.
 - **Check failed**: a new lint or typecheck failure the loop could not fix.
-- **Review incomplete**: deep-review could not finish. Report the loop as incomplete, and never fall back
+- **Review incomplete**: the review could not finish, after the Astra-to-Opus swap in Step 3. Report the loop as incomplete, and never fall back
   to squad-review or a hand review.
 
 ## Final verification
@@ -156,7 +183,7 @@ checks re-run; that fix is listed as not re-reviewed (item 3).
 
 1. Outcome: clean / clean with user-deferred items / round cap / check failed / incomplete, and how
    many rounds ran.
-2. Per round, in one short block each: what simplify changed, the finding counts by severity, what was
+2. Per round, in one short block each: the reviewer that ran (Astra 6.2, or the swap and why), what simplify changed, the finding counts by severity, what was
    fixed (file:line) and what was dismissed and why.
 3. Edits made after the last completed review, not re-reviewed: the final nit fixes, round-5 fixes,
    final-verification fixes, or the fixes and simplify edits left behind by a check-failed or incomplete

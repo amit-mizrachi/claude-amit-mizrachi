@@ -357,11 +357,12 @@ and a push. Slash command only, because it spawns a subagent.
 ### `review-and-fix`
 
 `/review-and-fix` loops **simplify -> deep-review -> fix** over the current change. Each round
-simplifies the changed code, runs lint and typecheck, reviews a fresh snapshot with one Opus
-`deep-review` subagent, verifies every finding and fixes the confirmed ones, nits included. Only
+simplifies the changed code, runs lint and typecheck, reviews a fresh snapshot with `deep-review` on
+Astra 6.2 (Codex `gpt-6.2-astra` through `codex-bridge`; Opus when Codex is unavailable or you name
+another reviewer), verifies every finding and fixes the confirmed ones, nits included. Only
 Critical and Important findings earn another round; when a review finds only Minor ones, it fixes
-them and stops. A ledger in the git dir keeps the run alive across context compaction, and between
-rounds it hands the loop to a fresh background session with `next-prompt`. Capped at
+them and stops. The main session only conducts: each round's simplify, check and fix run in fresh
+subagents, and a ledger in the git dir keeps the run alive across context compaction. Capped at
 five rounds unless you say more. It never commits or pushes unless asked, and lists every
 permissions or visibility edit for human review. Use it only by name.
 
@@ -458,7 +459,7 @@ Nothing below is required. Where a skill is missing, the caller degrades and say
 | `address-review` | `night-sprint` | replies on external bot and human PR threads - ships here |
 | `deep-review` | `fable-review` | the review the Fable subagent runs - ships here |
 | `deep-review`, `agent-skills:simplify` | `review-and-fix` | the review and the simplify pass of each round - `deep-review` ships here |
-| `next-prompt` | `review-and-fix` | the hand-off to a fresh session between rounds - ships here |
+| `codex-bridge` MCP server | `review-and-fix` | the Astra 6.2 reviewer of each round (Opus without it) - ships here |
 | a dev-environment skill | `night-sprint` | the optional test session that boots the stack |
 | `artifact-design` | `mywayfinder` | built into Claude Code |
 | `next-prompt` | `night-sprint` | the conductor relay - ships here |
