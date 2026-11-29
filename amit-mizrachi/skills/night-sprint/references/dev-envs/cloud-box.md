@@ -14,6 +14,21 @@ the box stays up after the sprint so the user can open it in the morning. Source
   If the box fails on start with `machina_fetch_failed ... 403`, the box service cannot read
   shapes-machina yet: start it again without `machina_branch`, and write the machina side as "not
   covered" with that error.
+- **The machina coverage rule.** A machina PASS needs all three, read from `cloud_box_status`:
+  1. `machina_state: ready`.
+  2. `machina_commit` is 40 hex and equals the machina branch head (`git ls-remote origin
+     refs/heads/<branch>`), or the commit you pushed last before the start.
+  3. One side-chat turn that calls a tool and gets the tool's result back. A plain text answer is not
+     proof: the model can answer without machina's tools. Drive it through the io-server API on the
+     box's preview port with a seeded login, one login per user (the GraphQL `login` is rate-limited).
+  Write `Machina: <branch> @ <machina_commit>` in TEST-REPORT.md and in the block below. When one of
+  the three is missing, the machina part is FAIL or UNKNOWN, with the missing one named.
+- **The in-box machina is not the internal estate:** no skill bodies (its local R2 is empty), no
+  machina-control (a spec, skill or toolkit write answers 500), models only through the box's
+  OpenRouter route (no Workers AI, no browser tools; model lists, speech and transcription fail). Say
+  so in the report; a FAIL there is a box limit, not the sprint's bug.
+- **Evals.** A box has no eval DUT yet. `<WS>/EVAL` `none` (the default): no eval. `approved`: write
+  `EVAL: NO DUT` in TEST-REPORT.md and run no eval. Never start an eval run against a box.
 - Any other repo is not covered. Say so in the report, never as a PASS.
 - Every branch must be pushed. The sprint's draft PR exists from `T01`, so it is.
 
@@ -32,8 +47,8 @@ on their Boxes page in Machina Studio.
 1. Look for the box first: `<WS>/state/ENV.id` (an earlier TEST or a relay), then `cloud_box_list` for
    a box on this branch. Use it if its state is `ready` or `asleep` (`cloud_box_start` with
    `if_exists: "use"` wakes it).
-2. Else `cloud_box_start` with `branch: <the platform sprint branch, or main>`, `machina_branch: <the
-   machina sprint branch>` when the sprint has one, `if_exists: "use"`, `name: "night-sprint <slug>"`
+2. Else `cloud_box_start` with `branch: <the platform sprint branch, or main>`, `machina_branch: <MACHINA BRANCH
+   from your prompt>` only when it is not `none`, `if_exists: "use"`, `name: "night-sprint <slug>"`
    and `sleep_after_hours: 6` (the maximum). Nobody can answer the "you already have a box" question
    tonight, so `if_exists: "use"` is the answer. Write the id at once: `echo <id> > <WS>/state/ENV.id`.
 3. Poll `cloud_box_status` every 60 seconds until `ready`: about 4 to 6 minutes, up to 25 on a fresh
@@ -83,6 +98,7 @@ Open:      https://<id>-dev.shapes.services
 Sign in:   super-admin@shapes.co | admin@shapes.co | manager@shapes.co | employee@shapes.co
 Password:  <the PREVIEW_LOGIN_PASSWORD value from shapes-platform .github/workflows/preview-deploy.yml>
 Box:       <id> - "<name>" - branch <branch> [+ machina <machina_branch>] - <state>
+Machina:   <machina_branch> @ <machina_commit>   (or "shared internal" without machina_branch)
 Recording: <the Artifact link from state/TEST.artifact>
 Sleeps:    after 6 idle hours, data kept; opening the link wakes it
 Stop it:   ask Claude "cloud_box_stop <id>", or the Boxes page in Machina Studio
@@ -97,6 +113,7 @@ block as plain text. The Access token never does.
   Record a manual step (`STEP: sign in to the cloud-boxes MCP: run /mcp in Claude Code, pick
   cloud-boxes, Authenticate`), then fall back.
 - The box ends `failed`, or is not `ready` after 25 minutes: record the state and the last
-  `cloud_box_logs` lines.
+  `cloud_box_logs` lines, and on a machina box `machina_error`. `boot_machina_unhealthy`: the in-box
+  machina did not answer `/health`.
 - Fall back to `local-stack` (`<WS>/dev-envs/local-stack.md`) only when PLAN.md names a boot command.
   Else write `UNKNOWN cloud box: <why>` to GOLDEN.verdict and test what you can without the app.

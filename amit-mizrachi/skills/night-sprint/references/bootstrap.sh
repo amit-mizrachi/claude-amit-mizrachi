@@ -75,7 +75,8 @@ import os, re, sys
 ws = sys.argv[1]
 # Read by the scripts as bare one-value files.
 derive = ["WORKTREE", "SLUG", "BRANCH", "VERIFY", "FORMAT_CHECK", "PERMISSION_MODE", "MODE", "DEV_ENV",
-          "CONTEXT_WINDOW", "WARN_AT_USED", "RELAY_AT_USED", "CEILING_USED", "BLITZ", "MAX_PARALLEL"]
+          "CONTEXT_WINDOW", "WARN_AT_USED", "RELAY_AT_USED", "CEILING_USED", "BLITZ", "MAX_PARALLEL",
+          "EVAL"]
 # Needed by the prompt templates; an unset one is a session that cannot do its job.
 required = ["REPO", "REPO_PATH", "REPO_SLUG", "SLUG", "USER", "WS", "WORKTREE", "BRANCH",
             "BASE", "TOOLCHAIN", "VERIFY", "FORMAT_CHECK", "CONTEXT_WINDOW",
@@ -98,7 +99,10 @@ per_repo = ["REPO", "REPO_PATH", "REPO_SLUG", "WORKTREE", "BRANCH", "BASE", "TOO
 derive_repo = ["WORKTREE", "BRANCH", "BASE", "REPO_SLUG", "VERIFY", "FORMAT_CHECK"]
 # DEV_ENV is where TEST runs the app: a built-in name (dev-envs/<name>.md), an absolute path to a
 # custom env doc, or none. The conductor picks it at kickoff (dev-envs/README.md).
+# EVAL is the eval gate (`eval: none|approved`): none unless the user approved an eval run in so
+# many words. A cloud box has no eval DUT, so approved still stops at `EVAL: NO DUT` there.
 defaults = {"PERMISSION_MODE": "auto", "MODE": "code", "CONTEXT_WINDOW": "200000", "DEV_ENV": "none",
+            "EVAL": "none",
             "BLITZ": "0", "MAX_PARALLEL": "3",
             "WARN_AT_USED": "20", "RELAY_AT_USED": "30", "CEILING_USED": "60"}
 
@@ -128,6 +132,8 @@ if vals["MODE"] not in ("code", "research"):
     raise SystemExit(1)
 multi = vals.get("MULTI_REPO", "").lower() in ("1", "yes", "true", "on")
 keys = vals.get("REPOS", "").split()
+if vals["EVAL"] not in ("none", "approved"):
+    fail("EVAL must be none or approved, got %r" % vals["EVAL"])
 if multi and vals["MODE"] == "research":
     fail("MULTI_REPO is for code sprints; research mode has no repo")
 if len(keys) > 1 and not multi:

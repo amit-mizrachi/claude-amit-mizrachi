@@ -261,7 +261,7 @@ facts = set(re.findall(r'"([A-Z][A-Z0-9_]*)"', open(os.path.join(ref, "bootstrap
 per_tag = {"TAG", "NN", "TICKET_TITLE", "GOTCHAS", "NEXT_TAG", "TOTAL", "CONVENTIONS",
            "SCOPE", "CHECKPOINT", "FIX_TAG", "FIND_TAG", "IMPL_TAG",
            "NEXT_AFTER_FIX", "FIND_FINAL_TAG", "PR", "CONT_TAG", "PREV_TAG", "SCRIPT_PATH",
-           "FEATURE_TITLE"}
+           "FEATURE_TITLE", "MACHINA_BRANCH"}
 bad = {}
 for f in sorted(glob.glob(os.path.join(ref, "*prompt*.md"))):
     slots = set(re.findall(r'<([A-Z][A-Z0-9_]*)>', open(f).read()))
@@ -278,7 +278,7 @@ facts = set(re.findall(r'"([A-Z][A-Z0-9_]*)"', open(os.path.join(ref, "bootstrap
 per_tag = {"TAG", "NN", "TICKET_TITLE", "GOTCHAS", "NEXT_TAG", "TOTAL", "CONVENTIONS",
            "SCOPE", "CHECKPOINT", "FIX_TAG", "FIND_TAG", "IMPL_TAG",
            "NEXT_AFTER_FIX", "FIND_FINAL_TAG", "PR", "CONT_TAG", "PREV_TAG", "SCRIPT_PATH",
-           "FEATURE_TITLE"}
+           "FEATURE_TITLE", "MACHINA_BRANCH"}
 out = set()
 for f in glob.glob(os.path.join(ref, "*prompt*.md")):
     out |= set(re.findall(r'<([A-Z][A-Z0-9_]*)>', open(f).read())) - facts - per_tag
@@ -325,6 +325,39 @@ check "PERMISSION_MODE defaults to auto" "auto" "$(cat "$BWS/PERMISSION_MODE")"
 check "CONTEXT_WINDOW derived from facts.env" "1000000" "$(cat "$BWS/CONTEXT_WINDOW")"
 check "VERIFY derived whole, spaces and all" "pnpm nx affected -t typecheck test lint" "$(cat "$BWS/VERIFY")"
 check "FORMAT_CHECK derived" "pnpm format:check" "$(cat "$BWS/FORMAT_CHECK" 2>/dev/null)"
+
+# The eval gate: none unless the user approved an eval run, and nothing but none|approved.
+check "EVAL defaults to none" "none" "$(cat "$BWS/EVAL" 2>/dev/null)"
+EWS="$(mktemp -d)"
+{ grep -v '^WS=' "$BWS/facts.env"; echo "WS=$EWS"; echo "EVAL=approved"; } > "$EWS/facts.env"
+bash "$REF/bootstrap.sh" "$EWS" "$REF" >/dev/null 2>&1
+check "EVAL=approved is derived" "approved" "$(cat "$EWS/EVAL" 2>/dev/null)"
+{ grep -v '^WS=' "$BWS/facts.env"; echo "WS=$EWS"; echo "EVAL=yes"; } > "$EWS/facts.env"
+out="$(bash "$REF/bootstrap.sh" "$EWS" "$REF" 2>&1)"; rc=$?
+check "EVAL other than none|approved fails bootstrap" "1" "$rc"
+case "$out" in *"EVAL must be none or approved"*) ok "it names the bad EVAL" ;; *) no "it names the bad EVAL" "got: $out" ;; esac
+
+# A cloud box runs the machina branch only when the sprint spans shapes-machina; evals stop at NO DUT.
+TP="$REF/test-prompt.md"; CB="$REF/dev-envs/cloud-box.md"
+grep -q 'pass `machina_branch: <MACHINA_BRANCH>` on `cloud_box_start` only when it is not `none`' "$TP" \
+  && ok "mode W passes machina_branch only when MACHINA_BRANCH is set" || no "mode W passes machina_branch only when MACHINA_BRANCH is set" "line missing"
+grep -q 'when it is `none`, never pass `machina_branch`' "$TP" \
+  && ok "mode W never passes machina_branch on none" || no "mode W never passes machina_branch on none" "line missing"
+grep -q 'write `EVAL: NO DUT` in TEST-REPORT.md and run no eval' "$TP" \
+  && ok "eval: approved stops at EVAL: NO DUT" || no "eval: approved stops at EVAL: NO DUT" "line missing"
+grep -q 'Never start an eval run against a box' "$CB" \
+  && ok "cloud-box.md forbids an eval run on a box" || no "cloud-box.md forbids an eval run on a box" "line missing"
+grep -q 'machina_state: ready' "$CB" && grep -q 'A plain text answer is not' "$CB" \
+  && ok "cloud-box.md: a machina PASS needs ready, the commit and a tool-backed turn" \
+  || no "cloud-box.md: a machina PASS needs ready, the commit and a tool-backed turn" "rule missing"
+grep -q '^Machina:   <machina_branch> @ <machina_commit>' "$CB" \
+  && ok "the env block carries a Machina: line" || no "the env block carries a Machina: line" "line missing"
+{ grep -v '^WS=' "$BWS/facts.env"; echo "WS=$EWS"; echo "DEV_ENV=cloud-box"; } > "$EWS/facts.env"
+printf 'TOTAL=3\nFIND_FINAL_TAG=FIX-FINAL\nMACHINA_BRANCH=feat/m\n' > "$EWS/vars-TEST.env"
+bash "$REF/render.sh" "$EWS" "$TP" "$EWS/prompt-TEST.txt" "$EWS/vars-TEST.env" >/dev/null 2>&1
+check "TEST renders with MACHINA_BRANCH" "0" "$?"
+grep -q 'pass `machina_branch: feat/m`' "$EWS/prompt-TEST.txt" \
+  && ok "the rendered TEST names the machina branch" || no "the rendered TEST names the machina branch" "not filled"
 
 # The dev env is pluggable: a built-in name, a path to the user's own doc, or none. Whatever the
 # pick, the tester reads ONE file, <WS>/dev-env.md, and an env nobody can resolve stops kickoff.

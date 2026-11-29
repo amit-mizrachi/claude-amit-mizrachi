@@ -26,7 +26,7 @@ description: >-
   instead of a PR. Use when the user says "night sprint", "sprint this feature", "build this
   overnight", "run this while I sleep", "ticket after ticket", "blitz", or wants a feature taken end
   to end unattended in a single PR.
-argument-hint: "<feature | spec path | ticket dir | issue URL> [speed: serial|blitz] [parallel: <n>] [test: walk|none|evals|<command>] [env: cloud-box|local-stack|none|<env doc path>] [permission: auto|<mode>] [approval: delegated] [retro: on|none] [mode: research]"
+argument-hint: "<feature | spec path | ticket dir | issue URL> [speed: serial|blitz] [parallel: <n>] [test: walk|none|evals|<command>] [env: cloud-box|local-stack|none|<env doc path>] [eval: none|approved] [permission: auto|<mode>] [approval: delegated] [retro: on|none] [mode: research]"
 ---
 
 # Night Sprint
@@ -147,6 +147,13 @@ Decide that deliberately rather than discovering it in the morning.
      stacks already up (`dev-envs/local-stack.md`); no ticket you write says "restart the stack" or
      "rebuild the env". Write the golden path so each step names what a human should see: the
      tester records it.
+   - **Machina branch**: `MACHINA_BRANCH` in `vars-TEST.env` = the sprint branch of the repo whose
+     slug is `dreamteamapp/shapes-machina`, else `none`. Only then does the cloud box run that branch's
+     machina (`dev-envs/cloud-box.md`, the machina coverage rule).
+   - **Eval gate**: `eval: none|approved` from the invocation, else **`none`**, as `EVAL` in
+     `facts.env` (bootstrap writes `<WS>/EVAL`). Write `approved` only when the user approved an eval
+     run in so many words. A cloud box has no eval DUT yet, so `approved` stops at `EVAL: NO DUT`
+     there. No session starts an eval run on its own.
    - **Retro**: `retro: none` in the invocation turns the async `RETRO` ticket off. Anything else
      keeps it **on**. It needs the `retro` skill (it ships here); if `/amit-mizrachi:retro` is not
      in your skill list, turn it off and log it. Every
@@ -212,7 +219,7 @@ Decide that deliberately rather than discovering it in the morning.
    | `FIX-FINAL` | `TAG=FIX-FINAL`, `CHECKPOINT`, `FIND_TAG=REVIEW-FINAL`, `NEXT_TAG` (`TEST`, or empty with no test session) |
    | `CI` (and `CI2`) | `TAG=CI` (`TAG=CI2`) - nothing else; it is async, so it has no successor |
    | `RETRO` | `TAG=RETRO` - nothing else; async, no successor |
-   | `TEST` | `TOTAL`, `FIND_FINAL_TAG` |
+   | `TEST` | `TOTAL`, `FIND_FINAL_TAG`, `MACHINA_BRANCH` (the shapes-machina sprint branch, or `none`) |
    | `FIX-TEST` | `TAG=FIX-TEST`, `CHECKPOINT`, `FIND_TAG=TEST`, `NEXT_TAG=` empty |
    | continuation (filled by the relaying session, not you) | `CONT_TAG`, `PREV_TAG`, `NN`, `TICKET_TITLE`, `NEXT_TAG` |
 
