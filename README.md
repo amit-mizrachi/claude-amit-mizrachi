@@ -1,6 +1,6 @@
 # amit-mizrachi
 
-Thirteen [Claude Code](https://claude.com/claude-code) skills for running work you are not
+Fourteen [Claude Code](https://claude.com/claude-code) skills for running work you are not
 sitting and watching - handing a session off, turning a feature into a spec and tickets, taking
 it through the night, reviewing it with one deep reviewer, researching a product question end to end, taking a feature from idea to
 plan to PR, and keeping a big effort's map legible - plus `codex-bridge`, an MCP server that lets
@@ -17,7 +17,8 @@ sprint and marathon in flight, and the macOS hook that stops your machine sleepi
 Start a new session (or `/clear`). The skills then appear as `amit-mizrachi:next-prompt`,
 `amit-mizrachi:night-sprint`, `amit-mizrachi:product-research`, `amit-mizrachi:to-spec`,
 `amit-mizrachi:to-tickets`, `amit-mizrachi:night-marathon`, `amit-mizrachi:deep-review`,
-`amit-mizrachi:mywayfinder`, `amit-mizrachi:fable-review`, `amit-mizrachi:address-review`,
+`amit-mizrachi:mywayfinder`, `amit-mizrachi:fable-review`, `amit-mizrachi:review-and-fix`,
+`amit-mizrachi:address-review`,
 `amit-mizrachi:wait-what`, `amit-mizrachi:wait-whattttttt`, `amit-mizrachi:retro`, and
 `amit-mizrachi:writing-for-agents`.
 
@@ -353,6 +354,16 @@ main session: it verifies each finding, fixes the confirmed ones, runs targeted 
 re-reviews the fix diff once. Uncommitted work stays uncommitted; a branch or PR gets a commit
 and a push. Slash command only, because it spawns a subagent.
 
+### `review-and-fix`
+
+`/review-and-fix` loops **simplify -> deep-review -> fix** over the current change. Each round
+simplifies the changed code, runs lint and typecheck, reviews a fresh snapshot with one Opus
+`deep-review` subagent, verifies every finding and fixes the confirmed ones, nits included. Only
+Critical and Important findings earn another round; when a review finds only Minor ones, it fixes
+them and stops. A ledger in the git dir keeps the run alive across context compaction. Capped at
+five rounds unless you say more. It never commits or pushes unless asked, and lists every
+permissions or visibility edit for human review. Use it only by name.
+
 ### `address-review`
 
 `/address-review [PR]` answers **every** open review comment on a PR: inline threads, review
@@ -445,6 +456,7 @@ Nothing below is required. Where a skill is missing, the caller degrades and say
 | `deep-review` | `night-sprint` | the FIND half of each review pair - ships here |
 | `address-review` | `night-sprint` | replies on external bot and human PR threads - ships here |
 | `deep-review` | `fable-review` | the review the Fable subagent runs - ships here |
+| `deep-review`, `agent-skills:simplify` | `review-and-fix` | the review and the simplify pass of each round - `deep-review` ships here |
 | a dev-environment skill | `night-sprint` | the optional test session that boots the stack |
 | `artifact-design` | `mywayfinder` | built into Claude Code |
 | `next-prompt` | `night-sprint` | the conductor relay - ships here |
