@@ -1,0 +1,5 @@
+interface:
+  display_name: "Wait Whattttttt"
+  short_description: "Bring me up to speed on the whole conversation: the problem and the action items"
+policy:
+  allow_implicit_invocation: false
