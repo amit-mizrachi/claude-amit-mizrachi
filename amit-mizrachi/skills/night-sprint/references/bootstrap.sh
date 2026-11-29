@@ -30,7 +30,10 @@ mkdir -p "$WS/state" "$WS/tickets"
 
 # --- the scripts the sprint runs. agents.sh is sourced by five of them; classify-error.sh is
 #     what makes recovery correct rather than merely persistent.
-SCRIPTS="agents.sh repos.sh launch.sh advance.sh watch.sh runner.sh revive.sh close.sh requeue.sh classify-error.sh context-used.sh schedule.sh land.sh accept.sh render.sh research-check.sh trust.sh keep-stack.sh retro-digest.sh box-capture.sh box-capture.mjs box.md"
+SCRIPTS="agents.sh repos.sh launch.sh advance.sh watch.sh runner.sh revive.sh close.sh requeue.sh classify-error.sh context-used.sh schedule.sh land.sh accept.sh render.sh research-check.sh trust.sh keep-stack.sh retro-digest.sh walk-capture.sh walk-capture.mjs"
+# --- the dev env docs (dev-envs/README.md): every built-in is copied, and the chosen one becomes
+#     <WS>/dev-env.md below, so the tester reads one file whatever the env.
+ENV_DOCS="README.md cloud-box.md local-stack.md"
 # --- the templates. continuation-prompt.md stays a template on purpose: each session that
 #     hands off fills its own copy for its successor.
 TEMPLATES="continuation-prompt.md implementer-prompt.md review-find-prompt.md review-fix-prompt.md test-prompt.md plan-template.md ci-prompt.md retro-prompt.md"
@@ -44,6 +47,14 @@ for f in $SCRIPTS $TEMPLATES; do
     cp "$REF/$f" "$WS/$f"
   else
     missing="$missing $f"
+  fi
+done
+mkdir -p "$WS/dev-envs"
+for f in $ENV_DOCS; do
+  if [ -f "$REF/dev-envs/$f" ]; then
+    cp "$REF/dev-envs/$f" "$WS/dev-envs/$f"
+  else
+    missing="$missing dev-envs/$f"
   fi
 done
 if [ -n "$missing" ]; then
@@ -63,7 +74,7 @@ import os, re, sys
 
 ws = sys.argv[1]
 # Read by the scripts as bare one-value files.
-derive = ["WORKTREE", "SLUG", "BRANCH", "VERIFY", "FORMAT_CHECK", "PERMISSION_MODE", "MODE",
+derive = ["WORKTREE", "SLUG", "BRANCH", "VERIFY", "FORMAT_CHECK", "PERMISSION_MODE", "MODE", "DEV_ENV",
           "CONTEXT_WINDOW", "WARN_AT_USED", "RELAY_AT_USED", "CEILING_USED", "BLITZ", "MAX_PARALLEL"]
 # Needed by the prompt templates; an unset one is a session that cannot do its job.
 required = ["REPO", "REPO_PATH", "REPO_SLUG", "SLUG", "USER", "WS", "WORKTREE", "BRANCH",
@@ -85,7 +96,9 @@ per_repo = ["REPO", "REPO_PATH", "REPO_SLUG", "WORKTREE", "BRANCH", "BASE", "TOO
             "VERIFY", "FORMAT_CHECK"]
 # Read by the scripts as bare one-value files under <WS>/repos/<key>/.
 derive_repo = ["WORKTREE", "BRANCH", "BASE", "REPO_SLUG", "VERIFY", "FORMAT_CHECK"]
-defaults = {"PERMISSION_MODE": "auto", "MODE": "code", "CONTEXT_WINDOW": "200000",
+# DEV_ENV is where TEST runs the app: a built-in name (dev-envs/<name>.md), an absolute path to a
+# custom env doc, or none. The conductor picks it at kickoff (dev-envs/README.md).
+defaults = {"PERMISSION_MODE": "auto", "MODE": "code", "CONTEXT_WINDOW": "200000", "DEV_ENV": "none",
             "BLITZ": "0", "MAX_PARALLEL": "3",
             "WARN_AT_USED": "20", "RELAY_AT_USED": "30", "CEILING_USED": "60"}
 
@@ -191,6 +204,20 @@ print("bootstrap: %d facts, %d one-value files derived%s"
 PY
 rc=$?
 [ $rc -eq 0 ] || exit $rc
+
+# --- the chosen dev env becomes <WS>/dev-env.md. An env nobody can resolve is a TEST session that
+#     cannot start the app at 3am, so it fails here instead.
+DEV_ENV="$(cat "$WS/DEV_ENV")"
+case "$DEV_ENV" in
+  none) echo "# Dev env: none - no app to walk. See dev-envs/README.md." > "$WS/dev-env.md" ;;
+  /*|~*)
+    DOC="${DEV_ENV/#\~/$HOME}"
+    [ -f "$DOC" ] || { echo "bootstrap: FAILED - DEV_ENV doc $DOC does not exist" >&2; exit 1; }
+    cp "$DOC" "$WS/dev-env.md" ;;
+  *)
+    [ -f "$WS/dev-envs/$DEV_ENV.md" ] || { echo "bootstrap: FAILED - DEV_ENV=$DEV_ENV is not a built-in ($ENV_DOCS) and not an absolute path" >&2; exit 1; }
+    cp "$WS/dev-envs/$DEV_ENV.md" "$WS/dev-env.md" ;;
+esac
 
 # Resolve the {{#BLITZ}} / {{^BLITZ}} blocks in every copied template once, now that facts.env
 # says which mode this is. A session that fills a template by hand (a continuation) then never

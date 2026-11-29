@@ -261,7 +261,7 @@ facts = set(re.findall(r'"([A-Z][A-Z0-9_]*)"', open(os.path.join(ref, "bootstrap
 per_tag = {"TAG", "NN", "TICKET_TITLE", "GOTCHAS", "NEXT_TAG", "TOTAL", "CONVENTIONS",
            "SCOPE", "CHECKPOINT", "FIX_TAG", "FIND_TAG", "IMPL_TAG",
            "NEXT_AFTER_FIX", "FIND_FINAL_TAG", "PR", "CONT_TAG", "PREV_TAG", "SCRIPT_PATH",
-           "FEATURE_TITLE", "BOX_BRANCH"}
+           "FEATURE_TITLE"}
 bad = {}
 for f in sorted(glob.glob(os.path.join(ref, "*prompt*.md"))):
     slots = set(re.findall(r'<([A-Z][A-Z0-9_]*)>', open(f).read()))
@@ -278,7 +278,7 @@ facts = set(re.findall(r'"([A-Z][A-Z0-9_]*)"', open(os.path.join(ref, "bootstrap
 per_tag = {"TAG", "NN", "TICKET_TITLE", "GOTCHAS", "NEXT_TAG", "TOTAL", "CONVENTIONS",
            "SCOPE", "CHECKPOINT", "FIX_TAG", "FIND_TAG", "IMPL_TAG",
            "NEXT_AFTER_FIX", "FIND_FINAL_TAG", "PR", "CONT_TAG", "PREV_TAG", "SCRIPT_PATH",
-           "FEATURE_TITLE", "BOX_BRANCH"}
+           "FEATURE_TITLE"}
 out = set()
 for f in glob.glob(os.path.join(ref, "*prompt*.md")):
     out |= set(re.findall(r'<([A-Z][A-Z0-9_]*)>', open(f).read())) - facts - per_tag
@@ -325,6 +325,44 @@ check "PERMISSION_MODE defaults to auto" "auto" "$(cat "$BWS/PERMISSION_MODE")"
 check "CONTEXT_WINDOW derived from facts.env" "1000000" "$(cat "$BWS/CONTEXT_WINDOW")"
 check "VERIFY derived whole, spaces and all" "pnpm nx affected -t typecheck test lint" "$(cat "$BWS/VERIFY")"
 check "FORMAT_CHECK derived" "pnpm format:check" "$(cat "$BWS/FORMAT_CHECK" 2>/dev/null)"
+
+# The dev env is pluggable: a built-in name, a path to the user's own doc, or none. Whatever the
+# pick, the tester reads ONE file, <WS>/dev-env.md, and an env nobody can resolve stops kickoff.
+check "DEV_ENV defaults to none" "none" "$(cat "$BWS/DEV_ENV")"
+grep -q 'Dev env: none' "$BWS/dev-env.md" && ok "no env: dev-env.md says none" || no "no env: dev-env.md says none" "got: $(head -1 "$BWS/dev-env.md" 2>/dev/null)"
+for need in README.md cloud-box.md local-stack.md; do
+  [ -f "$BWS/dev-envs/$need" ] && ok "copied dev-envs/$need" || no "copied dev-envs/$need" "absent"
+done
+[ -f "$BWS/walk-capture.sh" ] && [ -f "$BWS/walk-capture.mjs" ] && ok "copied walk-capture.sh + .mjs" || no "copied walk-capture.sh + .mjs" "absent"
+DWS="$(mktemp -d)"
+for pick in cloud-box local-stack; do
+  { grep -v '^WS=' "$BWS/facts.env"; echo "WS=$DWS"; echo "DEV_ENV=$pick"; } > "$DWS/facts.env"
+  bash "$REF/bootstrap.sh" "$DWS" "$REF" >/dev/null 2>&1
+  cmp -s "$DWS/dev-env.md" "$REF/dev-envs/$pick.md" && ok "DEV_ENV=$pick becomes dev-env.md" || no "DEV_ENV=$pick becomes dev-env.md" "dev-env.md differs"
+done
+printf '# Dev env: my-preview\n## Covers\nthe preview\n' > "$DWS/my-env.md"
+{ grep -v '^WS=' "$BWS/facts.env"; echo "WS=$DWS"; echo "DEV_ENV=$DWS/my-env.md"; } > "$DWS/facts.env"
+bash "$REF/bootstrap.sh" "$DWS" "$REF" >/dev/null 2>&1
+grep -q 'my-preview' "$DWS/dev-env.md" && ok "a custom env doc path becomes dev-env.md" || no "a custom env doc path becomes dev-env.md" "not copied"
+{ grep -v '^WS=' "$BWS/facts.env"; echo "WS=$DWS"; echo "DEV_ENV=heroku"; } > "$DWS/facts.env"
+out="$(bash "$REF/bootstrap.sh" "$DWS" "$REF" 2>&1)"; rc=$?
+check "an unknown env name fails bootstrap" "1" "$rc"
+{ grep -v '^WS=' "$BWS/facts.env"; echo "WS=$DWS"; echo "DEV_ENV=$DWS/missing.md"; } > "$DWS/facts.env"
+out="$(bash "$REF/bootstrap.sh" "$DWS" "$REF" 2>&1)"; rc=$?
+check "a missing env doc fails bootstrap" "1" "$rc"
+rm -rf "$DWS"
+# Every env doc follows the contract, in order, so the tester can follow any of them literally.
+for doc in cloud-box local-stack; do
+  got="$(awk '/^```/{f=!f; next} !f && /^## /' "$REF/dev-envs/$doc.md" | tr '\n' '|')"
+  check "dev-envs/$doc.md has the contract's sections in order" \
+    "## Covers|## Preflight|## Start it, or reuse it|## The app|## After a push|## Walk it|## Leave it up|## When it will not come up|" "$got"
+done
+grep -q 'sleep_after_hours: 12' "$REF/dev-envs/cloud-box.md" "$REF/test-prompt.md" "$REF/../SKILL.md" \
+  && no "no box asks for more than the 6 idle hours cloud_box_start allows" "found sleep_after_hours: 12" \
+  || ok "no box asks for more than the 6 idle hours cloud_box_start allows"
+# The test session is on by default and always ends with an Artifact.
+grep -q 'else \*\*`walk`\*\*' "$REF/../SKILL.md" && ok "the test session defaults to walk" || no "the test session defaults to walk" "SKILL.md default is not walk"
+grep -q 'Every TEST session ends with ONE Artifact' "$REF/test-prompt.md" && ok "every TEST session publishes an Artifact" || no "every TEST session publishes an Artifact" "rule missing"
 
 # The full suite never runs locally. Every prompt says so, and none tells a session to run it.
 for f in implementer-prompt.md continuation-prompt.md review-fix-prompt.md review-find-prompt.md; do
@@ -786,6 +824,7 @@ BASE=main
 REPO_SNAPSHOT=$QWS/repo
 REPO_SHA=8a2256f
 BUILD_TEST=none
+BUILD_ENV=default
 SPEED=serial
 BLITZ=0
 MAX_PARALLEL=3

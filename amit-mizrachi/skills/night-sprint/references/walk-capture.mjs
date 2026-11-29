@@ -1,11 +1,13 @@
 // Walks a list of browser steps on an app (a cloud box link or a local stack), records ONE video of the
 // whole walk and a screenshot per "shot" step, and writes gallery.html: the page the tester publishes
-// as an Artifact. Run it through box-capture.sh, which installs Playwright and loads the Access token.
+// as an Artifact. Run it through walk-capture.sh, which installs Playwright and, for a cloud box, loads the Access token.
 //
-//   node box-capture.mjs <base-url> <out-dir> <steps.json>
+//   node walk-capture.mjs <base-url> <out-dir> <steps.json>
 //
 // steps.json is a JSON array of steps, each an array like the box browser's steps:
-//   ["login", "admin"]            sign in as <role>@shapes.co (super-admin|admin|manager|employee)
+//   ["login", "admin"]            Shapes sign-in form: <role>@shapes.co (super-admin|admin|manager|employee),
+//                                 or a full email. Password from WALK_LOGIN_PASSWORD. Another app's login
+//                                 is plain open/fill/press steps.
 //   ["open", "/people"]           go to an app path
 //   ["click", "text=Save"]        click a Playwright selector
 //   ["fill", "#name", "Ada"]      fill a field
@@ -21,7 +23,7 @@ import { join } from "node:path";
 
 const [base, out, stepsFile] = process.argv.slice(2);
 if (!base || !out || !stepsFile) {
-  console.error("usage: node box-capture.mjs <base-url> <out-dir> <steps.json>");
+  console.error("usage: node walk-capture.mjs <base-url> <out-dir> <steps.json>");
   process.exit(2);
 }
 const steps = JSON.parse(readFileSync(stepsFile, "utf8"));
@@ -35,7 +37,7 @@ mkdirSync(join(out, "video-raw"), { recursive: true });
 
 const accessId = process.env.BOX_ACCESS_CLIENT_ID;
 const accessSecret = process.env.BOX_ACCESS_CLIENT_SECRET;
-const password = process.env.BOX_LOGIN_PASSWORD;
+const password = process.env.WALK_LOGIN_PASSWORD;
 
 const browser = await chromium.launch();
 const context = await browser.newContext({
@@ -71,10 +73,11 @@ async function run(step, n) {
   const [kind, a, b] = step;
   switch (kind) {
     case "login": {
-      if (!/^(super-admin|admin|manager|employee)$/.test(a ?? "")) throw new Error(`login takes a role, got ${a}`);
-      if (!password) throw new Error("BOX_LOGIN_PASSWORD is not set");
+      const email = /^(super-admin|admin|manager|employee)$/.test(a ?? "") ? `${a}@shapes.co` : a;
+      if (!/^[^@\s]+@[^@\s]+$/.test(email ?? "")) throw new Error(`login takes a role or an email, got ${a}`);
+      if (!password) throw new Error("WALK_LOGIN_PASSWORD is not set");
       await page.goto(`${origin}/login`);
-      await page.locator('input[placeholder="Enter your email"]').fill(`${a}@shapes.co`);
+      await page.locator('input[placeholder="Enter your email"]').fill(email);
       const pw = page.locator('input[placeholder="Enter your password"]');
       if (!(await pw.isVisible().catch(() => false))) await page.keyboard.press("Enter");
       await pw.fill(password);
@@ -155,7 +158,7 @@ function esc(s) {
 }
 
 function gallery() {
-  const title = process.env.BOX_CAPTURE_TITLE || "Sprint test walk";
+  const title = process.env.WALK_CAPTURE_TITLE || "Sprint test walk";
   const verdict = failed ? `FAIL at step ${failed}` : `PASS, ${log.length} steps`;
   const rows = log
     .map((l) => `<tr><td>${l.n}</td><td><code>${esc(JSON.stringify(l.step))}</code></td><td class="${l.result}">${l.result}</td><td>${esc(l.error ?? "")}</td></tr>`)

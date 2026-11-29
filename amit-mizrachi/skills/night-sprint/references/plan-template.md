@@ -25,8 +25,9 @@
 | Ceiling | `<60>`% used - the relay is held until a session has produced work, but never past this |
 | Review cadence | `<final only | checkpoints after T<NN>, T<NN>, plus final>` - and why. Each review is a FIND step and a FIX step |
 | Reviewers | the roster in `<WS>/REVIEWERS.md`: `<R1 engine/model/effort/skill, R2 ...>`, from `<the source line and file, or "default">`. Default: one `deep-review` on Opus at high effort. Every row runs at once in each FIND step, fed the scope's tickets verbatim. No lanes, no squad, no fallback |
-| Test session | `<none | dev-stack | evals | custom: <cmd>>` - chosen by the user |
-| How to boot the stack | `<the dev-environment skill name and/or the exact boot command>` - only for `dev-stack`; the TEST session reads it from here |
+| Test session | `<walk | none | evals | custom: <cmd>>` - `walk` unless the invocation or a `night-sprint test:` line says otherwise |
+| Dev env | `<cloud-box | local-stack | none | path to an env doc>` - from `<the invocation | the instruction-file line and file | the default for this repo>`; preflight `<passed | failed -> fell back to ...>`. Serves `<branch(es)>`. Not covered: `<repos or parts the env cannot run, or none>`. The TEST session follows `<WS>/dev-env.md` |
+| How to boot the stack | `<the dev-environment skill name and/or the exact boot command>` - only for `local-stack` (and as the `cloud-box` fallback); the TEST session reads it from here |
 | Stacks already up | `<none | name, health URL, the tree it serves, log, stop command, which workspace started it>` - found at kickoff (`keep-stack.sh list` here and in an earlier sprint's workspace, or a stack the user left running). Every session REUSES it: pull in place, hot reload, restart one service at most. Which services do not hot-reload: `<list>` |
 {{#MULTI_REPO}}
 
