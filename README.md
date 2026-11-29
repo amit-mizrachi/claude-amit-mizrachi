@@ -18,7 +18,7 @@ Start a new session (or `/clear`). The skills then appear as `amit-mizrachi:next
 `amit-mizrachi:night-sprint`, `amit-mizrachi:product-research`, `amit-mizrachi:to-spec`,
 `amit-mizrachi:to-tickets`, `amit-mizrachi:night-marathon`, `amit-mizrachi:deep-review`,
 `amit-mizrachi:mywayfinder`, `amit-mizrachi:fable-review`, `amit-mizrachi:address-review`,
-`amit-mizrachi:wait-what`, `amit-mizrachi:retro`, and
+`amit-mizrachi:wait-what`, `amit-mizrachi:wait-whattttttt`, `amit-mizrachi:retro`, and
 `amit-mizrachi:writing-for-agents`.
 
 ## What's in it
@@ -335,6 +335,15 @@ Copied unchanged from Matt Pocock's [`mattpocock/skills`](https://github.com/mat
   `AGENTS.md` / `CLAUDE.md`.
 
 `wait-what` and `retro` are slash commands only (`disable-model-invocation: true`, as upstream).
+
+### `wait-whattttttt`
+
+**`/wait-whattttttt`** is the long version of `/wait-what`, written here (not copied). `wait-what`
+re-pitches the last answer; this one re-pitches the **whole conversation**, for when you come back
+after a day or two and forgot what you were working on. It does not dig: no tools, no file reads,
+only what is already in the conversation. It answers with the bottom line, the problem being
+solved, what was done, the decisions, and the open action items (who, next step, what it waits on).
+Same style rules as `wait-what` (ASD-STE100, `GLOSSARY.md` terms). Slash command only.
 
 ### `fable-review`
 
