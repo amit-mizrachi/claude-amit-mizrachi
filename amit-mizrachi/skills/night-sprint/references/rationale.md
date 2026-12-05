@@ -943,3 +943,10 @@ transcripts:
 - **The PR was merged mid-sprint.** The user squash-merged the platform PR while the final review
   ran; only that review noticed, and five fixes landed on a merged branch. Now the runner raises
   `PR-MERGED` once, and the conductor carries the rest to a follow-up PR off the base.
+
+## A bare "Push." let three sessions pipe the push (2026-12-05, vibe-app-awareness, 1.32.1)
+
+The done steps said only "Push.", so sessions wrote their own: `git push ... 2>&1 | tail -3` (T04,
+FIX-FINAL-platform) and `git add ... && git commit ... && git push` (FIX-FINAL-machina). The
+Shapes safety-rails hook blocks a push it cannot read the branch of, so each one failed and had to
+be retried. Every done step now names the command and says it runs alone, unpiped.
