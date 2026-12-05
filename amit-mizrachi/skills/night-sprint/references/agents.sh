@@ -8,6 +8,7 @@
 #                    nothing_armed SID        -> 0 if it is alive and no tool can wake it
 #                    stop_session SID         -> stop it, and return 0 only once it is gone
 #                    remove_session SID       -> stop it and take it off the agent list
+#                    SESSION_SETTINGS         -> the --settings every sprint session starts with
 #
 # WHY THIS EXISTS. Three scripts need the same list, and they used to each call
 # `claude agents --json --all --cwd "$WT"` their own way. That filter has been observed to
@@ -21,6 +22,11 @@
 # list is never wrong, only broader - and every caller here already matches on the session
 # name or id, which is what actually narrows the answer. The filter is an optimisation; it
 # is not allowed to be the source of truth.
+
+# Every session a sprint starts or revives is a worker, not a session its user drives, so it
+# keeps out of Remote Control even when the user turned on `remoteControlAtStartup` for their
+# own sessions. Otherwise each ticket, review and revive lands on the user's phone list.
+SESSION_SETTINGS='{"remoteControlAtStartup":false}'
 
 # shellcheck shell=bash
 

@@ -100,7 +100,7 @@ does either.
 
 4. Launch it from the workspace:
 
-       cd <WS> && claude --bg -n "ns-<SLUG>-CONDUCTOR" --permission-mode auto "$(cat <WS>/prompt-CONDUCTOR.txt)"
+       cd <WS> && claude --bg --settings '{"remoteControlAtStartup":false}' -n "ns-<SLUG>-CONDUCTOR" --permission-mode auto "$(cat <WS>/prompt-CONDUCTOR.txt)"
 
 5. Confirm it is running: find the row named `ns-<SLUG>-CONDUCTOR` in
    `claude agents --json --all` and write its `sessionId` to `<WS>/CONDUCTOR.session`. **Not**
