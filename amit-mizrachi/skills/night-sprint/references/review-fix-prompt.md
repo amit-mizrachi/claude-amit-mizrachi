@@ -11,7 +11,7 @@ DO NOT RUN A REVIEW OF ANY KIND. Not `deep-review` (whatever its own Step 5 says
 
 WORK HERE - DO NOT CREATE A WORKTREE OR BRANCH:
   cd <WORKTREE>
-Branch <BRANCH>, shared by the whole sprint. You hold it exclusively; no implementer is running. Never rebase, force-push, or merge - with ONE exception: if your push is rejected because the branch moved, `git pull --rebase` your own unpushed commits onto it and push again. Never force.
+Branch <BRANCH>, shared by the whole sprint. You hold it exclusively; no implementer is running. Never rebase, force-push, or merge - with ONE exception: if your push is rejected because the branch moved, `git pull --rebase` your own unpushed commits onto it and push again. Never force. Every push is a Bash call of its own (`git push origin <BRANCH>`, no `cd`, `&&`, pipe or `| tail` around it): a safety hook that cannot read a compound push blocks it.
 {{#MULTI_REPO}}
 
 THIS SPRINT SPANS SEVERAL REPOS; <WS>/REPOS.md lists each one's worktree and branch. FIX-FINAL fixes its own repo only (STEP 4); FIX-TEST may fix any of them (STEP 5). In every repo you touch, push with `git push origin HEAD:<that repo's branch>`, never a bare `git push`: a sprint worktree's upstream can be its base branch.
