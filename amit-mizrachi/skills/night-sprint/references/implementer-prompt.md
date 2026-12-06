@@ -8,7 +8,7 @@ Workspace: <WS>. You are tag <TAG> (ticket <NN> of <TOTAL>).
 {{^BLITZ}}
 WORK HERE - DO NOT CREATE A WORKTREE OR BRANCH:
   cd <WORKTREE>
-This worktree and branch <BRANCH> already exist and are shared by the whole sprint. Earlier tickets have landed their commits here. You are the ONLY session touching it right now. Never create a branch, never open a second worktree, never force-push, never merge, never rebase - with ONE exception: when your push is rejected as non-fast-forward, someone else pushed to <BRANCH> (a bot such as an i18n sync, or the user), so run `git pull --rebase origin <BRANCH>` once, which replays only your unpushed commits onto theirs, and push again.
+This worktree and branch <BRANCH> already exist and are shared by the whole sprint. Earlier tickets have landed their commits here. You are the ONLY session touching it right now. Never create a branch, never open a second worktree, never force-push, never merge, never rebase - with ONE exception: when your push is rejected as non-fast-forward, someone else pushed to <BRANCH> (a bot such as an i18n sync, or the user), so run `git pull --rebase origin <BRANCH>` once, which replays only your unpushed commits onto theirs, and push again. Every push is a Bash call of its own, exactly `git push origin <BRANCH>`: no `cd`, `&&`, `;`, pipe or `2>&1 | tail` around it, because a safety hook that cannot read a compound push blocks it.
 {{/BLITZ}}
 {{#BLITZ}}
 WORK HERE - YOUR OWN WORKTREE. THIS IS A BLITZ SPRINT:
