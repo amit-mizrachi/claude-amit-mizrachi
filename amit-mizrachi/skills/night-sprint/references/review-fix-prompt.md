@@ -53,7 +53,7 @@ Green before you commit, and never `--no-verify`. If one fix cannot be made gree
 
 Then, per item you fixed: **re-read the lines you changed against the manifest's ACTION and the affected ticket's acceptance criteria.** An edit is not a resolution. This is the step that separates "I changed something near the finding" from "the finding is gone".
 
-Commit and push to <BRANCH>.
+Commit and push to <BRANCH>. Push with the push command alone in its Bash call, nothing chained before it or piped after it: a push guard refuses `cd X && git push` and `git push ... 2>&1 | tail` alike, and each refusal costs a turn.
 
 ## STEP 3 - ANYTHING THAT TURNED OUT TO NEED A HUMAN
 

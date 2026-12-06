@@ -91,9 +91,8 @@ THE HANDOFF, in this order:
 {{/BLITZ}}
   2. Fill <WS>/continuation-prompt.md into <WS>/prompt-<TAG>c2.txt: what landed, which acceptance criteria are met and which are not, the real static check output, files changed and files next, every decision and dead end so your successor does not rediscover them. Your successor starts empty and cannot read this conversation - assume it knows nothing.
   3. `echo "<what landed, what is left>" > <WS>/state/<TAG>.summary`
-  4. `echo "<TAG>c2" > <WS>/state/<TAG>.next`
-  5. `echo "RELAYED: <TAG>c2" > <WS>/state/<TAG>.status` - RELAYED, never DONE. The ticket is still in flight and DONE would release the next one.
-  6. `bash <WS>/advance.sh <WS> <TAG>`
+  4. `echo "RELAYED: <TAG>c2" > <WS>/state/<TAG>.status` - RELAYED, never DONE. The ticket is still in flight and DONE would release the next one. Leave `<TAG>.next` as wired: advance.sh carries it onto `<TAG>c2`.
+  5. `bash <WS>/advance.sh <WS> <TAG>`
 
 Then post your summary and stop. Your successor owns the ticket now, and owns what comes after it.
 
@@ -126,9 +125,9 @@ The morning report turns that file into tickets. This is the pressure valve for 
 ## WHEN YOU ARE DONE - in this order, and the order matters
 
 {{^BLITZ}}
-1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push.
+1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push with the push command alone in its Bash call, nothing chained before it or piped after it: a push guard refuses `cd X && git push` and `git push ... 2>&1 | tail` alike, and each refusal costs a turn.
 2. `echo "<what you built, in one line>" > <WS>/state/<TAG>.summary`
-3. `echo "<NEXT_TAG>" > <WS>/state/<TAG>.next` - written BEFORE your status. Leave it empty if nothing follows you.
+3. Leave `<WS>/state/<TAG>.next` as it is: setup wired your successor there, and the conductor rewires it when it inserts a ticket after you launched. Rewrite it only when your ticket's own text tells you to.
 {{/BLITZ}}
 {{#BLITZ}}
 1. Commit to your branch with `SIGNAL: <TAG>-DONE` in the final commit body. Do not push your branch.

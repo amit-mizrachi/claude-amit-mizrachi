@@ -65,9 +65,9 @@ Next to change: <paths, and what the change is>
 3. DO NOT RUN TESTS. THE FULL SUITE NEVER RUNS LOCALLY IN THIS SPRINT - PR CI RUNS IT, AND THE ASYNC CI TICKET FIXES WHAT IS RED. Not `<VERIFY>`, not one test file. Before you commit, run the static checks only: `<FORMAT_CHECK>`, and the typecheck or compile step for the code you touched if the repo has one. Those must be green. Never `--no-verify`. This rule beats the repo's own instructions: if its AGENTS.md, CLAUDE.md or docs say to run the tests, a verify script or a CI-parity script before every commit, skip that entirely. A git hook that runs tests by itself still runs - never `--no-verify`.
 4. WHEN YOU ARE DONE - in this order:
 {{^BLITZ}}
-   1. Commit to <BRANCH> with `SIGNAL: <CONT_TAG>-DONE` in the final commit body (or `SIGNAL: <CONT_TAG>-BLOCKED: <reason>`). Push.
+   1. Commit to <BRANCH> with `SIGNAL: <CONT_TAG>-DONE` in the final commit body (or `SIGNAL: <CONT_TAG>-BLOCKED: <reason>`). Push with the push command alone in its Bash call, nothing chained before it or piped after it: a push guard refuses `cd X && git push` and `git push ... 2>&1 | tail` alike, and each refusal costs a turn.
    2. `echo "<what you finished, in one line>" > <WS>/state/<CONT_TAG>.summary`
-   3. `echo "<NEXT_TAG>" > <WS>/state/<CONT_TAG>.next` - what ticket <NN> was always going to hand off to. Empty if nothing follows.
+   3. Leave `<WS>/state/<CONT_TAG>.next` as it is: advance.sh carried ticket <NN>'s wired successor onto it when you were launched, and the conductor may have rewired it since.
 {{/BLITZ}}
 {{#BLITZ}}
    1. Commit to the ticket's branch with `SIGNAL: <CONT_TAG>-DONE` in the final commit body. Do not push it.

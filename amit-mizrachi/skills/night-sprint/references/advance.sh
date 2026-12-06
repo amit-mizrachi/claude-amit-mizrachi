@@ -64,6 +64,16 @@ case "$status" in
     if [ -n "$next" ] && [ -f "$STATE/$TAG.async" ]; then
       : > "$STATE/$next.async"
     fi
+    # The continuation finishes the SAME ticket, so it hands on to the same successor. Carry the
+    # wired one here, from state, rather than trusting the relaying session to retype it into the
+    # handoff: relays left it empty again and again (import-generic-kinds, T21 -> T21c5), and a
+    # successor baked into prompt text misses every ticket the conductor inserts after launch.
+    wired=""
+    [ -f "$STATE/$TAG.next" ] && wired="$(tr -d '[:space:]' < "$STATE/$TAG.next")"
+    if [ -n "$next" ] && [ -n "$wired" ] && [ "$wired" != "$next" ] \
+       && [ -z "$(tr -d '[:space:]' < "$STATE/$next.next" 2>/dev/null)" ]; then
+      printf '%s\n' "$wired" > "$STATE/$next.next"
+    fi
     ;;
   DONE*|SKIPPED*)
     next=""

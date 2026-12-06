@@ -179,6 +179,12 @@ run_advance T03 >/dev/null
 # The bug that put two agents on one ticket: RELAYED read as DONE, so the sprint launched
 # T04 on top of half of T03. The continuation tag wins over the wired successor, always.
 check "RELAYED launches the continuation, never the next ticket" "T03c2" "$(launched)"
+# The relay used to hand its continuation an empty .next, so the chain ended after T03c2.
+check "RELAYED carries the wired successor onto the continuation" "T04" "$(cat "$WS/state/T03c2.next" 2>/dev/null)"
+printf 'T09\n' > "$WS/state/T03c3.next"
+printf 'T05\n' > "$WS/state/T03c2.next"; printf 'RELAYED: T03c3\n' > "$WS/state/T03c2.status"
+run_advance T03c2 >/dev/null
+check "a continuation's own .next is never overwritten by the carry" "T09" "$(cat "$WS/state/T03c3.next")"
 
 : > "$WS/state/.launched"
 printf 'T06\n' > "$WS/state/T05.next"
