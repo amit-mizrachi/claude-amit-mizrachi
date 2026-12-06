@@ -65,9 +65,8 @@ Write each step's result into <WS>/state/TEST-REPORT.md AS YOU GO, so a half-wri
   1. Make sure TEST-REPORT.md holds every step you actually walked, with its real output.
   2. Fill <WS>/continuation-prompt.md into <WS>/prompt-TESTc2.txt: which steps are walked and their results, which remain, and exactly how you got the env or suite running (the id in <WS>/state/ENV.id) so your successor reuses it instead of starting another.
   3. `echo "<steps walked, what is left>" > <WS>/state/TEST.summary`
-  4. `echo "TESTc2" > <WS>/state/TEST.next`
-  5. `echo "RELAYED: TESTc2" > <WS>/state/TEST.status`   (RELAYED, never DONE)
-  6. `bash <WS>/advance.sh <WS> TEST`
+  4. `echo "RELAYED: TESTc2" > <WS>/state/TEST.status`   (RELAYED, never DONE; leave TEST.next as wired, advance.sh carries it onto TESTc2)
+  5. `bash <WS>/advance.sh <WS> TEST`
 Leave the dev env UP - when you relay AND when you finish. The user keeps using it after the sprint and stops it themselves; never stop, sleep, kill or tear it down (dev-env.md `Leave it up`). Write its `## Env left up` block to <WS>/state/ENV.md and into TEST-REPORT.md as that section says.
 
 ## WHEN DONE

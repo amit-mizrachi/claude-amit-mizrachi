@@ -229,13 +229,12 @@ At `<RELAY_AT_USED>`% used, the session:
 1. commits and pushes what it has - WIP with `SIGNAL: <TAG>-RELAYED` in the body if not green;
    never stashes and never reverts;
 2. fills `<WS>/continuation-prompt.md` into `<WS>/prompt-<TAG>c2.txt` - what landed, criteria
-   met and not met, real static check output, files changed and next, every decision and dead end,
-   and the `NEXT_TAG` to launch when the ticket is finally green;
-3. writes `state/<TAG>.summary`, then `state/<TAG>.next`, then `state/<TAG>.status` =
-   `RELAYED: <TAG>c2` - **`RELAYED`, never `DONE`**: the ticket is still in flight and `DONE`
-   would release the next ticket;
-4. writes `state/<TAG>.next` = `<TAG>c2`, then runs `bash <WS>/advance.sh <WS> <TAG>`, and
-   launches nothing else.
+   met and not met, real static check output, files changed and next, every decision and dead end;
+3. writes `state/<TAG>.summary`, then `state/<TAG>.status` = `RELAYED: <TAG>c2` - **`RELAYED`,
+   never `DONE`**: the ticket is still in flight and `DONE` would release the next ticket. It
+   leaves `state/<TAG>.next` as wired: `advance.sh` carries that successor onto `<TAG>c2`, so the
+   conductor rewires one file, never a prompt;
+4. runs `bash <WS>/advance.sh <WS> <TAG>`, and launches nothing else.
 
 A session that is one command from green finishes instead of relaying.
 
