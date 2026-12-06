@@ -85,10 +85,19 @@ fi
 # Wait for the checks to settle, rather than reading a snapshot mid-run and calling a pending
 # lane a pass. `gh pr checks --watch` exits 0 when all required checks pass, 1 when any fails,
 # 8 when some are still pending - and the timeout keeps a hung lane from holding the night.
+#
+# A stacked PR (its base is another sprint branch, not the default branch) has no required
+# checks: GitHub answers "no required checks reported" and exits non-zero, which read as FAIL on
+# every stacked PR of import-generic-kinds while every lane was green. There, every check counts.
+scope="--required"
+if gh pr checks "$PR" --required 2>&1 | grep -q 'no required checks reported'; then
+  scope=""
+fi
 deadline=$(( $(date +%s) + TIMEOUT ))
 rc=8
 while [ "$(date +%s)" -lt "$deadline" ]; do
-  out="$(gh pr checks "$PR" --required 2>&1)"; rc=$?
+  # shellcheck disable=SC2086 # an empty scope must vanish, not become an empty argument
+  out="$(gh pr checks "$PR" $scope 2>&1)"; rc=$?
   case "$rc" in
     0|1) break ;;
     *)   sleep 30 ;;
