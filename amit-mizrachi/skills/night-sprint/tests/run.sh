@@ -1601,6 +1601,12 @@ grep -q 'BLOCKED is for exactly two cases' "$REF/ci-prompt.md" \
 grep -qF 'gh pr view ${BRANCH:+"$BRANCH"}' "$REF/accept.sh" \
   && ok "accept.sh finds the PR by branch, so a detached worktree works" \
   || no "accept.sh finds the PR by branch, so a detached worktree works" "bare gh pr view"
+grep -qF '*"no required checks reported"*) out="$(gh pr checks "$PR" 2>&1)"' "$REF/accept.sh" \
+  && ok "accept.sh gates on every check when a stacked PR has no required set" \
+  || no "accept.sh gates on every check when a stacked PR has no required set" "no fallback from --required"
+grep -qF 'cat "$STATE/.terminal-$tag"' "$REF/watch.sh" \
+  && ok "watch.sh logs a terminal status once per change, not every sweep" \
+  || no "watch.sh logs a terminal status once per change, not every sweep" "no .terminal marker"
 
 echo
 echo "== the runner says CHAIN-DONE when only async tags are left =="
