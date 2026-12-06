@@ -87,8 +87,16 @@ fi
 # 8 when some are still pending - and the timeout keeps a hung lane from holding the night.
 deadline=$(( $(date +%s) + TIMEOUT ))
 rc=8
+scope=required
 while [ "$(date +%s)" -lt "$deadline" ]; do
   out="$(gh pr checks "$PR" --required 2>&1)"; rc=$?
+  # A PR into a feature branch (a stacked sprint) has no branch protection, so `--required`
+  # prints "no required checks reported" and exits 1: read as FAIL, every stacked sprint's
+  # acceptance stayed red with green CI (shekel-wh-w4: nine FAILs, CI ticket BLOCKED). With no
+  # required set to read, every check is the gate.
+  case "$out" in
+    *"no required checks reported"*) out="$(gh pr checks "$PR" 2>&1)"; rc=$?; scope=all ;;
+  esac
   case "$rc" in
     0|1) break ;;
     *)   sleep 30 ;;
@@ -109,7 +117,7 @@ if [ "$AFTER" != "$REMOTE" ]; then
 fi
 
 case "$rc" in
-  0) verdict "PASS $LOCAL all required checks green (PR #$PR)"; exit 0 ;;
-  1) verdict "FAIL $LOCAL required checks failing (PR #$PR): ${failing:-see gh pr checks}"; exit 1 ;;
+  0) verdict "PASS $LOCAL all $scope checks green (PR #$PR)"; exit 0 ;;
+  1) verdict "FAIL $LOCAL $scope checks failing (PR #$PR): ${failing:-see gh pr checks}"; exit 1 ;;
   *) verdict "UNKNOWN $LOCAL checks still pending after ${TIMEOUT}s (PR #$PR)"; exit 2 ;;
 esac

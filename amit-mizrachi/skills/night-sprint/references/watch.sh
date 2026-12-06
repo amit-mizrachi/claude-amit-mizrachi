@@ -367,7 +367,12 @@ if len(live)>1: print(" ".join(sorted(str(r.get("id") or "?") for r in live)))' 
         case "$line" in
           BLOCKED*) reason="${line#BLOCKED}"; reason="${reason#:}"
                     emit_once "$tag:BLOCKED" "BLOCKED $tag ${reason# }" ;;
-          *)        log "terminal $tag: $line" ;;
+          # Once per tag and status, not once per sweep: re-logged every two minutes, these
+          # lines were most of shekel-wh-w4's EVENTS.log and buried the launches and relays the
+          # morning report and the retro read it for. A requeue changes the line, so it logs again.
+          *)        if [ "$(cat "$STATE/.terminal-$tag" 2>/dev/null)" != "$line" ]; then
+                      log "terminal $tag: $line"; printf '%s\n' "$line" > "$STATE/.terminal-$tag"
+                    fi ;;
         esac
       else
         case "$line" in
