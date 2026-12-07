@@ -14,10 +14,10 @@ description: >-
   keeps building, and nothing waits for it) and fixes every finding of the night once, at the end,
   with every review run by ONE deep-review reviewer (`deep-review` ships in this plugin) unless the
   invocation or an AGENTS.md line names a roster of reviewers to run side by side, runs a
-  test session by default that walks the feature in the sprint's dev env (a pluggable choice: a
-  Shapes cloud box by default for Shapes repos, the laptop stack elsewhere, or any env doc an
-  instruction-file line names), records screenshots and a video into one Artifact, and leaves the
-  env up for the user, and ends with the PR ready for review plus
+  test session by default that boots the sprint's dev env (a pluggable choice: a Shapes cloud box
+  by default, or the laptop stack or any env doc an instruction-file line names), walks the feature
+  end to end, records screenshots and a video into one Artifact published next to the plan
+  artifact, and leaves the env up for the user, and ends with the PR ready for review plus
   an ASYNC CI ticket: a session the runner launches, revives and closes like any other, that fixes
   what CI finds red in its own tree while the tester runs beside it and the morning report is
   written without waiting for it. Last, an ASYNC RETRO ticket runs `/amit-mizrachi:retro` over the
@@ -136,8 +136,9 @@ Decide that deliberately rather than discovering it in the morning.
    - **Dev env - one per sprint, pluggable** (`references/dev-envs/README.md`). `env:` from the
      invocation, else a `night-sprint dev env: <name | path>` line in `~/AGENTS.md`,
      `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, then the repo's `AGENTS.md` / `CLAUDE.md`, else
-     the default: **`cloud-box`** when a sprint repo is `dreamteamapp/shapes-platform` or
-     `dreamteamapp/shapes-machina`, else **`local-stack`**. A name is a built-in doc in
+     the default: **`cloud-box`**, for every sprint. The box preflight checks that a sprint repo
+     is one a box runs (`dreamteamapp/shapes-platform`, `dreamteamapp/shapes-machina`); when none
+     is, it falls back to `local-stack` like any failed preflight. A name is a built-in doc in
      `references/dev-envs/`; a path is the user's own env doc, written to the contract in that
      README. Run the env's `Preflight` now and fall back down `cloud-box` -> `local-stack` -> `none`
      on a failure, logging it and putting the fix in "What needs a human". Write `DEV_ENV=<name or
@@ -147,6 +148,11 @@ Decide that deliberately rather than discovering it in the morning.
      stacks already up (`dev-envs/local-stack.md`); no ticket you write says "restart the stack" or
      "rebuild the env". Write the golden path so each step names what a human should see: the
      tester records it.
+   - **Plan artifact.** When the sprint was planned in a published artifact (night-marathon's plan
+     artifact, or a claude.ai artifact link the invocation names as the plan), write its URL to
+     `<WS>/state/PLAN.artifact` after bootstrap. The tester links its own Artifact back to it and
+     adds a "Build result" link on the plan page, so the two sit side by side. No plan artifact?
+     Leave the file out; the test Artifact stands alone.
    - **Retro**: `retro: none` in the invocation turns the async `RETRO` ticket off. Anything else
      keeps it **on**. It needs the `retro` skill (it ships here); if `/amit-mizrachi:retro` is not
      in your skill list, turn it off and log it. Every
@@ -909,8 +915,9 @@ The final message must contain, in this order (a multi-repo sprint reports per r
     URLs from its log: the user keeps using them, and each line carries its stop command.
     None up? Say so in one line.
 11. **The env and the recording** - `state/ENV.md` verbatim (the env link, the sign-in, its id and
-    how to stop it) and the Artifact link from `state/TEST.artifact`. Then
-    **send them**: post the same block, the Artifact link and the PR link to the user as a Slack
+    how to stop it) and the Artifact links side by side: `Plan: <state/PLAN.artifact>` (when it
+    exists) and `Test: <state/TEST.artifact>`. Then
+    **send them**: post the same block, both Artifact links and the PR link to the user as a Slack
     DM to themselves (`slack_search_users` for the user, then `slack_send_message` to that user
     id) when the Slack MCP is connected, and as a `PushNotification` either way. Say in the
     report that you sent it. No env and no Artifact? Say so in one line.
@@ -937,6 +944,7 @@ never bypass hooks with `--no-verify`.
 | "The box costs money idle, I'll `cloud_box_stop` it." | The dev env is the morning demo. Leave it up (a box with `sleep_after_hours: 6`) and send its link and sign-in; only the user stops it. |
 | "The test passed; the screenshots I looked at are enough." | The user was asleep. Record the walk with `walk-capture.sh` and publish it: screenshots, one video and the step table in an Artifact, linked in the report. |
 | "This is a Shapes repo, but the box is fiddly; I'll boot the laptop stack." | The env is the user's choice, made once in an instruction-file line or the invocation. Run the default unless its preflight fails, and log the fallback. |
+| "The box only fits Shapes repos, so I'll default to the laptop stack." | The default is `cloud-box` for every sprint. Only its preflight falls back, and it logs why. An env line in the user's AGENTS.md is the only other way to change it. |
 | "Testing is optional; I'll skip it to finish sooner." | The test session is on unless the user said `test: none`. The Artifact is how the user sees the night's work. |
 | "Tickets 3 and 4 are independent, I'll run both." | In a serial sprint, serial is the contract - it is what removes conflicts and integration. Concurrency is blitz mode, and only the invocation turns it on. |
 | "This is a big sprint, I'll switch it to blitz." | Blitz spends more tokens and quota per hour; that trade is the user's. Run what they invoked. |

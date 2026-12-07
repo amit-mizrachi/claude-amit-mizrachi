@@ -27,6 +27,10 @@ Every TEST session ends with ONE Artifact: the morning's evidence. The user was 
 2. Run it: `bash <WS>/walk-capture.sh <app url> <WS>/state/walk <WS>/state/walk.json "<SLUG> - golden path"`. It records ONE video of the whole walk (`video/walk.mp4`), a screenshot per `shot` (`shots/*.png`), `steps.json`, and `gallery.html`. A failing step ends the walk with `error-<n>.png`; fix the steps file and re-run when the failure was a wrong selector, report it when the app is wrong. One re-run per failure at most.
 3. **Publish.** Load the `artifact-design` skill first, as the Artifact tool asks. Recorded walk: publish `gallery.html` with every file it references (the Artifact tool's `files`: `video/walk.mp4` and each `shots/*.png`, mapped from `<WS>/state/walk/`), `icon: video`. Add the per-step PASS/FAIL table and the verdict to the page before you publish. No recording (an API or CLI change, evals, a custom command, env `none`): publish TEST-REPORT.md as an HTML page - the per-step table with the real output of each step - `icon: checklist`. Either way a one-sentence description, and re-publish to the same file path after a re-run so the link stays the same.
 4. Write the link: `echo "<artifact url>" > <WS>/state/TEST.artifact`, and put it at the top of TEST-REPORT.md.
+5. **Next to the plan artifact.** When `<WS>/state/PLAN.artifact` holds a URL (it starts with `https://`), the plan was published as an Artifact, and the test Artifact sits beside it:
+   - At the top of your page, before you publish, put one line: `Plan: <that URL>`, as a link.
+   - Then add the result to the plan page. Read it with the Artifact tool (`action: "read"`, `url` = that URL), add one "Build result" banner just under its title - the verdict line, the test Artifact link and the PR link - change nothing else on the page, and publish it back with the same `url`. Do it once, after your own Artifact is final. A refused or failed publish is not retried: log it in TEST-REPORT.md and go on; the morning report still lists both links.
+   No file, or a `LOCAL-ONLY` line: skip this step.
 
 The capture is the evidence; it does not replace your PASS/FAIL judgement. Look at the screenshots yourself (Read them) before you mark a step PASS. When the Artifact tool is not available, keep the files on disk, give their paths instead of a link, and say so in the summary.
 
@@ -120,4 +124,4 @@ Before you write your status, `git status --short --untracked-files=no` in every
 
 8. `bash <WS>/advance.sh <WS> TEST`
 
-Post as your last message: the Artifact link, the `## Env left up` block from <WS>/state/ENV.md, a per-step PASS/FAIL table and a one-paragraph verdict - is this feature usable by <USER> right now, and if not, exactly what blocks it. Shut down anything you started before you stop, except the dev env: it stays up for the user.
+Post as your last message: the Artifact link (and the plan artifact link from <WS>/state/PLAN.artifact when it exists), the `## Env left up` block from <WS>/state/ENV.md, a per-step PASS/FAIL table and a one-paragraph verdict - is this feature usable by <USER> right now, and if not, exactly what blocks it. Shut down anything you started before you stop, except the dev env: it stays up for the user.
