@@ -37,8 +37,12 @@
 # phase-chain.sh), every tag is a phase CONDUCTOR - night-marathon's research conductor, then
 # each build conductor - and this one process, detached, owns the hop from one to the next and
 # revives any of them that dies. Two things change: a conductor that ended its own turn with no
-# error is waiting, not dead, so it is logged once and left alone; and finished conductors are
-# never closed, because a conductor's final message is the report somebody reads in the morning.
+# error is waiting, not dead, so it is logged once and left alone; and a finished conductor is
+# closed only once it has HANDED ON - it wrote DONE and the next phase's session exists. The last
+# phase and a BLOCKED one keep their row: that final message is what somebody reads in the morning.
+#
+# IN BOTH MODES the runner also sweeps retire.sh: conductors that relayed (and a night-marathon's
+# launcher) recorded themselves in state/conductors.retired, and are removed once their turn ends.
 #
 # Reads, per tag, in state/:
 #   <tag>.session  - the launcher's background session id
@@ -212,11 +216,31 @@ do_advance() {
 # the turn that launches its successor - so this only logs what did not close yet. A removal that
 # keeps failing is reported once at the end, not every sweep.
 do_close() {
-  local tag="$1" out rc
-  [ "$PHASE" -eq 1 ] && return 0
+  local tag="$1" out rc nxt
+  if [ "$PHASE" -eq 1 ]; then
+    # A phase conductor is closed only once the run has moved on to the next one. Its report is in
+    # its workspace's REPORT.md, and the next phase is live. The last phase has no .next, and a
+    # BLOCKED phase ends the run: both keep their row, because the user reads that final message.
+    case "$(head -1 "$STATE/$tag.status" 2>/dev/null)" in DONE*) : ;; *) return 0 ;; esac
+    nxt="$(tr -d '[:space:]' < "$STATE/$tag.next" 2>/dev/null)"
+    [ -n "$nxt" ] || return 0
+    case "$(tr -d '[:space:]' < "$STATE/$nxt.session" 2>/dev/null)" in ""|unresolved) return 0 ;; esac
+  fi
   out="$(bash "$WS/close.sh" "$WS" "$tag" "${2:-}" 2>&1)"; rc=$?
   [ "$rc" -ne 0 ] && log "close($tag) rc=$rc $out"
   return "$rc"
+}
+
+# A conductor that relayed, or a night-marathon launcher, recorded itself with `retire.sh --self`.
+# It is removed here once its last turn has ended (retire.sh owns that guard). The runner inherits
+# the session id of the conductor that started it, and retire.sh never removes its caller, so the
+# id is cleared: the runner is nobody's session.
+do_retire() {
+  local out rc
+  [ "$ACT" -eq 1 ] && [ -s "$STATE/conductors.retired" ] && [ -f "$WS/retire.sh" ] || return 0
+  out="$(CLAUDE_CODE_SESSION_ID= bash "$WS/retire.sh" "$WS" "$@" 2>&1)"; rc=$?
+  [ "$rc" -ne 0 ] && log "retire rc=$rc $out"
+  return 0
 }
 
 # A dead session comes back, and the conductor hears about it only when a script cannot
@@ -626,6 +650,8 @@ PYOUT
     say "CHAIN-DONE async=${async_left# } - every blocking tag has ended; write the morning report now. The runner keeps the async tags going and closes them"
   fi
 
+  do_retire
+
   if [ "$open_n" -eq 0 ] && [ -z "$pending" ] && ls "$STATE"/*.session >/dev/null 2>&1; then
     quiet=$((quiet + 1))
     if [ "$quiet" -ge "$QUIET_LIMIT" ]; then
@@ -640,6 +666,7 @@ PYOUT
           do_close "$tag" --force || unclosed="$unclosed $tag"
         done
         [ -n "$unclosed" ] && say "UNCLOSED${unclosed} - these sessions are still on the agent list; see EVENTS.log"
+        do_retire --wait 60
       fi
       say "SWEEP 0 tags= all-sessions-terminal (quiet for $quiet sweeps)"
       exit 0

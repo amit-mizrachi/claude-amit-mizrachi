@@ -161,8 +161,10 @@ The parts that make it survive an unattended night:
   never on the sprint branch. Changes to your global files are only proposed, in `state/RETRO.md`.
 - **Finished sessions are removed.** Once a tag is terminal and the chain has moved past it, the
   runner stops its session and takes it off the agent list with `claude rm`. The shared worktree
-  and the transcript are kept, so `claude --resume <sessionId>` still reopens it. At the end only
-  the conductor, with the morning report, is left on the list.
+  and the transcript are kept, so `claude --resume <sessionId>` still reopens it. A conductor
+  that relays records itself with `retire.sh --self`, and the runner (or its successor) removes it
+  once its turn ends. A night-marathon also removes the session you launched it from and every
+  phase that handed on. At the end ONE session, with the morning report, is left on the list.
 - **The full suite never runs locally.** Every session runs the static checks (format / lint,
   typecheck or compile); `FIX-FINAL` and `FIX-TEST` may add a few targeted test files for their
   own fixes. The suite runs on the PR in CI, and the async `CI` ticket fixes whatever is red, whichever

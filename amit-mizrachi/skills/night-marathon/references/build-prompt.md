@@ -58,11 +58,11 @@ Then kickoff steps 3-9, the monitor loop, acceptance and the PR, exactly as the 
 
 ## CONTEXT
 
-Hold yourself to the skill's conductor rungs. At <RELAY_AT_USED>% used, relay with `next-prompt`; your successor's prompt says: "Read <WS>/phases/prompt-BUILD.txt in full - it is your role - then <WS>/build/LOG.md, and resume where LOG.md says." The context window is <CONTEXT_WINDOW>.
+Hold yourself to the skill's conductor rungs. At <RELAY_AT_USED>% used, first run `bash <WS>/phases/retire.sh <WS>/phases --self <WS>/phases/state/BUILD.session`, then relay with `next-prompt`. This replaces the skill's own `retire.sh --self` line. Your successor's prompt says: "Read <WS>/phases/prompt-BUILD.txt in full - it is your role - then <WS>/build/LOG.md, and resume where LOG.md says. Right after the FIRST step of that prompt, run `bash <WS>/phases/retire.sh <WS>/phases --wait 60`: it takes the conductor you replace off the agent list." The context window is <CONTEXT_WINDOW>.
 
 ## THE END
 
-Write the morning report as night-sprint says, into <WS>/build/REPORT.md, and post it as your final message. Add one line near the top: the plan artifact, from `<WS>/state/ARTIFACT.url`, next to the test Artifact, from `<WS>/build/state/TEST.artifact`, and the picks used. Under "Time lost", also name every conductor death and revive of this run from <WS>/phases/state/EVENTS.log (the `STALLED`, `DIED` and `revive(` lines, yours included), each with the gap from death to resume, and any hop between phases that took longer than five minutes.
+Write the morning report as night-sprint says, into <WS>/build/REPORT.md, and post it as your final message. If you are the last phase, your row is the only one the run leaves on the agent list: the earlier phases and the launcher are removed. So the report stands alone - it names every PR of the run, not only yours. Add one line near the top: the plan artifact, from `<WS>/state/ARTIFACT.url`, next to the test Artifact, from `<WS>/build/state/TEST.artifact`, and the picks used. Under "Time lost", also name every conductor death and revive of this run from <WS>/phases/state/EVENTS.log (the `STALLED`, `DIED` and `revive(` lines, yours included), each with the gap from death to resume, and any hop between phases that took longer than five minutes.
 
 Then, if the `PushNotification` tool is available (load it with ToolSearch), send one notification: `<FEATURE>: <the verdict line> - <PR URL>`.
 

@@ -155,6 +155,8 @@ Six lines, no more:
 
 Do not watch the run from this session. The conductors own it.
 
+**Leave one session.** As your LAST command, before the six lines, run `bash <WS>/phases/retire.sh <WS>/phases --self`. It records this session, and the phase runner removes it from the agent list once this turn ends, so the run ends as ONE row: the last phase's conductor. The phase runner also closes each phase that handed on. An interactive session is never removed. The brief stays in `<WS>/BRIEF.md`, and the run's events in `<WS>/phases/state/EVENTS.log`, so nothing is lost with the row.
+
 ## Red Flags - STOP
 
 | Thought | Reality |

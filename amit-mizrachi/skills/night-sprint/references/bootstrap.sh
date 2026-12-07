@@ -30,7 +30,7 @@ mkdir -p "$WS/state" "$WS/tickets"
 
 # --- the scripts the sprint runs. agents.sh is sourced by five of them; classify-error.sh is
 #     what makes recovery correct rather than merely persistent.
-SCRIPTS="agents.sh repos.sh launch.sh advance.sh watch.sh runner.sh revive.sh close.sh requeue.sh classify-error.sh context-used.sh schedule.sh land.sh accept.sh render.sh research-check.sh trust.sh keep-stack.sh retro-digest.sh walk-capture.sh walk-capture.mjs"
+SCRIPTS="agents.sh repos.sh launch.sh advance.sh watch.sh runner.sh revive.sh close.sh retire.sh requeue.sh classify-error.sh context-used.sh schedule.sh land.sh accept.sh render.sh research-check.sh trust.sh keep-stack.sh retro-digest.sh walk-capture.sh walk-capture.mjs"
 # --- the dev env docs (dev-envs/README.md): every built-in is copied, and the chosen one becomes
 #     <WS>/dev-env.md below, so the tester reads one file whatever the env.
 ENV_DOCS="README.md cloud-box.md local-stack.md"
