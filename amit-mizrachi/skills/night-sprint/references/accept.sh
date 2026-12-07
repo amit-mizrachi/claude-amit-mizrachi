@@ -87,8 +87,16 @@ fi
 # 8 when some are still pending - and the timeout keeps a hung lane from holding the night.
 deadline=$(( $(date +%s) + TIMEOUT ))
 rc=8
+# A PR into a feature branch (a stacked sprint) has no required checks: `--required` then exits 1
+# with "no required checks reported", which read as FAIL on a fully green PR. With nothing
+# required, every check is the gate, so read them all and say so in the verdict.
+scope="--required"; which="required"
 while [ "$(date +%s)" -lt "$deadline" ]; do
-  out="$(gh pr checks "$PR" --required 2>&1)"; rc=$?
+  out="$(gh pr checks "$PR" $scope 2>&1)"; rc=$?
+  if [ "$rc" -eq 1 ] && [ -n "$scope" ] && printf '%s' "$out" | grep -q 'no required checks reported'; then
+    scope=""; which="all (the base branch requires none)"
+    continue
+  fi
   case "$rc" in
     0|1) break ;;
     *)   sleep 30 ;;
@@ -109,7 +117,7 @@ if [ "$AFTER" != "$REMOTE" ]; then
 fi
 
 case "$rc" in
-  0) verdict "PASS $LOCAL all required checks green (PR #$PR)"; exit 0 ;;
-  1) verdict "FAIL $LOCAL required checks failing (PR #$PR): ${failing:-see gh pr checks}"; exit 1 ;;
+  0) verdict "PASS $LOCAL $which checks green (PR #$PR)"; exit 0 ;;
+  1) verdict "FAIL $LOCAL $which checks failing (PR #$PR): ${failing:-see gh pr checks}"; exit 1 ;;
   *) verdict "UNKNOWN $LOCAL checks still pending after ${TIMEOUT}s (PR #$PR)"; exit 2 ;;
 esac

@@ -465,6 +465,12 @@ grep -q 'AFTER="\$(pr_head)"' "$REF/accept.sh" \
   && ok "F6 the head is re-read after the wait" \
   || no "F6 the head is re-read after the wait" "a PASS could name a commit the checks never ran on"
 
+# --- a stacked sprint's PR targets a feature branch with no required checks; accept.sh must
+#     fall back to every check rather than read gh's "no required checks" exit 1 as FAIL.
+grep -q 'no required checks reported' "$REF/accept.sh" && grep -q 'scope=""' "$REF/accept.sh" \
+  && ok "accept falls back to all checks when the base requires none" \
+  || no "accept falls back to all checks when the base requires none" "a green stacked PR reads FAIL"
+
 # --- F7: a unique launch generation per revive, and pre-launch ids excluded.
 MWS="$(mktemp -d)"
 MBIN="$MWS/bin"; mkdir -p "$MBIN" "$MWS/ws/state" "$MWS/wt"
