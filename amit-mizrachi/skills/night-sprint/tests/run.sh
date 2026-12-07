@@ -1751,6 +1751,17 @@ check "launch.sh starts T01 in <WS>/work" "0" "$(tl T01)"
 check "after marking <WS>/work trusted" "True" "$(trusted "$TH/home/.claude.json" "$TQ/work")"
 check "launch.sh starts a tag in a folder outside the run" "0" "$(tl T02)"
 check "and never trusts that folder - it is the user's" "False" "$(trusted "$TH/home/.claude.json" "$TH/repo")"
+# A multi-repo sprint's second repo: the conductor cloned it and made its worktree, nobody ever
+# opened it, so its worktree and the <WORKTREE>-<TAG> trees beside it are the run's to trust.
+mkdir -p "$TQ/repos/r2" "$TH/r2-wt" "$TH/r2-wt-CI"
+printf '%s\n' "$TH/r2-wt" > "$TQ/repos/r2/WORKTREE"
+printf 'r2\n' > "$TQ/state/T03.repo"; printf 'r2\n' > "$TQ/state/T04.repo"
+printf '%s\n' "$TH/r2-wt-CI" > "$TQ/state/T04.cwd"
+printf 'do it\n' > "$TQ/prompt-T03.txt"; printf 'do it\n' > "$TQ/prompt-T04.txt"
+tl T03 >/dev/null; tl T04 >/dev/null
+check "a second repo's sprint worktree is trusted" "True" "$(trusted "$TH/home/.claude.json" "$TH/r2-wt")"
+check "and the <WORKTREE>-<TAG> tree beside it" "True" "$(trusted "$TH/home/.claude.json" "$TH/r2-wt-CI")"
+check "the user's own folder still is not" "False" "$(trusted "$TH/home/.claude.json" "$TH/repo")"
 PP="$TQ/phases"; mkdir -p "$PP/state"
 cp "$REF/agents.sh" "$REF/repos.sh" "$REF/launch.sh" "$REF/trust.sh" "$PP/"
 printf 'pslug\n' > "$PP/SLUG"; printf 'auto\n' > "$PP/PERMISSION_MODE"; printf 'c\n' > "$PP/prompt-CONDUCTOR.txt"
