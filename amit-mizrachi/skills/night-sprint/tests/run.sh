@@ -471,6 +471,11 @@ grep -q 'no required checks reported' "$REF/accept.sh" && grep -q 'scope=""' "$R
   && ok "accept falls back to all checks when the base requires none" \
   || no "accept falls back to all checks when the base requires none" "a green stacked PR reads FAIL"
 
+# --- the sprint branch tracking its base pushed a ticket onto the base PR (import-generic-recut-a T01).
+grep -q 'tracks origin/\$BS, so a bare git push lands on the base branch' "$REF/bootstrap.sh" \
+  && ok "bootstrap refuses a sprint branch that tracks its base" \
+  || no "bootstrap refuses a sprint branch that tracks its base" "a bare git push would fast-forward the base"
+
 # --- F7: a unique launch generation per revive, and pre-launch ids excluded.
 MWS="$(mktemp -d)"
 MBIN="$MWS/bin"; mkdir -p "$MBIN" "$MWS/ws/state" "$MWS/wt"
