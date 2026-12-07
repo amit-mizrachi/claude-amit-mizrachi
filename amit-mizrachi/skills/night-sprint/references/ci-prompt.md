@@ -50,6 +50,8 @@ Read <WS>/facts.env for FORMAT_CHECK and VERIFY, and the repo's AGENTS.md / CLAU
 
        git push origin HEAD:<BRANCH>
 
+   That push is a Bash call of its own, with nothing before or after it (no `;`, `&&`, pipe or `2>&1 | tail`): the safety-rails hook refuses any push it cannot read whole.
+
    **Rejected because the branch moved** (FIX-TEST pushed)? `git fetch origin <BRANCH> && git rebase origin/<BRANCH>` - your own unpushed commits only - run the static checks again, and push again. A rebase conflict means you and FIX-TEST touched the same lines: drop your commit (`git rebase --abort`, then `git checkout -q --detach origin/<BRANCH>`) and read CI again on their head. Then back to step 1.
 
    **Three repair passes, then stop.** If the same lane is still red after your third pushed fix, do not keep going: WHEN DONE with BLOCKED.
