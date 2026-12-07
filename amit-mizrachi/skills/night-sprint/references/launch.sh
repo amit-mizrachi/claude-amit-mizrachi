@@ -143,13 +143,19 @@ git -C "$WT" rev-parse HEAD > "$STATE/$TAG.headsha" 2>/dev/null || true
 # and the tag never starts - every product-research run stalled on T01 this way. That is the
 # workspace itself, anything under it (a research sprint's <WS>/work and its own trees), and its
 # direct parent (a night-marathon conductor runs in <WS>, its phase chain lives in <WS>/phases).
-# The user's repo is never one of these: they opened it in Claude Code themselves.
+# The repo's sprint worktree and its `<WORKTREE>-<TAG>` siblings (snapshots, blitz trees) count
+# too: the conductor made them, and a multi-repo sprint's second repo may be a fresh clone nobody
+# ever opened, so nothing upstream trusts it (2026-12-07: T08, REVIEW-FINAL-scale and CI-scale
+# all failed to launch in the scale repo until the conductor ran trust.sh by hand).
+# The user's repo itself is never one of these: they opened it in Claude Code themselves.
 # A folder already trusted costs one read. If marking fails, say so and launch anyway: the CLI
 # then decides exactly as it did before this step existed, and a refusal takes the failure path.
 ws_real="$(cd "$WS" && pwd -P)"
 wt_real="$(cd "$WT" 2>/dev/null && pwd -P)"
+repo_wt="$(repo_fact "$WS" "$REPO_KEY" WORKTREE)"
+repo_wt_real="$( { cd "$repo_wt" && pwd -P; } 2>/dev/null || echo "${repo_wt:-/nonexistent}")"
 case "$wt_real" in
-  "$ws_real"|"$ws_real"/*|"$(dirname "$ws_real")")
+  "$ws_real"|"$ws_real"/*|"$(dirname "$ws_real")"|"$repo_wt_real"|"$repo_wt_real"-*)
     if [ -f "$WS/trust.sh" ] && ! out="$(bash "$WS/trust.sh" "$WT" 2>&1)"; then
       echo "launch: warning - could not mark $WT trusted, launching anyway: $out" >&2
       note "warning: could not mark $WT trusted"

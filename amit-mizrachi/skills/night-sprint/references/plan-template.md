@@ -132,7 +132,9 @@ row, an eval score.>
    and the async `CI` ticket fixes what is red. Run the static checks (format / lint, typecheck or
    compile) before each commit; FIX-FINAL and FIX-TEST may add a few targeted test files for
    their own fixes, never the suite. Never `--no-verify`.
-3. Final commit body carries `SIGNAL: <TAG>-DONE` or `SIGNAL: <TAG>-BLOCKED: <reason>`. Push.
+3. Final commit body carries `SIGNAL: <TAG>-DONE` or `SIGNAL: <TAG>-BLOCKED: <reason>`. Push
+   with `git push origin HEAD:<branch>` as a Bash call of its own, nothing piped or chained:
+   push guards (safety-rail hooks) refuse a push whose branch they cannot read.
 4. Write `state/<TAG>.summary` (one line, what you did), then `state/<TAG>.status`
    (`DONE` / `BLOCKED: <reason>`) LAST - the status is what releases the next session.
 5. Write `state/<TAG>.next` - your successor's tag, or empty - BEFORE the status file. Then
