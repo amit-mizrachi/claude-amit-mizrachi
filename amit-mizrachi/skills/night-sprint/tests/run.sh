@@ -1605,6 +1605,12 @@ grep -q 'That includes a check that is red on the base branch too' "$REF/ci-prom
   && ok "a base-branch failure goes to the fix step" || no "a base-branch failure goes to the fix step" "no such rule"
 grep -q 'BLOCKED is for exactly two cases' "$REF/ci-prompt.md" \
   && ok "BLOCKED is narrowed to two cases" || no "BLOCKED is narrowed to two cases" "no such rule"
+grep -q 'no required checks reported' "$REF/accept.sh" \
+  && ok "accept.sh judges every check when the base has no required ones" \
+  || no "accept.sh judges every check when the base has no required ones" "a stacked PR reads FAIL"
+grep -q '"\^no checks reported"' "$REF/accept.sh" \
+  && ok "accept.sh waits while no check has been reported yet" \
+  || no "accept.sh waits while no check has been reported yet" "an unqueued head reads FAIL"
 grep -qF 'gh pr view ${BRANCH:+"$BRANCH"}' "$REF/accept.sh" \
   && ok "accept.sh finds the PR by branch, so a detached worktree works" \
   || no "accept.sh finds the PR by branch, so a detached worktree works" "bare gh pr view"
