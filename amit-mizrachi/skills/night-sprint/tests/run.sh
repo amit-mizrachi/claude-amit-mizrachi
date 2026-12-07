@@ -488,6 +488,11 @@ grep -q 'a guard that only reads files' "$REF/implementer-prompt.md" \
   && ok "implementer runs the file-only guards it touches" \
   || no "implementer runs the file-only guards it touches" "a red required guard reaches review"
 
+# --- the runner logs a tag's terminal state once, not every sweep (import-generic-recut-a EVENTS.log).
+grep -q '.logged-terminal-\$tag' "$REF/watch.sh" \
+  && ok "a terminal state is logged once per tag" \
+  || no "a terminal state is logged once per tag" "EVENTS.log fills with one line per tag per sweep"
+
 # --- F7: a unique launch generation per revive, and pre-launch ids excluded.
 MWS="$(mktemp -d)"
 MBIN="$MWS/bin"; mkdir -p "$MBIN" "$MWS/ws/state" "$MWS/wt"

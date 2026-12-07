@@ -367,7 +367,11 @@ if len(live)>1: print(" ".join(sorted(str(r.get("id") or "?") for r in live)))' 
         case "$line" in
           BLOCKED*) reason="${line#BLOCKED}"; reason="${reason#:}"
                     emit_once "$tag:BLOCKED" "BLOCKED $tag ${reason# }" ;;
-          *)        log "terminal $tag: $line" ;;
+          # Once per tag and outcome: logged every sweep, this line was 757 of a night's 881
+          # EVENTS.log lines, burying the launches, revives and relays a reader came for.
+          *)        if [ "$(cat "$STATE/.logged-terminal-$tag" 2>/dev/null)" != "$line" ]; then
+                      log "terminal $tag: $line"; printf '%s' "$line" > "$STATE/.logged-terminal-$tag"
+                    fi ;;
         esac
       else
         case "$line" in
