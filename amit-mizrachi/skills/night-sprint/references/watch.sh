@@ -367,7 +367,9 @@ if len(live)>1: print(" ".join(sorted(str(r.get("id") or "?") for r in live)))' 
         case "$line" in
           BLOCKED*) reason="${line#BLOCKED}"; reason="${reason#:}"
                     emit_once "$tag:BLOCKED" "BLOCKED $tag ${reason# }" ;;
-          *)        log "terminal $tag: $line" ;;
+          # Once per tag and outcome: every tick re-reads every ended tag, and logging each
+          # read buried EVENTS.log (2026-12-07: 2178 of 2373 lines were repeats).
+          *)        did_once "$tag:terminal:$line" && log "terminal $tag: $line" ;;
         esac
       else
         case "$line" in
