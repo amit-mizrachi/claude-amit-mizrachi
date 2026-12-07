@@ -126,7 +126,7 @@ The morning report turns that file into tickets. This is the pressure valve for 
 ## WHEN YOU ARE DONE - in this order, and the order matters
 
 {{^BLITZ}}
-1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push.
+1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push with `git push origin HEAD:<BRANCH>` as a Bash call of its own: no pipe, no `&&`, no `2>&1 | tail` (a push safety hook refuses a compound push, and a bare `git push` follows whatever upstream the tree has).
 2. `echo "<what you built, in one line>" > <WS>/state/<TAG>.summary`
 3. `echo "<NEXT_TAG>" > <WS>/state/<TAG>.next` - written BEFORE your status. Leave it empty if nothing follows you.
 {{/BLITZ}}

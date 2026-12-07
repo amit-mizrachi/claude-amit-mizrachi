@@ -476,6 +476,13 @@ grep -q 'tracks origin/\$BS, so a bare git push lands on the base branch' "$REF/
   && ok "bootstrap refuses a sprint branch that tracks its base" \
   || no "bootstrap refuses a sprint branch that tracks its base" "a bare git push would fast-forward the base"
 
+# --- every session that pushes the sprint branch is told the bare, explicit push the safety hook accepts.
+for f in implementer-prompt.md continuation-prompt.md review-fix-prompt.md; do
+  grep -q 'Push with `git push origin HEAD:<BRANCH>` as a Bash call of its own' "$REF/$f" \
+    && ok "$f names the bare explicit push" \
+    || no "$f names the bare explicit push" "a compound push is refused by the safety hook"
+done
+
 # --- F7: a unique launch generation per revive, and pre-launch ids excluded.
 MWS="$(mktemp -d)"
 MBIN="$MWS/bin"; mkdir -p "$MBIN" "$MWS/ws/state" "$MWS/wt"
