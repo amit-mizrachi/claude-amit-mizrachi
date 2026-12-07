@@ -226,6 +226,22 @@ for f in $TEMPLATES; do
   bash "$WS/render.sh" "$WS" --blocks "$WS/$f" || { echo "bootstrap: FAILED - $f has a broken {{block}}" >&2; exit 1; }
 done
 
+# --- the sprint branch must not track its base. `git worktree add -b <BRANCH> <path> origin/<BASE>`
+#     sets origin/<BASE> as the upstream, so the first bare `git push` fast-forwards the BASE
+#     branch - on a stacked sprint that is someone else's open PR. Refuse here, before any ticket
+#     can push, and name the one-line repair.
+if [ "$(tr -d '[:space:]' < "$WS/MODE" 2>/dev/null)" != "research" ]; then
+  fact() { grep "^$1=" "$WS/facts.env" | tail -1 | cut -d= -f2-; }
+  WT="$(fact WORKTREE)"; BR="$(fact BRANCH)"; BS="$(fact BASE)"
+  if [ -n "$WT" ] && [ -n "$BS" ] && [ "$BR" != "$BS" ] && git -C "$WT" rev-parse --git-dir >/dev/null 2>&1; then
+    up="$(git -C "$WT" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null)"
+    if [ "$up" = "origin/$BS" ]; then
+      echo "bootstrap: FAILED - $WT tracks origin/$BS, so a bare git push lands on the base branch. Run: git -C $WT push -u origin HEAD:$BR" >&2
+      exit 1
+    fi
+  fi
+fi
+
 # --- research mode: the worktree is a local git repo with no remote. Sessions commit their
 #     findings there, which is what gives the runner a HEAD to diff and the reviver a log to
 #     read. There is no PR to open, so the runner's one-time NEEDS-PR ask is pre-answered.

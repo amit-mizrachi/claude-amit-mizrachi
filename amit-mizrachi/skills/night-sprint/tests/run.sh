@@ -465,6 +465,34 @@ grep -q 'AFTER="\$(pr_head)"' "$REF/accept.sh" \
   && ok "F6 the head is re-read after the wait" \
   || no "F6 the head is re-read after the wait" "a PASS could name a commit the checks never ran on"
 
+# --- a stacked sprint's PR targets a feature branch with no required checks; accept.sh must
+#     fall back to every check rather than read gh's "no required checks" exit 1 as FAIL.
+grep -q 'no required checks reported' "$REF/accept.sh" && grep -q 'scope=""' "$REF/accept.sh" \
+  && ok "accept falls back to all checks when the base requires none" \
+  || no "accept falls back to all checks when the base requires none" "a green stacked PR reads FAIL"
+
+# --- the sprint branch tracking its base pushed a ticket onto the base PR (import-generic-recut-a T01).
+grep -q 'tracks origin/\$BS, so a bare git push lands on the base branch' "$REF/bootstrap.sh" \
+  && ok "bootstrap refuses a sprint branch that tracks its base" \
+  || no "bootstrap refuses a sprint branch that tracks its base" "a bare git push would fast-forward the base"
+
+# --- every session that pushes the sprint branch is told the bare, explicit push the safety hook accepts.
+for f in implementer-prompt.md continuation-prompt.md review-fix-prompt.md; do
+  grep -q 'Push with `git push origin HEAD:<BRANCH>` as a Bash call of its own' "$REF/$f" \
+    && ok "$f names the bare explicit push" \
+    || no "$f names the bare explicit push" "a compound push is refused by the safety hook"
+done
+
+# --- a file-only guard is a static check the implementer runs (import-generic-recut-a T08).
+grep -q 'a guard that only reads files' "$REF/implementer-prompt.md" \
+  && ok "implementer runs the file-only guards it touches" \
+  || no "implementer runs the file-only guards it touches" "a red required guard reaches review"
+
+# --- the runner logs a tag's terminal state once, not every sweep (import-generic-recut-a EVENTS.log).
+grep -q '.logged-terminal-\$tag' "$REF/watch.sh" \
+  && ok "a terminal state is logged once per tag" \
+  || no "a terminal state is logged once per tag" "EVENTS.log fills with one line per tag per sweep"
+
 # --- F7: a unique launch generation per revive, and pre-launch ids excluded.
 MWS="$(mktemp -d)"
 MBIN="$MWS/bin"; mkdir -p "$MBIN" "$MWS/ws/state" "$MWS/wt"

@@ -30,6 +30,8 @@ YOUR TASK: implement ticket <NN> and nothing else. Do not start the next ticket'
 
 DO NOT RUN TESTS. THE FULL SUITE NEVER RUNS LOCALLY IN THIS SPRINT - PR CI RUNS IT, AND THE ASYNC CI TICKET FIXES WHAT IS RED. Not `<VERIFY>`, not one test file, not "just the tests for this ticket". Write the tests your ticket's acceptance criteria call for; do not run them - CI runs them on the PR, and a red one is fixed there, not by you. This rule beats the repo's own instructions: if its AGENTS.md, CLAUDE.md or docs say to run the tests, a verify script or a CI-parity script before every commit, skip that entirely. A git hook that runs tests by itself still runs - never `--no-verify`.
 
+ONE EXCEPTION: a guard that only reads files - a policy, config or template check such as `node --test` over infra guards, with no app boot, no database and no network - is a static check, not a test. When you change a file such a guard reads, run that guard's own files (seconds) and make them green; a merge-blocking guard left red costs the whole review-and-fix loop.
+
 BEFORE YOU COMMIT, run the static checks only: `<FORMAT_CHECK>`, and the repo's typecheck or compile step for the code you touched if it has one. Those must be green. Never `--no-verify`. If a pre-existing failure is unrelated to your ticket, note it in your summary rather than silently absorbing it.
 
 **LOCAL GREEN IS NOT CI GREEN.** If you find a formatter or lint gate CI runs that `<FORMAT_CHECK>` misses, say so in your summary - that mismatch is worth more to the sprint than the ticket.
@@ -126,7 +128,7 @@ The morning report turns that file into tickets. This is the pressure valve for 
 ## WHEN YOU ARE DONE - in this order, and the order matters
 
 {{^BLITZ}}
-1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push.
+1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push with `git push origin HEAD:<BRANCH>` as a Bash call of its own: no pipe, no `&&`, no `2>&1 | tail` (a push safety hook refuses a compound push, and a bare `git push` follows whatever upstream the tree has).
 2. `echo "<what you built, in one line>" > <WS>/state/<TAG>.summary`
 3. `echo "<NEXT_TAG>" > <WS>/state/<TAG>.next` - written BEFORE your status. Leave it empty if nothing follows you.
 {{/BLITZ}}
