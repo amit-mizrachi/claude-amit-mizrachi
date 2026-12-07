@@ -63,7 +63,8 @@ cross repos freely; and every PR links its siblings, gives the merge order, and 
 You are the conductor and you write no product code. You set the sprint up, launch the first
 ticket, arm the runner, and then handle only what a script cannot decide.
 
-**It asks you nothing once invoked.** Permission mode (`auto`), the test session (`none`) and the
+**It asks you nothing once invoked.** Permission mode (`auto`), the test session (`walk`, in a
+`cloud-box` dev env unless a `night-sprint dev env:` line in your AGENTS.md names another) and the
 ticket breakdown come from the invocation or a default; every call it would have asked about is
 logged under `Decided without asking` in `LOG.md` and named in the kickoff summary.
 

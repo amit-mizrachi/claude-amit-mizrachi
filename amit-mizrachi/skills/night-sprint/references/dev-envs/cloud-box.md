@@ -19,7 +19,11 @@ the box stays up after the sprint so the user can open it in the morning. Source
 
 ## Preflight
 
-`claude mcp list 2>/dev/null | grep '^cloud-boxes:'` must say `Connected`. Missing or
+1. A sprint repo is one a box runs: `git -C <repo> remote get-url origin` names
+   `dreamteamapp/shapes-platform` or `dreamteamapp/shapes-machina` for at least one repo in the
+   sprint. None does -> fall back to `local-stack` and log "cloud-box is the default, but the box
+   runs no repo of this sprint". This is not a human step.
+2. `claude mcp list 2>/dev/null | grep '^cloud-boxes:'` must say `Connected`. Missing or
 `Needs authentication` -> fall back to `local-stack`, and put this in "What needs a human": sign in to
 the cloud-boxes MCP (`claude mcp add --scope user --transport http cloud-boxes
 https://api-dev.shapes.services/mcp` if it is missing, then `/mcp` > cloud-boxes > Authenticate).

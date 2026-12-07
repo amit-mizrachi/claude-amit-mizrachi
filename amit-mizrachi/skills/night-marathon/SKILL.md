@@ -44,7 +44,7 @@ Take each setting from the invocation when it names one, else use the default. D
 |---|---|---|
 | **Mode** | `mode: autonomous\|review` | `autonomous` - the recommended plan is built |
 | **Speed** | `speed: serial\|blitz`, `parallel: <n>` | `serial`. `blitz` runs the research questions, then the build tickets, side by side on their dependency graph (night-sprint's blitz mode), at most `parallel` writers at once (default 3). Faster, and it costs more tokens and quota per hour, which is why it is never the default |
-| **Test the build** | `test: walk\|none\|evals\|<command>`, `env: <dev env>` (night-sprint's `test:` and `env:` values) | night-sprint's defaults: `walk`, recorded into an Artifact, in the dev env an instruction-file line names, else `cloud-box` for Shapes repos and `local-stack` elsewhere |
+| **Test the build** | `test: walk\|none\|evals\|<command>`, `env: <dev env>` (night-sprint's `test:` and `env:` values) | night-sprint's defaults: `walk`, recorded into an Artifact published next to the plan artifact, in the dev env an instruction-file line names, else `cloud-box` |
 | **Extra sources** | `sources: <connector>, ...` | every connector in your tool list (`mcp__claude_ai_<Name>__*`, `mcp__<server>__*`) that could hold earlier talk about this feature - Slack, Monday, Figma, Drive - at most four. All are read only. The repo and the web are always in |
 | **Depth** | `depth: quick\|standard\|deep` | `standard` - 5 research questions (quick 3, deep 8) |
 
