@@ -943,3 +943,39 @@ transcripts:
 - **The PR was merged mid-sprint.** The user squash-merged the platform PR while the final review
   ran; only that review noticed, and five fixes landed on a merged branch. Now the runner raises
   `PR-MERGED` once, and the conductor carries the rest to a follow-up PR off the base.
+
+## One session per run (2026-12-08)
+
+The user still closed 2-4 sessions by hand after every sprint and marathon. `close.sh` removes
+every ticket session, but it closes TAGS, and three kinds of session have no tag:
+
+- **A relayed conductor.** Each relay through `next-prompt` left the old conductor listed (a
+  sprint that relays once ends as `conductor` + `conductor2`).
+- **A handed-on marathon phase.** "Finished conductors are never closed" kept the research
+  conductor and every earlier BUILD phase listed beside the last one.
+- **The marathon launcher.** The session the user typed `/night-marathon` into launches the first
+  phase and stops, and stayed listed all night.
+
+The decisions behind `retire.sh` (first drafted in PR #35 for 1.25.0, never merged, ported here):
+
+- **Record on the way out, remove from outside.** A session that runs `claude rm` on itself kills
+  the turn that is launching its successor. The leaving session only writes its id to
+  `state/conductors.retired`; the runner removes it on a later sweep, once `turn_ended` says the
+  turn closed. The stall window is the same 25 minutes `close.sh` uses for a hung last turn.
+- **The successor sweeps too.** The last relay of a night often happens after the runner has
+  exited (`SWEEP 0`), so a runner-only sweep would leave exactly one stale conductor. The arriving
+  conductor runs the same script, which skips its own id.
+- **The runner clears its inherited session id.** `runner.sh start` runs inside a conductor, so
+  the detached runner carries that conductor's `CLAUDE_CODE_SESSION_ID`; `retire.sh` never removes
+  its caller, so without clearing it the runner would skip exactly the conductor that started it.
+- **A phase conductor records in the phase workspace.** The phase runner lives all run long, so
+  it is the one that sweeps. The retire line carries the phase's session file, and the sweep waits
+  until it no longer holds the old id: removed before the successor repoints that file, the old
+  conductor reads as a death and is revived - two conductors on one run.
+- **A phase that handed on is closed; the last one never is.** Each phase conductor writes its
+  report to `REPORT.md` before `DONE`, so its final message is not the only copy. `do_close` in a
+  phase chain needs `DONE`, a `.next`, and the successor's `.session`. A `BLOCKED` phase and the
+  last phase keep their rows: that message is the one the user opens in the morning. The last
+  BUILD report names every PR of the run, since it is the only row left.
+- **Interactive sessions are never removed.** `claude rm` only removes background sessions, and an
+  interactive conductor or launcher is the user's own terminal.
