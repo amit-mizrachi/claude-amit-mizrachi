@@ -483,6 +483,11 @@ for f in implementer-prompt.md continuation-prompt.md review-fix-prompt.md; do
     || no "$f names the bare explicit push" "a compound push is refused by the safety hook"
 done
 
+# --- a file-only guard is a static check the implementer runs (import-generic-recut-a T08).
+grep -q 'a guard that only reads files' "$REF/implementer-prompt.md" \
+  && ok "implementer runs the file-only guards it touches" \
+  || no "implementer runs the file-only guards it touches" "a red required guard reaches review"
+
 # --- F7: a unique launch generation per revive, and pre-launch ids excluded.
 MWS="$(mktemp -d)"
 MBIN="$MWS/bin"; mkdir -p "$MBIN" "$MWS/ws/state" "$MWS/wt"
