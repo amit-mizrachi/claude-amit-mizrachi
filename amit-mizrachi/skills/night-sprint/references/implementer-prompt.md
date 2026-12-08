@@ -9,6 +9,7 @@ Workspace: <WS>. You are tag <TAG> (ticket <NN> of <TOTAL>).
 WORK HERE - DO NOT CREATE A WORKTREE OR BRANCH:
   cd <WORKTREE>
 This worktree and branch <BRANCH> already exist and are shared by the whole sprint. Earlier tickets have landed their commits here. You are the ONLY session touching it right now. Never create a branch, never open a second worktree, never rebase or force-push, never merge.
+PUSH IN A BASH CALL OF ITS OWN: `git push origin HEAD:<BRANCH>` (in another repo `git -C <its worktree> push origin HEAD:<its branch>`) and nothing else in that call. The safety-rails hook refuses any call that holds push text beside `&&`, `;`, `|`, `2>&1`, a quote or a `$`, even inside an `echo` or a `grep`, and the commit chained before it is refused with it. Commit in one call, push in the next.
 {{/BLITZ}}
 {{#BLITZ}}
 WORK HERE - YOUR OWN WORKTREE. THIS IS A BLITZ SPRINT:
