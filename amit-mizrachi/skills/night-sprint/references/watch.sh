@@ -391,7 +391,10 @@ if len(live)>1: print(" ".join(sorted(str(r.get("id") or "?") for r in live)))' 
         case "$line" in
           BLOCKED*) reason="${line#BLOCKED}"; reason="${reason#:}"
                     emit_once "$tag:BLOCKED" "BLOCKED $tag ${reason# }" ;;
-          *)        log "terminal $tag: $line" ;;
+          # Once per tag and status: this branch runs on every sweep, and logging it each time
+          # filled 405 of EVENTS.log's 524 lines in one night (vibe-studio-r5a).
+          *)        grep -qxF "$tag:TERMINAL:$line" "$SEEN" 2>/dev/null \
+                      || { printf '%s\n' "$tag:TERMINAL:$line" >> "$SEEN"; log "terminal $tag: $line"; } ;;
         esac
       else
         case "$line" in
