@@ -21,7 +21,7 @@ description: >-
   an ASYNC CI ticket: a session the runner launches, revives and closes like any other, that fixes
   what CI finds red in its own tree while the tester runs beside it and the morning report is
   written without waiting for it. Last, an ASYNC RETRO ticket runs `/amit-mizrachi:retro` over the
-  whole night and acts on it, opening draft PRs for the environment fixes it finds. Also runs in research mode (`mode: research`), where each ticket
+  whole night and acts on it: its environment fixes go on the sprint PR while that PR is open, else on an open retro PR in the repo, else in a new draft PR. Also runs in research mode (`mode: research`), where each ticket
   is a research question answered from cited sources and the sprint ends in one published artifact
   instead of a PR. Use when the user says "night sprint", "sprint this feature", "build this
   overnight", "run this while I sleep", "ticket after ticket", "blitz", or wants a feature taken end
@@ -297,7 +297,7 @@ Decide that deliberately rather than discovering it in the morning.
 | **Review finder** | 1 per review, **async** | **never** | run the reviewer roster over a snapshot (default: one `deep-review`), every reviewer at once, merge, check and triage what they report, write the findings manifest, post ONE PR comment. A checkpoint finder launches nothing; `REVIEW-FINAL` carries every still-true checkpoint finding forward and decides whether `FIX-FINAL` runs |
 | **Review fixer** | `FIX-FINAL`, plus `FIX-TEST` if the tester routes one | yes (fixes only) | work the whole night's manifest at once, reply on external threads, check, push. Static checks plus a few targeted tests, never the suite |
 | **Tester** | 0 or 1 | no | exercise the built thing, report PASS/FAIL per step, write `GOLDEN.verdict` |
-| **Retro** | 0 or 1 (`RETRO`, on unless `retro: none`) | never on the sprint branch | **async**: queued to start when the chain and every CI ticket have ended, in its own detached tree. Runs `/amit-mizrachi:retro` over the whole night (`retro-digest.sh` reads the transcripts for it), applies the High and Medium environment fixes as draft PRs off the base (one per repo, plus the plugin's repo for skill fixes), proposes the rest, writes `state/RETRO.md`, posts one comment on the sprint PR |
+| **Retro** | 0 or 1 (`RETRO`, on unless `retro: none`) | only while the sprint PR is open (retro commits) | **async**: queued to start when the chain and every CI ticket have ended, in its own detached tree. Runs `/amit-mizrachi:retro` over the whole night (`retro-digest.sh` reads the transcripts for it), applies the High and Medium environment fixes, per repo: as extra commits on the sprint PR while it is open, else on an open retro PR in that repo, else in a new draft PR off the base (the plugin's repo too, for skill fixes), proposes the rest, writes `state/RETRO.md`, posts one comment on the sprint PR |
 | **CI ticket** | `CI`, plus `CI2` if `FIX-TEST` pushed | yes (CI fixes only) | **async**: queued to start when `FIX-FINAL` ends, in its own detached snapshot tree, beside `TEST`. Loops on the required checks at the pushed head, fixes and pushes what is red, inherited base-branch failures included (three passes at most), writes `ACCEPTANCE.verdict`, posts one PR comment. Nothing waits for it; the runner launches, revives and closes it like any tag |
 
 ### The full suite never runs locally
@@ -375,7 +375,7 @@ holds the sprint (and the user) for a run CI does anyway, on the commit that act
 | `references/classify-error.sh` | what actually ended a session: transient / quota / auth / none |
 | `references/accept.sh` | are the required CI checks green **at the pushed sha**? Run by the async `CI` ticket, in its own tree |
 | `references/ci-prompt.md` | the async `CI` ticket (and `CI2`): sync its own tree to the pushed head, `accept.sh`, read the failing log, fix, push (rebasing only its own unpushed commits), repeat; BLOCKED after three passes |
-| `references/retro-prompt.md` | the async `RETRO` ticket: opens with `/amit-mizrachi:retro`, reads the night from the workspace, acts on the High and Medium candidates as draft PRs off the base, proposes the rest |
+| `references/retro-prompt.md` | the async `RETRO` ticket: opens with `/amit-mizrachi:retro`, reads the night from the workspace, acts on the High and Medium candidates (on the open sprint PR, else an open retro PR, else a new draft PR), proposes the rest |
 | `references/retro-digest.sh` | one block per session of the night from its transcript - tool calls, the largest results, files read 3+ times, failed calls - so the retro never reads a transcript whole |
 | `references/agents.sh` | shared: ask the harness for background sessions, with the `--cwd` fallback |
 | `references/repos.sh` | shared: the repo a tag works in, and that repo's worktree and branch. Prints nothing in a single-repo sprint |
@@ -916,7 +916,7 @@ The final message must contain, in this order (a multi-repo sprint reports per r
 7. **Follow-ups** - `state/FOLLOWUPS.md`, verbatim, ready to become tickets. An empty file is a
    fine answer; say so.
 8. **What needs a human** - decisions and blockers waiting on them. At `SWEEP 0`, add the retro:
-   its draft PR links and the proposals in `state/RETRO.md` it left for the user.
+   where its commits went (the sprint PR, or a retro PR link) and the proposals in `state/RETRO.md` it left for the user.
 9. **Turn it on** - every `state/*.manual` step that passes both tests, in dependency order.
    This is the part the user acts on first, so it must need no thinking.
 
@@ -996,7 +996,7 @@ never bypass hooks with `--no-verify`.
 | "TEST should run after CI is green, so it tests what ships." | TEST runs straight after `FIX-FINAL`, beside the CI ticket. One sprint's demo sat behind a chained CI tag until the user launched TEST by hand. |
 | "The runner started CI this sweep; TEST will start on the next one." | One pass starts every ready tag, `TEST` before the async `CI`. If `TEST` is ready and not running after the pass that started `CI`, that is a scheduler bug: run `bash <WS>/schedule.sh <WS>` and say so in the report. |
 | "Put CI on the chain so the runner cannot forget it." | The queue does not forget either: a queued async tag is launched, revived and closed by the runner, and the runner does not exit while it runs. The chain is for what others must wait on. |
-| "The retro found a real fix - push it to the sprint branch so it ships tonight." | The sprint PR is reviewed as it stands. Retro fixes change the environment, not the feature: they go on their own branch off the base, in their own draft PR. |
+| "The sprint PR is merged, so the retro opens its own PR as before." | Only if no retro PR is open in that repo. One open PR per repo collects the retro commits: the sprint PR while it is open, else the open retro PR, else a new one. |
 | "The CI ticket can work in the shared tree, TEST only reads it." | TEST boots the stack from it and FIX-TEST edits it. The CI ticket gets its own `.snapshot` tree, or a CI fix lands under a running stack. |
 | "CI is red - I'll leave the PR in draft until it is green." | The sprint ends with the PR ready. `FIX-FINAL` marks it ready and the async `CI` ticket fixes what is red; a red lane it cannot fix is named in one PR comment, not hidden behind a draft. |
 | "T05 relayed, so T05 is finished - launch T06." | `RELAYED` is not `DONE`. The ticket is still being built under `T05c2`. `advance.sh` knows; nothing else gets to decide. |

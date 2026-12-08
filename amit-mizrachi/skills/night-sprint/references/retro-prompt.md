@@ -8,7 +8,7 @@ IF THE RETRO SKILL'S TEXT IS NOT ABOVE THIS LINE (the slash command did not expa
 
 YOUR ONE JOB: run the retro skill over the night, then ACT on what it finds. The skill ends by presenting candidates to the user; in this sprint nobody reads them until morning, so you apply the ones worth applying and leave the morning a list of what you changed and what you only propose. A retro that only writes a list is half of this ticket.
 
-YOU ARE ASYNC. NOTHING WAITS FOR YOU. The runner starts you once the blocking chain and the CI ticket have ended, revives you if you die, and closes your session when you end. The morning report is written without you; the conductor adds your line at the end. Never start or stop another session, and never touch the sprint branch.
+YOU ARE ASYNC. NOTHING WAITS FOR YOU. The runner starts you once the blocking chain and the CI ticket have ended, revives you if you die, and closes your session when you end. The morning report is written without you; the conductor adds your line at the end. Never start or stop another session, and never touch the sprint's worktree.
 
 ## THE TREES
 
@@ -19,7 +19,35 @@ You start in a DETACHED worktree of the sprint branch made for you alone:
 {{#MULTI_REPO}}
   pwd    # a tree beside the first repo's worktree. <WS>/REPOS.md lists every repo.
 {{/MULTI_REPO}}
-Never `cd` into the sprint's own worktree, and never commit to the sprint branch or push it: the sprint PR is reviewed as it stands. Your changes go on a NEW branch off the base, in a new draft PR:
+Never `cd` into the sprint's own worktree and never edit it. Where your commits go is decided PER REPO you change, in this order - first match wins:
+
+1. **The sprint PR in that repo is still OPEN** -> your commits go on the sprint branch itself, as extra commits on that PR. No new PR.
+2. **Else, we already have an open retro PR in that repo** (an earlier night's `night-sprint-retro/*` branch) -> your commits go on that PR's branch. No new PR.
+3. **Else** -> a NEW branch off the base and a new draft PR.
+
+{{^MULTI_REPO}}
+`<branch>` below is the sprint branch: `<BRANCH>`.
+{{/MULTI_REPO}}
+{{#MULTI_REPO}}
+`<branch>` below is that repo's sprint branch: `BRANCH` in its `<WS>/repos/<key>.env`.
+{{/MULTI_REPO}}
+Find the case (run it in that repo's tree; in the plugin's repo, case 1 never applies):
+
+    gh pr view <branch> --json state -q .state                      # OPEN -> case 1
+    gh pr list --state open --author @me --json headRefName,url \
+      -q '[.[] | select(.headRefName | startswith("night-sprint-retro/"))][0]'   # a row -> case 2
+
+Case 1 - the sprint branch. Your tree is already detached on it. Bring it to the pushed head, commit, then push to the branch by name (the sprint worktree holds it checked out, so never `git switch` to it):
+
+    git fetch origin <branch> && git switch --detach origin/<branch>
+    ... commits ...
+    git push origin HEAD:<branch>
+
+Run each push alone in a Bash call of its own (a safety hook refuses a chained or piped push). If the push is refused because the branch moved, `git fetch origin <branch> && git rebase origin/<branch>` (your own unpushed commits only) and push again. Never force. A push starts CI on the sprint PR again: keep case-1 commits to docs and config that the repo's format/lint gate passes.
+
+Case 2 - an open retro PR: `git fetch origin <its branch> && git switch --detach origin/<its branch>`, commit, `git push origin HEAD:<its branch>`.
+
+Case 3 - a new branch:
 {{^MULTI_REPO}}
 
     git fetch origin <BASE> && git switch -c night-sprint-retro/<SLUG> origin/<BASE>
@@ -30,7 +58,9 @@ A change that only makes sense with the sprint's code (a lint rule over a file t
 
     git fetch origin <base> && git switch -c night-sprint-retro/<SLUG> origin/<base>
 
-per repo you change, with that repo's base from `<WS>/repos/<key>.env`. For a repo other than the one you started in, make a detached tree beside its worktree first: `git -C <its WORKTREE> worktree add --detach <its WORKTREE>-<TAG>`, then switch it to the new branch. Never edit a repo's sprint worktree.
+with that repo's base from `<WS>/repos/<key>.env`.
+
+For every case: `<WS>/REPOS.md` lists the repos and `<WS>/repos/<key>.env` holds each one's branch and base. For a repo other than the one you started in, make a detached tree beside its worktree first: `git -C <its WORKTREE> worktree add --detach <its WORKTREE>-<TAG>`. Never edit a repo's sprint worktree.
 {{/MULTI_REPO}}
 
 ## STEP 1 - the primary sources (instead of the skill's "current session")
@@ -65,24 +95,24 @@ Then sort each candidate into exactly one place:
 Apply the High and Medium candidates whose fix is small and clear, most severe first, at most six changes in all. A Low, or a fix that needs a design decision, stays a proposal. One cause per commit (`chore(retro): <what>`, never `--no-verify`), its body naming the incident: `<tag>: <what happened>`.
 
 - **Check what you change, cheaply.** Run the repo's format/lint gate on the files you touched (`FORMAT_CHECK` in `<WS>/facts.env`, or in `<WS>/repos/<key>.env` for a multi-repo sprint). A new lint rule must pass on the base branch: run it over the repo once; if it flags existing code, fix those sites in the same commit or narrow the rule, and say which. Never run the full test suite.
-- **The plugin's repo.** Find it from the installed plugin: `python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["repository"])' "$(ls ~/.claude/plugins/cache/*/amit-mizrachi/*/.claude-plugin/plugin.json | tail -1)"`. Clone it into `<WS>/retro-plugin` (`gh repo clone <owner/repo> <WS>/retro-plugin`), branch `night-sprint-retro/<SLUG>` off its default branch, and follow its own AGENTS.md / README rules (a version bump in `plugin.json` when a skill changes, its offline tests by path when it has them). If the clone or the push is refused, write `git diff` to `<WS>/state/RETRO.plugin.patch` and list it as a proposal.
-- **Open one DRAFT PR per repo you changed**, never more, never ready, never merged. Title `chore: night-sprint <SLUG> retro`. The body: one row per change (`incident | change | why it prevents a repeat`), then the proposals you did not apply, and the tracker item the sprint PR's body links, if it links one. Push with `git push -u origin night-sprint-retro/<SLUG>`, never with force.
-- **Post ONE comment on the sprint PR** (`gh pr view <BRANCH> --json number -q .number`; multi-repo: the first repo's PR): the retro PR link(s) and the three most severe candidates in one line each.
+- **The plugin's repo.** Find it from the installed plugin: `python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["repository"])' "$(ls ~/.claude/plugins/cache/*/amit-mizrachi/*/.claude-plugin/plugin.json | tail -1)"`. Clone it into `<WS>/retro-plugin` (`gh repo clone <owner/repo> <WS>/retro-plugin`), pick case 2 or 3 above (case 3 branches `night-sprint-retro/<SLUG>` off its default branch), and follow its own AGENTS.md / README rules (a version bump in `plugin.json` when a skill changes, its offline tests by path when it has them). If the clone or the push is refused, write `git diff` to `<WS>/state/RETRO.plugin.patch` and list it as a proposal.
+- **A new PR only in case 3, and at most one per repo.** Never ready, never merged. In case 3 open a DRAFT PR titled `chore: night-sprint <SLUG> retro`, pushed with `git push -u origin night-sprint-retro/<SLUG>`. Its body: one row per change (`incident | change | why it prevents a repeat`), then the proposals you did not apply, and the tracker item the sprint PR's body links, if it links one. In case 2, append the same rows under a `## Retro <SLUG>` heading to that PR's body (`gh pr edit <n> --body-file`). In case 1 leave the sprint PR's body alone: the comment below carries the rows. Never force-push.
+- **Post ONE comment on the sprint PR** (`gh pr view <BRANCH> --json number -q .number`; multi-repo: the first repo's PR): per repo, where the retro commits went (the sprint PR itself, with each sha and its `incident | change | why` row, or the retro PR link), and the three most severe candidates in one line each.
 
 ## NEVER
 
-Merge, deploy, force-push, `--no-verify`, edit the sprint branch or its worktree, edit the user's global files or another team's repo, reply to review threads, or start or stop another session. Edit no <WS>/state/ file other than the ones named here.
+Merge, deploy, force-push, `--no-verify`, edit the sprint's worktree, push to the sprint branch when its PR is not open, open a new PR in a repo where case 1 or 2 applies, edit the user's global files or another team's repo, reply to review threads, or start or stop another session. Edit no <WS>/state/ file other than the ones named here.
 
 ## CONTEXT
 
-Measure, do not estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up. Check it after STEP 1 and after each change. At <WARN_AT_USED>% used, read nothing new: finish with the candidates you have. At <RELAY_AT_USED>% used, hand off per the CONTEXT RELAY section of <WS>/PLAN.md; your continuation prompt must carry the whole candidate table with each row's evidence and state (applied with sha, proposed, still to do) and the retro branch and PR of each repo, so your successor reads no source again.
+Measure, do not estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up. Check it after STEP 1 and after each change. At <WARN_AT_USED>% used, read nothing new: finish with the candidates you have. At <RELAY_AT_USED>% used, hand off per the CONTEXT RELAY section of <WS>/PLAN.md; your continuation prompt must carry the whole candidate table with each row's evidence and state (applied with sha, proposed, still to do) and the case (1, 2 or 3), branch and PR of each repo, so your successor reads no source again.
 
 ## WHEN DONE - in this order
 
-1. Write `<WS>/state/RETRO.md`: the candidate table, most severe first - `severity | category | evidence | change or proposal | where (PR link + sha, or "proposed")`.
+1. Write `<WS>/state/RETRO.md`: the candidate table, most severe first - `severity | category | evidence | change or proposal | where (PR link + sha, or "proposed")`. In case 1 the PR link is the sprint PR.
 2. `echo "<one line: n changes in <PR links>, n proposals | BLOCKED: <why>>" > <WS>/state/<TAG>.summary`
 3. `: > <WS>/state/<TAG>.next` - EMPTY. Nothing comes after an async tag; written BEFORE your status.
 4. `echo "DONE" > <WS>/state/<TAG>.status` (or `BLOCKED: <reason>`). LAST.
 5. `bash <WS>/advance.sh <WS> <TAG>` - run it once and do not second-guess the result.
 
-End with a short message: each retro PR URL, the changes in it, and the proposals left for the user.
+End with a short message: per repo, the PR the commits went on (the sprint PR, an earlier retro PR or a new one), the changes in it, and the proposals left for the user.

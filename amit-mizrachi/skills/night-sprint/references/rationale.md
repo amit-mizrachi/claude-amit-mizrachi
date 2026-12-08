@@ -944,6 +944,17 @@ transcripts:
   ran; only that review noticed, and five fixes landed on a merged branch. Now the runner raises
   `PR-MERGED` once, and the conductor carries the rest to a follow-up PR off the base.
 
+## Retro commits ride the open PR (2026-12-08, user request, 1.38.0)
+
+Each night opened a new draft retro PR, even while the sprint PR was still open in the same repo
+(machina #1404 beside the open #1400). The user asked for fewer PRs: one open PR per repo
+collects the retro commits. Per repo the retro picks, first match wins: the sprint PR while it is
+open (extra commits pushed with `HEAD:<branch>` in a call of its own, never force), else an open
+`night-sprint-retro/*` PR from an earlier night, else a new draft PR off the base. The sprint PR's
+body is left alone; the retro's one comment on it carries the rows. This replaces "never on the
+sprint branch" below: the retro runs after CI and FIX-TEST have ended, so nothing races it, and a
+push starts CI again, so case-1 commits stay docs and config that pass the format/lint gate.
+
 ## One session per run (2026-12-08)
 
 The user still closed 2-4 sessions by hand after every sprint and marathon. `close.sh` removes
