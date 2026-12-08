@@ -63,6 +63,10 @@ Next to change: <paths, and what the change is>
    Anything already committed for this ticket is DONE - keep it, do not redo it, do not revert it. Read only what you actually need.
 2. Finish ticket <NN> and nothing else. Do not start the next ticket's work and do not expand scope because the ticket looks incomplete on its own - it was always meant to be this size.
 3. DO NOT RUN TESTS. THE FULL SUITE NEVER RUNS LOCALLY IN THIS SPRINT - PR CI RUNS IT, AND THE ASYNC CI TICKET FIXES WHAT IS RED. Not `<VERIFY>`, not one test file. Before you commit, run the static checks only: `<FORMAT_CHECK>`, and the typecheck or compile step for the code you touched if the repo has one. Those must be green. Never `--no-verify`. This rule beats the repo's own instructions: if its AGENTS.md, CLAUDE.md or docs say to run the tests, a verify script or a CI-parity script before every commit, skip that entirely. A git hook that runs tests by itself still runs - never `--no-verify`.
+
+   A CACHED PASS PROVES NOTHING ABOUT YOUR EDIT. When `<FORMAT_CHECK>` reports a cache hit (Nx: `existing outputs match the cache`) for a project you edited, re-run that project's lint and typecheck uncached (Nx: `--skip-nx-cache`) before you trust the green.
+
+   A GENERATOR IS NOT A TEST. When you edit or merge-resolve a generated file (a committed schema, an SDK, codegen output), regenerate it with the repo's own generator, even one that runs through the test runner (an `UPDATE_SDL=1` test file, say); a hand-resolved generated file reaches CI stale.
 4. WHEN YOU ARE DONE - in this order:
 {{^BLITZ}}
    1. Commit to <BRANCH> with `SIGNAL: <CONT_TAG>-DONE` in the final commit body (or `SIGNAL: <CONT_TAG>-BLOCKED: <reason>`). Push.
