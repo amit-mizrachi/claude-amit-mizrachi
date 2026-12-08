@@ -183,6 +183,10 @@ Decide that deliberately rather than discovering it in the morning.
    check it resolves: the full suite runs only on the PR. **`FORMAT_CHECK` is the formatter or
    lint gate CI runs that the static checks would otherwise miss**; find it now, because local
    green that is not CI green is how a sprint reports 21 finished stages over a red PR.
+   **Then run `FORMAT_CHECK` once in the sprint worktree, under `TOOLCHAIN`, before the first
+   ticket launches.** It must start: dependencies install, the registry answers, the tools exist.
+   When it cannot start (a missing registry token, a refused install), fix the environment now or
+   stop; every ticket inherits the same failure and works around it on its own.
 
    **`CONTEXT_WINDOW`** is `200000` normally and `1000000` on a 1M model. It cannot be inferred
    later - a 1M model records the same name in the transcript as the 200k one - and getting it
