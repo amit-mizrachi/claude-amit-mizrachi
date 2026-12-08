@@ -17,7 +17,7 @@ sprint and marathon in flight, and the macOS hook that stops your machine sleepi
 Start a new session (or `/clear`). The skills then appear as `amit-mizrachi:next-prompt`,
 `amit-mizrachi:night-sprint`, `amit-mizrachi:product-research`, `amit-mizrachi:to-spec`,
 `amit-mizrachi:to-tickets`, `amit-mizrachi:night-marathon`, `amit-mizrachi:deep-review`,
-`amit-mizrachi:mywayfinder`, `amit-mizrachi:fable-review`, `amit-mizrachi:review-and-fix`,
+`amit-mizrachi:mywayfinder`, `amit-mizrachi:fable-astra-review`, `amit-mizrachi:review-and-fix`,
 `amit-mizrachi:address-review`,
 `amit-mizrachi:wait-what`, `amit-mizrachi:wait-whattttttt`, `amit-mizrachi:retro`, and
 `amit-mizrachi:writing-for-agents`.
@@ -63,7 +63,8 @@ cross repos freely; and every PR links its siblings, gives the merge order, and 
 You are the conductor and you write no product code. You set the sprint up, launch the first
 ticket, arm the runner, and then handle only what a script cannot decide.
 
-**It asks you nothing once invoked.** Permission mode (`auto`), the test session (`none`) and the
+**It asks you nothing once invoked.** Permission mode (`auto`), the test session (`walk`, in a
+`cloud-box` dev env unless a `night-sprint dev env:` line in your AGENTS.md names another) and the
 ticket breakdown come from the invocation or a default; every call it would have asked about is
 logged under `Decided without asking` in `LOG.md` and named in the kickoff summary.
 
@@ -160,8 +161,10 @@ The parts that make it survive an unattended night:
   never on the sprint branch. Changes to your global files are only proposed, in `state/RETRO.md`.
 - **Finished sessions are removed.** Once a tag is terminal and the chain has moved past it, the
   runner stops its session and takes it off the agent list with `claude rm`. The shared worktree
-  and the transcript are kept, so `claude --resume <sessionId>` still reopens it. At the end only
-  the conductor, with the morning report, is left on the list.
+  and the transcript are kept, so `claude --resume <sessionId>` still reopens it. A conductor
+  that relays records itself with `retire.sh --self`, and the runner (or its successor) removes it
+  once its turn ends. A night-marathon also removes the session you launched it from and every
+  phase that handed on. At the end ONE session, with the morning report, is left on the list.
 - **The full suite never runs locally.** Every session runs the static checks (format / lint,
   typecheck or compile); `FIX-FINAL` and `FIX-TEST` may add a few targeted test files for their
   own fixes. The suite runs on the PR in CI, and the async `CI` ticket fixes whatever is red, whichever
@@ -346,13 +349,16 @@ only what is already in the conversation. It answers with the bottom line, the p
 solved, what was done, the decisions, and the open action items (who, next step, what it waits on).
 Same style rules as `wait-what` (ASD-STE100, `GLOSSARY.md` terms). Slash command only.
 
-### `fable-review`
+### `fable-astra-review`
 
-`/fable-review [PR | branch]` runs `deep-review` with **one Fable subagent** (`model: fable`, the
-latest Fable) as the reviewer instead of Opus, waits for its report, then addresses it in the
-main session: it verifies each finding, fixes the confirmed ones, runs targeted checks and
-re-reviews the fix diff once. Uncommitted work stays uncommitted; a branch or PR gets a commit
-and a push. Slash command only, because it spawns a subagent.
+`/fable-astra-review [PR | branch]` runs `deep-review` with **two reviewers side by side**: one
+Fable subagent (`model: fable`, the latest Fable) and Astra 6.2 (Codex `gpt-6.2-astra` at `xhigh`
+effort through `codex-bridge`), instead of one Opus. Neither sees the other's report. It waits for
+both, then addresses them in the main session: it merges the two reports, verifies each finding,
+fixes the confirmed ones, runs targeted checks and re-reviews the fix diff once with both
+reviewers. If one reviewer is unavailable it goes on with the other and says so. Uncommitted work
+stays uncommitted; a branch or PR gets a commit and a push. Slash command only, because it spawns
+a subagent.
 
 ### `review-and-fix`
 
@@ -467,7 +473,7 @@ Nothing below is required. Where a skill is missing, the caller degrades and say
 | `to-spec`, `to-tickets` | `night-sprint` | cutting a feature into tickets when none exist yet - ships here |
 | `deep-review` | `night-sprint` | the FIND half of each review pair - ships here |
 | `address-review` | `night-sprint` | replies on external bot and human PR threads - ships here |
-| `deep-review` | `fable-review` | the review the Fable subagent runs - ships here |
+| `deep-review` | `fable-astra-review` | the review the Fable and Astra reviewers run - ships here |
 | `deep-review`, `agent-skills:simplify` | `review-and-fix` | the review and the simplify pass of each round - `deep-review` ships here |
 | `codex-bridge` MCP server | `review-and-fix` | the Astra 6.2 reviewer of each round (Opus without it) - ships here |
 | a dev-environment skill | `night-sprint` | the optional test session that boots the stack |

@@ -363,6 +363,13 @@ grep -q 'sleep_after_hours: 12' "$REF/dev-envs/cloud-box.md" "$REF/test-prompt.m
 # The test session is on by default and always ends with an Artifact.
 grep -q 'else \*\*`walk`\*\*' "$REF/../SKILL.md" && ok "the test session defaults to walk" || no "the test session defaults to walk" "SKILL.md default is not walk"
 grep -q 'Every TEST session ends with ONE Artifact' "$REF/test-prompt.md" && ok "every TEST session publishes an Artifact" || no "every TEST session publishes an Artifact" "rule missing"
+# The dev env defaults to a cloud box for every sprint; only its preflight falls back.
+grep -q 'the default: \*\*`cloud-box`\*\*, for every sprint' "$REF/../SKILL.md" && ok "the dev env defaults to cloud-box" || no "the dev env defaults to cloud-box" "SKILL.md default is not cloud-box"
+grep -q '^4. the default: `cloud-box`.' "$REF/dev-envs/README.md" && ok "dev-envs/README.md defaults to cloud-box" || no "dev-envs/README.md defaults to cloud-box" "README default is not cloud-box"
+grep -q 'runs no repo of this sprint' "$REF/dev-envs/cloud-box.md" && ok "cloud-box preflight falls back for a repo no box runs" || no "cloud-box preflight falls back for a repo no box runs" "check missing"
+# The test Artifact sits next to the plan artifact.
+grep -q 'state/PLAN.artifact' "$REF/test-prompt.md" && grep -q 'state/PLAN.artifact' "$REF/../SKILL.md" && grep -q 'build/state/PLAN.artifact' "$REF/../../night-marathon/references/build-prompt.md" \
+  && ok "the plan artifact link reaches the tester" || no "the plan artifact link reaches the tester" "PLAN.artifact missing in a prompt"
 
 # The full suite never runs locally. Every prompt says so, and none tells a session to run it.
 for f in implementer-prompt.md continuation-prompt.md review-fix-prompt.md review-find-prompt.md; do
@@ -916,7 +923,7 @@ check "DONE on a conductor launches the next phase" "ns-pslug-BUILD" "$(lastl | 
 check "the next phase runs in its own cwd" "$PCW/repo-a" "$(lastl | cut -d' ' -f4)"
 check "its session id is recorded for the runner" "b1b1b1b1-0000-4000-8000-000000000001" \
       "$(tr -d '[:space:]' < "$P/state/BUILD.session" 2>/dev/null)"
-check "a finished conductor is not removed - its last message is the report" "0" \
+check "a conductor that handed on (DONE, next phase live) is removed - one row per run" "1" \
       "$(wc -l < "$MOCK_STATE/rms" | tr -d '[:space:]')"
 
 # --- the incident: the new conductor dies on "Connection lost" and shows working/idle.
@@ -1879,6 +1886,86 @@ printf '%s' "$DG" | grep -q 'Bash pnpm lint -> lint failed: no-floating-promises
 printf '%s' "$DG" | grep -q 'no transcript found for session `gone0000`' && ok "a missing transcript is one line, not a crash" \
   || no "a missing transcript is one line, not a crash" "$DG"
 rm -rf "$RD"
+
+echo
+echo "== one session per run: retire.sh removes relayed conductors and the launcher =="
+# 2026-12-08: every sprint and marathon still ended with 2-4 rows the user closed by hand - the
+# conductor a relay left behind, each marathon phase that had handed on, and the launcher.
+RT="$(mktemp -d)"; RBIN="$RT/bin"; mkdir -p "$RBIN" "$RT/home/.claude/projects/p" "$RT/repo"
+cp "$HERE/mock-claude.sh" "$RBIN/claude"; chmod +x "$RBIN/claude"
+RM_STATE="$RT/mock"; mkdir -p "$RM_STATE"; : > "$RM_STATE/rms"; : > "$RM_STATE/stops"; : > "$RM_STATE/launches"
+RP="$RT/phases"
+renv() { HOME="$RT/home" MOCK_STATE="$RM_STATE" PATH="$RBIN:$PATH" "$@"; }
+renv bash "$REF/phase-chain.sh" init "$RP" "$REF" rslug >/dev/null 2>&1
+renv bash "$RP/phase-chain.sh" add "$RP" CONDUCTOR "$RT/repo" BUILD >/dev/null 2>&1
+renv bash "$RP/phase-chain.sh" add "$RP" BUILD "$RT/repo" >/dev/null 2>&1
+[ -x "$RP/retire.sh" ] && ok "phase-chain init copies retire.sh" || no "phase-chain init copies retire.sh" "absent"
+grep -q ' retire.sh ' "$REF/bootstrap.sh" && ok "bootstrap copies retire.sh into a sprint workspace" \
+  || no "bootstrap copies retire.sh into a sprint workspace" "not in SCRIPTS"
+transcript() { cp "$FIX/$2" "$RT/home/.claude/projects/p/$1.jsonl"; }
+rrow() {   # rrow <sid> <kind> <pid|null> ... -> agents.json with those rows
+  python3 - "$RM_STATE/agents.json" "$@" <<'PYR'
+import json, sys
+path, args = sys.argv[1], sys.argv[2:]
+rows = []
+for i in range(0, len(args), 3):
+    sid, kind, pid = args[i:i+3]
+    rows.append({"sessionId": sid, "id": sid[:8], "name": "ns-rslug-conductor", "kind": kind,
+                 "state": "done", "status": "idle", "pid": None if pid == "null" else int(pid),
+                 "startedAt": 1})
+json.dump(rows, open(path, "w"))
+PYR
+}
+rself() { renv env CLAUDE_CODE_SESSION_ID="$1" bash "$RP/retire.sh" "$RP" --self ${2:+"$2"} >/dev/null 2>&1; echo $?; }
+rsweep() { renv env CLAUDE_CODE_SESSION_ID="${1:-}" bash "$RP/retire.sh" "$RP" >/dev/null 2>&1; echo $?; }
+rmd() { grep -c "^rm $1" "$RM_STATE/rms" | tr -d '[:space:]'; }
+
+check "--self with no session id fails loudly" "1" "$(rself '')"
+A=a1a1a1a1-0000-4000-8000-000000000001   # relayed, turn ended
+B=b2b2b2b2-0000-4000-8000-000000000002   # relayed, its phase file still points at it
+C=c3c3c3c3-0000-4000-8000-000000000003   # recorded, still mid-turn with a live process
+D=d4d4d4d4-0000-4000-8000-000000000004   # an interactive launcher
+transcript "$A" gate-wait.jsonl; transcript "$B" gate-wait.jsonl; transcript "$C" clean.jsonl; transcript "$D" gate-wait.jsonl
+printf '%s\n' "$B" > "$RP/state/BUILD.session"
+sleep 300 & LIVE=$!
+rrow "$A" background null "$B" background null "$C" background "$LIVE" "$D" interactive null
+check "--self records a relaying conductor" "0" "$(rself "$A")"
+rself "$B" "$RP/state/BUILD.session" >/dev/null; rself "$C" >/dev/null; rself "$D" >/dev/null
+check "--self twice records one line" "4" "$(rself "$A" >/dev/null; wc -l < "$RP/state/conductors.retired" | tr -d '[:space:]')"
+check "the caller is never removed" "0" "$(rsweep "$A" >/dev/null; rmd a1a1a1a1)"
+rm -f "$RP/state/.retired-"*
+check "a sweep with work still pending exits 1" "1" "$(rsweep)"
+check "a conductor whose turn ended is removed" "1" "$(rmd a1a1a1a1)"
+check "a conductor its phase file still names is kept, so the runner does not revive it" "0" "$(rmd b2b2b2b2)"
+check "a conductor still mid-turn is kept" "0" "$(rmd c3c3c3c3)"
+check "an interactive session is never removed" "0" "$(rmd d4d4d4d4)"
+grep -q "conductor $D is an interactive session" "$RP/state/EVENTS.log" \
+  && ok "the interactive skip is in EVENTS.log" || no "the interactive skip is in EVENTS.log" "no line"
+printf 'e5e5e5e5-0000-4000-8000-000000000005\n' > "$RP/state/BUILD.session"
+kill "$LIVE" 2>/dev/null; wait "$LIVE" 2>/dev/null
+python3 - "$RM_STATE/agents.json" <<'PYR'
+import json, sys
+rows = json.load(open(sys.argv[1]))
+for r in rows: r["pid"] = None
+json.dump(rows, open(sys.argv[1], "w"))
+PYR
+transcript "$C" gate-wait.jsonl
+# The phase runner inherits the session id of the conductor that started it; it must still sweep it.
+renv env CLAUDE_CODE_SESSION_ID="$C" bash "$RP/watch.sh" "$RP" 0 0 --once >/dev/null 2>&1
+check "the runner sweeps retire.sh, ignoring the session id it inherited" "1" "$(rmd c3c3c3c3)"
+check "once the successor repointed the phase file, the old conductor is removed" "1" "$(rmd b2b2b2b2)"
+check "nothing is left to remove" "0" "$(rsweep)"
+
+# The last phase, and a BLOCKED one, keep their row: that final message is the morning report.
+: > "$RM_STATE/rms"; rm -f "$RP/state/.closed-"* "$RP/state/.advanced-"*
+L=f6f6f6f6-0000-4000-8000-000000000006
+printf '%s\n' "$L" > "$RP/state/BUILD.session"; printf 'DONE\n' > "$RP/state/BUILD.status"
+printf '%s\n' "$A" > "$RP/state/CONDUCTOR.session"; printf 'BLOCKED: plan failed\n' > "$RP/state/CONDUCTOR.status"
+rrow "$L" background null "$A" background null
+renv bash "$RP/watch.sh" "$RP" 0 0 --once >/dev/null 2>&1
+check "the last phase (DONE, no next) keeps its row" "0" "$(rmd f6f6f6f6)"
+check "a BLOCKED phase keeps its row" "0" "$(rmd a1a1a1a1)"
+rm -rf "$RT"
 
 echo
 echo "== $pass passed, $fail failed =="
