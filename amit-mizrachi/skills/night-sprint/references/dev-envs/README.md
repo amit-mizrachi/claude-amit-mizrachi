@@ -8,8 +8,8 @@ tester never hard-codes one: it reads `<WS>/dev-env.md`, the doc of the chosen e
 
 | Name | Doc | Fits |
 |---|---|---|
-| `cloud-box` | `cloud-box.md` | Shapes repos (shapes-platform, shapes-machina). The default for them. Nothing boots on this laptop, and the box stays up for the morning. |
-| `local-stack` | `local-stack.md` | Any repo whose stack boots on this laptop. The default for every other repo. |
+| `cloud-box` | `cloud-box.md` | Shapes repos (shapes-platform, shapes-machina). **The default for every sprint.** Nothing boots on this laptop, and the box stays up for the morning. Its preflight falls back to `local-stack` when no sprint repo is one a box runs. |
+| `local-stack` | `local-stack.md` | Any repo whose stack boots on this laptop. Picked by an instruction-file line, or as the `cloud-box` fallback. |
 | `none` | - | No app to walk. The TEST session still runs its other checks and still publishes its report Artifact, without a recording. |
 
 ## How the sprint picks one (kickoff step 1, first match wins)
@@ -18,8 +18,8 @@ tester never hard-codes one: it reads `<WS>/dev-env.md`, the doc of the chosen e
 2. the user's own instruction files: `~/AGENTS.md`, `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`;
 3. the repo's `AGENTS.md`, then `CLAUDE.md`, at the root of `REPO_PATH` (multi-repo: each repo in
    `REPOS` order; the first one with a line sets the env for the whole sprint);
-4. the default: `cloud-box` when any sprint repo's origin is `dreamteamapp/shapes-platform` or
-   `dreamteamapp/shapes-machina`, else `local-stack`.
+4. the default: `cloud-box`. Its preflight falls back to `local-stack` when no sprint repo's origin
+   is `dreamteamapp/shapes-platform` or `dreamteamapp/shapes-machina`.
 
 The line in an instruction file reads, for example:
 
