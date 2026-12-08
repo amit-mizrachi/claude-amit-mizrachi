@@ -1982,6 +1982,13 @@ for f in implementer-prompt.md continuation-prompt.md review-fix-prompt.md; do
     || no "$f re-runs a cached static check uncached" "nx replayed a stale lint/typecheck pass"
 done
 
+# --- a generator that runs through the test runner still runs (import-shared-wizard-fixes T01, F5).
+for f in implementer-prompt.md continuation-prompt.md review-fix-prompt.md; do
+  grep -q 'A GENERATOR IS NOT A TEST' "$REF/$f" \
+    && ok "$f regenerates generated files" \
+    || no "$f regenerates generated files" "a hand-resolved SDL reached CI stale"
+done
+
 echo
 echo "== $pass passed, $fail failed =="
 [ "$fail" -eq 0 ]
