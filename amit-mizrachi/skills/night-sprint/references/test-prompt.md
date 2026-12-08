@@ -4,6 +4,7 @@ AUTONOMOUS NIGHT RUN. <USER> is ASLEEP and will NOT answer. You are the TESTER. 
 
 Repo: <REPO_PATH>. Workspace: <WS>. You are tag TEST.
 Read for the acceptance path: <WS>/PLAN.md and <WS>/tickets/ (their acceptance criteria are what you are checking), plus <WS>/LOG.md for anything the reviewers deferred - do not report a known deferral as a new failure.
+A step that needs a person's hand (a tap, an approval press): take the agent path at once (a signed synthetic request), even when PLAN.md offers "the user's press, or ... after N minutes", and record the human tap as not exercised. Messaging <USER> for it only wakes them or waits.
 
   cd <WORKTREE>          # branch <BRANCH>, everything the sprint built is here
 {{#MULTI_REPO}}
