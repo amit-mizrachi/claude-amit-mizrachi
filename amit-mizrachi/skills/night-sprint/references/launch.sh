@@ -134,6 +134,22 @@ if [ ! -f "$STATE/$TAG.cwd" ] && { [ -f "$STATE/$TAG.isolate" ] || [ -f "$STATE/
   WT="$OWN"
 fi
 
+# THE SPRINT BRANCH PUSHES ONLY TO ITSELF. `git worktree add -b <branch> <dir> origin/<base>` makes
+# the base its upstream, and the first bare `git push` then lands the ticket on the base branch: one
+# night put an infra commit on the open parent PR of a stacked sprint this way. Point the shared
+# tree's upstream at origin/<branch> when that exists, else drop it so a bare push fails loudly.
+SBR="$(repo_fact "$WS" "$REPO_KEY" BRANCH)"
+if [ -n "$SBR" ] && [ "$(git -C "$WT" symbolic-ref -q --short HEAD 2>/dev/null)" = "$SBR" ]; then
+  up="$(git -C "$WT" rev-parse -q --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
+  if [ -n "$up" ] && [ "$up" != "origin/$SBR" ]; then
+    if git -C "$WT" rev-parse -q --verify "refs/remotes/origin/$SBR" >/dev/null; then
+      git -C "$WT" branch -q --set-upstream-to="origin/$SBR" "$SBR" && note "upstream: $up -> origin/$SBR"
+    else
+      git -C "$WT" branch -q --unset-upstream "$SBR" && note "upstream: dropped $up (origin/$SBR not pushed yet)"
+    fi
+  fi
+fi
+
 # Record the branch tip as this tag starts. The watcher diffs against it to tell whether the
 # session has produced any work yet, and holds the context relay until it has - a session
 # relayed before it changed anything hands its successor nothing but a list of files to re-read.
