@@ -68,7 +68,7 @@ for t in $tags; do
 done
 
 for t in $tags; do
-  rm -f "$STATE/$t.status" "$STATE/$t.summary" "$STATE/$t.session" "$STATE/.advanced-$t"
+  rm -f "$STATE/$t.status" "$STATE/$t.summary" "$STATE/$t.session" "$STATE/.advanced-$t" "$STATE/.terminal-$t"
   rm -rf "$STATE/claim-$t"
   : > "$STATE/$t.queued"
   # The runner remembers what it already said about a tag; a requeued tag starts with a clean slate.

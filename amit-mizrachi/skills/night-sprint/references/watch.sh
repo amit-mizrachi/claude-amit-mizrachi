@@ -391,7 +391,12 @@ if len(live)>1: print(" ".join(sorted(str(r.get("id") or "?") for r in live)))' 
         case "$line" in
           BLOCKED*) reason="${line#BLOCKED}"; reason="${reason#:}"
                     emit_once "$tag:BLOCKED" "BLOCKED $tag ${reason# }" ;;
-          *)        log "terminal $tag: $line" ;;
+          # Logged when the status line changes, not on every pass: one line per pass filled
+          # EVENTS.log with 410 repeats of ten statuses (incoming-files-d, 2026-12-08).
+          *)        if [ "$(cat "$STATE/.terminal-$tag" 2>/dev/null)" != "$line" ]; then
+                      log "terminal $tag: $line"
+                      printf '%s\n' "$line" > "$STATE/.terminal-$tag"
+                    fi ;;
         esac
       else
         case "$line" in
