@@ -22,13 +22,13 @@ You start in a DETACHED worktree of the sprint branch made for you alone:
 Never `cd` into the sprint's own worktree, and never commit to the sprint branch or push it: the sprint PR is reviewed as it stands. Your changes go on a NEW branch off the base, in a new draft PR:
 {{^MULTI_REPO}}
 
-    git fetch origin <BASE> && git switch -c night-sprint-retro/<SLUG> origin/<BASE>
+    git fetch origin <BASE> && git switch --no-track -c night-sprint-retro/<SLUG> origin/<BASE>
 
 A change that only makes sense with the sprint's code (a lint rule over a file the sprint added) goes on a branch off `origin/<BRANCH>` instead, and its PR body says "merge after" the sprint PR.
 {{/MULTI_REPO}}
 {{#MULTI_REPO}}
 
-    git fetch origin <base> && git switch -c night-sprint-retro/<SLUG> origin/<base>
+    git fetch origin <base> && git switch --no-track -c night-sprint-retro/<SLUG> origin/<base>
 
 per repo you change, with that repo's base from `<WS>/repos/<key>.env`. For a repo other than the one you started in, make a detached tree beside its worktree first: `git -C <its WORKTREE> worktree add --detach <its WORKTREE>-<TAG>`, then switch it to the new branch. Never edit a repo's sprint worktree.
 {{/MULTI_REPO}}
@@ -66,7 +66,7 @@ Apply the High and Medium candidates whose fix is small and clear, most severe f
 
 - **Check what you change, cheaply.** Run the repo's format/lint gate on the files you touched (`FORMAT_CHECK` in `<WS>/facts.env`, or in `<WS>/repos/<key>.env` for a multi-repo sprint). A new lint rule must pass on the base branch: run it over the repo once; if it flags existing code, fix those sites in the same commit or narrow the rule, and say which. Never run the full test suite.
 - **The plugin's repo.** Find it from the installed plugin: `python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["repository"])' "$(ls ~/.claude/plugins/cache/*/amit-mizrachi/*/.claude-plugin/plugin.json | tail -1)"`. Clone it into `<WS>/retro-plugin` (`gh repo clone <owner/repo> <WS>/retro-plugin`), branch `night-sprint-retro/<SLUG>` off its default branch, and follow its own AGENTS.md / README rules (a version bump in `plugin.json` when a skill changes, its offline tests by path when it has them). If the clone or the push is refused, write `git diff` to `<WS>/state/RETRO.plugin.patch` and list it as a proposal.
-- **Open one DRAFT PR per repo you changed**, never more, never ready, never merged. Title `chore: night-sprint <SLUG> retro`. The body: one row per change (`incident | change | why it prevents a repeat`), then the proposals you did not apply, and the tracker item the sprint PR's body links, if it links one. Push with `git push -u origin night-sprint-retro/<SLUG>`, never with force.
+- **Open one DRAFT PR per repo you changed**, never more, never ready, never merged. Title `chore: night-sprint <SLUG> retro`. The body: one row per change (`incident | change | why it prevents a repeat`), then the proposals you did not apply, and the tracker item the sprint PR's body links, if it links one. Push with `git push -u origin HEAD:refs/heads/night-sprint-retro/<SLUG>` as a Bash call of its own, never with force: with `push.default=upstream`, a branch-name push goes to the branch's upstream, which a plain `switch -c ... origin/<BASE>` sets to the base.
 - **Post ONE comment on the sprint PR** (`gh pr view <BRANCH> --json number -q .number`; multi-repo: the first repo's PR): the retro PR link(s) and the three most severe candidates in one line each.
 
 ## NEVER

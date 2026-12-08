@@ -1814,7 +1814,7 @@ head -1 "$RR/prompt-RETRO.txt" | grep -q '^/amit-mizrachi:retro night sprint rsl
   || no "its first line is the retro slash command (the skill is not model-invocable)" "$(head -1 "$RR/prompt-RETRO.txt")"
 grep -q 'pwd    # /tmp/wt-RETRO$' "$RR/prompt-RETRO.txt" \
   && ok "it works in a tree of its own" || no "it works in a tree of its own" "$(grep -n 'pwd' "$RR/prompt-RETRO.txt")"
-grep -q 'git switch -c night-sprint-retro/rslug origin/main' "$RR/prompt-RETRO.txt" \
+grep -q 'git switch --no-track -c night-sprint-retro/rslug origin/main' "$RR/prompt-RETRO.txt" \
   && ok "its fixes go on a branch off the base, not the sprint branch" \
   || no "its fixes go on a branch off the base, not the sprint branch" "no retro branch line"
 grep -q '{{' "$RR/prompt-RETRO.txt" && no "no block marker is left" "$(grep -n '{{' "$RR/prompt-RETRO.txt")" \
@@ -1988,6 +1988,12 @@ for f in implementer-prompt.md continuation-prompt.md review-fix-prompt.md; do
     && ok "$f regenerates generated files" \
     || no "$f regenerates generated files" "a hand-resolved SDL reached CI stale"
 done
+
+# --- the retro branch never tracks its base (import-shared-wizard-fixes RETRO pushed toward main).
+grep -q 'switch --no-track -c night-sprint-retro' "$REF/retro-prompt.md" \
+  && grep -q 'git push -u origin HEAD:refs/heads/night-sprint-retro/<SLUG>' "$REF/retro-prompt.md" \
+  && ok "the retro branch pushes to itself, not its base" \
+  || no "the retro branch pushes to itself, not its base" "push.default=upstream sent the retro push to main"
 
 echo
 echo "== $pass passed, $fail failed =="
