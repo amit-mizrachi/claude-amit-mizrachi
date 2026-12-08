@@ -1863,8 +1863,16 @@ bash "$RS/schedule.sh" "$RS" >/dev/null 2>&1
 check "TEST and the async CI ticket start in the same pass, TEST first" "TEST CI" \
   "$(tr '\n' ' ' < "$RS/launched" 2>/dev/null | sed 's/ $//')"
 rm -rf "$RS"
-grep -q 'claude --bg -n "$NAME" --permission-mode "$MODE" "$(cat "$PROMPT")" </dev/null' "$REF/launch.sh" \
+grep -q 'claude --bg --settings "$SESSION_SETTINGS" -n "$NAME" --permission-mode "$MODE" "$(cat "$PROMPT")" </dev/null' "$REF/launch.sh" \
   && ok "launch.sh gives claude no stdin to read" || no "launch.sh gives claude no stdin to read" "no </dev/null"
+for f in launch.sh revive.sh; do
+  if grep -n 'claude --bg' "$REF/$f" | grep -v '^[0-9]*: *#' | grep -vq -- '--settings "$SESSION_SETTINGS"'; then
+    no "$f keeps every session it starts out of Remote Control" "a claude --bg without --settings"
+  else ok "$f keeps every session it starts out of Remote Control"; fi
+done
+grep -q "SESSION_SETTINGS='{\"remoteControlAtStartup\":false}'" "$REF/agents.sh" \
+  && ok "agents.sh turns Remote Control off for sprint sessions" \
+  || no "agents.sh turns Remote Control off for sprint sessions" "SESSION_SETTINGS missing"
 
 # retro-digest.sh condenses each session's transcript; the retro never reads one whole.
 RD="$(mktemp -d)"; mkdir -p "$RD/state" "$RD/projects/p"
