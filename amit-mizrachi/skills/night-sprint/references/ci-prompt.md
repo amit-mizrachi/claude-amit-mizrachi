@@ -11,7 +11,7 @@ YOU ARE ASYNC. NOTHING WAITS FOR YOU. The final fix session pushed and handed st
 
 WORK IN YOUR OWN TREE - the one you were started in. It is a DETACHED worktree of <BRANCH> made for you alone:
   pwd    # <WORKTREE>-<TAG>
-Never `cd <WORKTREE>`: that is the shared tree, and TEST or FIX-TEST may be using it right now. Never create another worktree or branch. Never force-push or merge. Rebase ONLY your own commits that are not pushed yet (THE LOOP, step 4).
+Never `cd <WORKTREE>`: that is the shared tree, and TEST or FIX-TEST may be using it right now. Never create another worktree or branch. Never force-push or merge. Rebase ONLY your own commits that are not pushed yet (THE LOOP, step 4). Run every `git push` as a Bash call of its own, the push and nothing else (no `cd ... &&` before it, no `2>&1 | tail` after it): its output is short, and a safety hook that cannot read a compound push refuses it.
 {{#MULTI_REPO}}
 
 THIS SPRINT SPANS SEVERAL REPOS, and you are the CI ticket of one: <REPO_KEY> (<REPO_SLUG>), its branch and its PR. Each other repo in <WS>/REPOS.md has its own CI ticket, possibly running now; never touch another repo's worktree. Your verdict file is <WS>/state/ACCEPTANCE-<REPO_KEY>.verdict. A multi-repo sprint adds ONE case to BLOCKED below: a lane that is red only because it needs a sibling repo's change LIVE (deployed, or published as a package) that its PR has not merged yet. Check the Repos section of <WS>/PLAN.md first: if it says this repo merges after that one, write `BLOCKED: needs <key> merged first - <lane>` and name it in your PR comment; if it says this repo is safe to merge alone, the dependency is a bug to fix here like any other.

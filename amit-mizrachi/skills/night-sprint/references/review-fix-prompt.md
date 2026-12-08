@@ -11,7 +11,7 @@ DO NOT RUN A REVIEW OF ANY KIND. Not `deep-review` (whatever its own Step 5 says
 
 WORK HERE - DO NOT CREATE A WORKTREE OR BRANCH:
   cd <WORKTREE>
-Branch <BRANCH>, shared by the whole sprint. You hold it exclusively; no implementer is running. Never rebase, force-push, or merge - with ONE exception: if your push is rejected because the branch moved, `git pull --rebase` your own unpushed commits onto it and push again. Never force.
+Branch <BRANCH>, shared by the whole sprint. You hold it exclusively; no implementer is running. Never rebase, force-push, or merge - with ONE exception: if your push is rejected because the branch moved, `git pull --rebase` your own unpushed commits onto it and push again. Never force. Run every `git push` as a Bash call of its own, the push and nothing else (no `cd ... &&` before it, no `2>&1 | tail` after it): its output is short, and a safety hook that cannot read a compound push refuses it.
 PUSH IN A BASH CALL OF ITS OWN: `git push origin HEAD:<BRANCH>` (in another repo `git -C <its worktree> push origin HEAD:<its branch>`) and nothing else in that call. The safety-rails hook refuses any call that holds push text beside `&&`, `;`, `|`, `2>&1`, a quote or a `$`, even inside an `echo` or a `grep`, and the commit chained before it is refused with it. Commit in one call, push in the next.
 {{#MULTI_REPO}}
 
