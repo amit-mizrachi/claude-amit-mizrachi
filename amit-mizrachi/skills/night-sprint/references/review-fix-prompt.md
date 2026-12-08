@@ -49,6 +49,8 @@ Permissions or access-control changes always need a human (charter #9). Do not s
 
 - **FIX-FINAL and FIX-TEST: static checks, plus at most a FEW TARGETED tests.** Run `<FORMAT_CHECK>` and the typecheck or compile step. You MAY run a handful of test files by name (or a `-t` / `-k` filter) that cover the code your own fixes changed, when that is quick and real evidence. Never more than that, and never the suite: the full suite runs on the PR, in CI, and the async CI ticket fixes what it finds red without anyone waiting for it. This rule beats the repo's own instructions: if its AGENTS.md, CLAUDE.md or docs say to run the tests, a verify script or a CI-parity script before every commit, skip that entirely. A git hook that runs tests by itself still runs - never `--no-verify`.
 
+  A CACHED PASS PROVES NOTHING ABOUT YOUR EDIT. When `<FORMAT_CHECK>` reports a cache hit (Nx: `existing outputs match the cache`) for a project you edited, re-run that project's lint and typecheck uncached (Nx: `--skip-nx-cache`) before you trust the green.
+
 Green before you commit, and never `--no-verify`. If one fix cannot be made green (static checks or your targeted tests), revert THAT fix, record it as rejected with the failure text, and keep the rest - one stuck item must not hold the whole pass hostage. Do not go looking for other red tests: CI finds them, and the async CI ticket owns them.
 
 Then, per item you fixed: **re-read the lines you changed against the manifest's ACTION and the affected ticket's acceptance criteria.** An edit is not a resolution. This is the step that separates "I changed something near the finding" from "the finding is gone".

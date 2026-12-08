@@ -1975,6 +1975,13 @@ check "the last phase (DONE, no next) keeps its row" "0" "$(rmd f6f6f6f6)"
 check "a BLOCKED phase keeps its row" "0" "$(rmd a1a1a1a1)"
 rm -rf "$RT"
 
+# --- a cached static-check pass is re-run uncached (import-shared-wizard-fixes T04, T05).
+for f in implementer-prompt.md continuation-prompt.md review-fix-prompt.md; do
+  grep -q 'A CACHED PASS PROVES NOTHING ABOUT YOUR EDIT' "$REF/$f" \
+    && ok "$f re-runs a cached static check uncached" \
+    || no "$f re-runs a cached static check uncached" "nx replayed a stale lint/typecheck pass"
+done
+
 echo
 echo "== $pass passed, $fail failed =="
 [ "$fail" -eq 0 ]
