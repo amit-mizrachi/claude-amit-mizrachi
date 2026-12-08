@@ -22,13 +22,13 @@ You start in a DETACHED worktree of the sprint branch made for you alone:
 Never `cd` into the sprint's own worktree, and never commit to the sprint branch or push it: the sprint PR is reviewed as it stands. Your changes go on a NEW branch off the base, in a new draft PR:
 {{^MULTI_REPO}}
 
-    git fetch origin <BASE> && git switch -c night-sprint-retro/<SLUG> origin/<BASE>
+    git fetch origin <BASE> && git switch --no-track -c night-sprint-retro/<SLUG> origin/<BASE>
 
 A change that only makes sense with the sprint's code (a lint rule over a file the sprint added) goes on a branch off `origin/<BRANCH>` instead, and its PR body says "merge after" the sprint PR.
 {{/MULTI_REPO}}
 {{#MULTI_REPO}}
 
-    git fetch origin <base> && git switch -c night-sprint-retro/<SLUG> origin/<base>
+    git fetch origin <base> && git switch --no-track -c night-sprint-retro/<SLUG> origin/<base>
 
 per repo you change, with that repo's base from `<WS>/repos/<key>.env`. For a repo other than the one you started in, make a detached tree beside its worktree first: `git -C <its WORKTREE> worktree add --detach <its WORKTREE>-<TAG>`, then switch it to the new branch. Never edit a repo's sprint worktree.
 {{/MULTI_REPO}}
