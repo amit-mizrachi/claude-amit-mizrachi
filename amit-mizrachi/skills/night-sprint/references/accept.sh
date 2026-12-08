@@ -85,10 +85,19 @@ fi
 # Wait for the checks to settle, rather than reading a snapshot mid-run and calling a pending
 # lane a pass. `gh pr checks --watch` exits 0 when all required checks pass, 1 when any fails,
 # 8 when some are still pending - and the timeout keeps a hung lane from holding the night.
+#
+# A PR stacked on another feature branch has no required checks at all (branch protection names
+# only the default branch), and `--required` then exits 1 with "no required checks reported" - a
+# false FAIL that once contradicted a green CI ticket in the morning report. Judge every check then.
 deadline=$(( $(date +%s) + TIMEOUT ))
 rc=8
+scope="--required"; what="required checks"
 while [ "$(date +%s)" -lt "$deadline" ]; do
-  out="$(gh pr checks "$PR" --required 2>&1)"; rc=$?
+  out="$(gh pr checks "$PR" $scope 2>&1)"; rc=$?
+  if [ "$rc" = 1 ] && [ -n "$scope" ] && printf '%s' "$out" | grep -q 'no required checks reported'; then
+    scope=""; what="checks (no required checks on this base)"
+    continue
+  fi
   case "$rc" in
     0|1) break ;;
     *)   sleep 30 ;;
@@ -109,7 +118,7 @@ if [ "$AFTER" != "$REMOTE" ]; then
 fi
 
 case "$rc" in
-  0) verdict "PASS $LOCAL all required checks green (PR #$PR)"; exit 0 ;;
-  1) verdict "FAIL $LOCAL required checks failing (PR #$PR): ${failing:-see gh pr checks}"; exit 1 ;;
+  0) verdict "PASS $LOCAL all $what green (PR #$PR)"; exit 0 ;;
+  1) verdict "FAIL $LOCAL $what failing (PR #$PR): ${failing:-see gh pr checks}"; exit 1 ;;
   *) verdict "UNKNOWN $LOCAL checks still pending after ${TIMEOUT}s (PR #$PR)"; exit 2 ;;
 esac
