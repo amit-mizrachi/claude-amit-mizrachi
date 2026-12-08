@@ -372,6 +372,16 @@ subagents, and a ledger in the git dir keeps the run alive across context compac
 five rounds unless you say more. It never commits or pushes unless asked, and lists every
 permissions or visibility edit for human review. Use it only by name.
 
+### `plan-and-review`
+
+`/plan-and-review` writes a design plan and an implementation plan for a change before anything is
+built. Each plan is grounded in the code it touches, swept against the repo's own patterns and
+common industry practice, then hardened by up to three Codex review rounds (`gpt-6.2-astra` through
+`codex-bridge`, read-only), with every finding verified against the code before it changes the plan.
+It ends with one readable HTML page (the why, decisions, what the reviews changed, what is still open
+and what needs a human) and `codex resume` lines so you can take a review over. Plans stay outside the
+repo; a night sprint or a human builds from them.
+
 ### `address-review`
 
 `/address-review [PR]` answers **every** open review comment on a PR: inline threads, review
