@@ -1821,7 +1821,7 @@ grep -q '^`<branch>` below is the sprint branch: `feat/x`.$' "$RR/prompt-RETRO.t
   || no "while the sprint PR is open, its fixes go on the sprint branch (2026-12-08)" "no case-1 lines"
 grep -q 'startswith("night-sprint-retro/")' "$RR/prompt-RETRO.txt" \
   && ok "else an open retro PR in the repo takes them" || no "else an open retro PR in the repo takes them" "no case-2 lookup"
-grep -q 'git switch -c night-sprint-retro/rslug origin/main' "$RR/prompt-RETRO.txt" \
+grep -q 'git switch --no-track -c night-sprint-retro/rslug origin/main' "$RR/prompt-RETRO.txt" \
   && ok "else they go on a new branch off the base" \
   || no "else they go on a new branch off the base" "no retro branch line"
 grep -q '{{' "$RR/prompt-RETRO.txt" && no "no block marker is left" "$(grep -n '{{' "$RR/prompt-RETRO.txt")" \

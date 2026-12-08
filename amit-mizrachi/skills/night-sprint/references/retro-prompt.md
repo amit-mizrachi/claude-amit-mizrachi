@@ -50,13 +50,13 @@ Case 2 - an open retro PR: `git fetch origin <its branch> && git switch --detach
 Case 3 - a new branch:
 {{^MULTI_REPO}}
 
-    git fetch origin <BASE> && git switch -c night-sprint-retro/<SLUG> origin/<BASE>
+    git fetch origin <BASE> && git switch --no-track -c night-sprint-retro/<SLUG> origin/<BASE>
 
 A change that only makes sense with the sprint's code (a lint rule over a file the sprint added) goes on a branch off `origin/<BRANCH>` instead, and its PR body says "merge after" the sprint PR.
 {{/MULTI_REPO}}
 {{#MULTI_REPO}}
 
-    git fetch origin <base> && git switch -c night-sprint-retro/<SLUG> origin/<base>
+    git fetch origin <base> && git switch --no-track -c night-sprint-retro/<SLUG> origin/<base>
 
 with that repo's base from `<WS>/repos/<key>.env`.
 
@@ -96,7 +96,7 @@ Apply the High and Medium candidates whose fix is small and clear, most severe f
 
 - **Check what you change, cheaply.** Run the repo's format/lint gate on the files you touched (`FORMAT_CHECK` in `<WS>/facts.env`, or in `<WS>/repos/<key>.env` for a multi-repo sprint). A new lint rule must pass on the base branch: run it over the repo once; if it flags existing code, fix those sites in the same commit or narrow the rule, and say which. Never run the full test suite.
 - **The plugin's repo.** Find it from the installed plugin: `python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["repository"])' "$(ls ~/.claude/plugins/cache/*/amit-mizrachi/*/.claude-plugin/plugin.json | tail -1)"`. Clone it into `<WS>/retro-plugin` (`gh repo clone <owner/repo> <WS>/retro-plugin`), pick case 2 or 3 above (case 3 branches `night-sprint-retro/<SLUG>` off its default branch), and follow its own AGENTS.md / README rules (a version bump in `plugin.json` when a skill changes, its offline tests by path when it has them). If the clone or the push is refused, write `git diff` to `<WS>/state/RETRO.plugin.patch` and list it as a proposal.
-- **A new PR only in case 3, and at most one per repo.** Never ready, never merged. In case 3 open a DRAFT PR titled `chore: night-sprint <SLUG> retro`, pushed with `git push -u origin night-sprint-retro/<SLUG>`. Its body: one row per change (`incident | change | why it prevents a repeat`), then the proposals you did not apply, and the tracker item the sprint PR's body links, if it links one. In case 2, append the same rows under a `## Retro <SLUG>` heading to that PR's body (`gh pr edit <n> --body-file`). In case 1 leave the sprint PR's body alone: the comment below carries the rows. Never force-push.
+- **A new PR only in case 3, and at most one per repo.** Never ready, never merged. In case 3 open a DRAFT PR titled `chore: night-sprint <SLUG> retro`, pushed with `git push -u origin night-sprint-retro/<SLUG>:night-sprint-retro/<SLUG>` (both names: the branch was cut with `--no-track` because, under `push.default=upstream`, a branch that tracks `origin/<BASE>` pushes onto the base itself). Its body: one row per change (`incident | change | why it prevents a repeat`), then the proposals you did not apply, and the tracker item the sprint PR's body links, if it links one. In case 2, append the same rows under a `## Retro <SLUG>` heading to that PR's body (`gh pr edit <n> --body-file`). In case 1 leave the sprint PR's body alone: the comment below carries the rows. Never force-push.
 - **Post ONE comment on the sprint PR** (`gh pr view <BRANCH> --json number -q .number`; multi-repo: the first repo's PR): per repo, where the retro commits went (the sprint PR itself, with each sha and its `incident | change | why` row, or the retro PR link), and the three most severe candidates in one line each.
 
 ## NEVER
