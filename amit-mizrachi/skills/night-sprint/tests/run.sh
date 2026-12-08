@@ -365,6 +365,7 @@ grep -q 'else \*\*`walk`\*\*' "$REF/../SKILL.md" && ok "the test session default
 grep -q 'Every TEST session ends with ONE Artifact' "$REF/test-prompt.md" && ok "every TEST session publishes an Artifact" || no "every TEST session publishes an Artifact" "rule missing"
 grep -q 'node_modules/.cache/ns-walk-pub' "$REF/test-prompt.md" && ok "TEST publishes from a git-ignored folder of its worktree" || no "TEST publishes from a git-ignored folder of its worktree" "rule missing"
 grep -q 'NOT RUN - needs <that STEP>' "$REF/test-prompt.md" && ok "a step behind a post-merge human step is NOT RUN" || no "a step behind a post-merge human step is NOT RUN" "rule missing"
+grep -q "Read that workflow's \`on:\` triggers" "$REF/implementer-prompt.md" && ok "a deploy manual step names its workflow trigger" || no "a deploy manual step names its workflow trigger" "rule missing"
 # The dev env defaults to a cloud box for every sprint; only its preflight falls back.
 grep -q 'the default: \*\*`cloud-box`\*\*, for every sprint' "$REF/../SKILL.md" && ok "the dev env defaults to cloud-box" || no "the dev env defaults to cloud-box" "SKILL.md default is not cloud-box"
 grep -q '^4. the default: `cloud-box`.' "$REF/dev-envs/README.md" && ok "dev-envs/README.md defaults to cloud-box" || no "dev-envs/README.md defaults to cloud-box" "README default is not cloud-box"

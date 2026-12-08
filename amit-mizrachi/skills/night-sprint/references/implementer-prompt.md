@@ -52,6 +52,8 @@ Your ticket may need an API key nobody pasted, a terraform unit applied, a third
     LANDS:    <.env | github secret | terraform var | a service | nowhere>
     SECRET:   <yes|no>
     BLOCKING: <yes = the feature does not work at all without it | no>
+
+A step that waits for a deploy names the workflow that deploys it. Read that workflow's `on:` triggers (paths, branches) before you write "deploys on merge": a change outside its `paths:` never deploys by itself, and the step is then a manual dispatch.
 {{#MULTI_REPO}}
 
 Start each block with one more line, `REPO:     <REPO_KEY>` (or `all` when every repo's PR needs the step), so each repo's PR lists only its own manual steps.
