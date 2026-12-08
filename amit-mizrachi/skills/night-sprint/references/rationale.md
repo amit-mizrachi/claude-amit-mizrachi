@@ -990,3 +990,10 @@ The decisions behind `retire.sh` (first drafted in PR #35 for 1.25.0, never merg
   BUILD report names every PR of the run, since it is the only row left.
 - **Interactive sessions are never removed.** `claude rm` only removes background sessions, and an
   interactive conductor or launcher is the user's own terminal.
+- **A bot commit stranded two serial tickets (2026-12-08, decks-via-genui-shapes-ui).** The i18n
+  bot pushed a locale commit to the sprint branch after T06. The serial implementer and
+  continuation prompts said "never rebase, never merge", so T06c2 left three commits unpushed and
+  T07 ended `BLOCKED`; the auto-mode classifier also refused `git pull --rebase` the prompt had not
+  named. The conductor merged by hand. FIX-FINAL hit the same bot commit and got through only
+  because its prompt names `git pull --rebase`. Now the serial implementer, continuation and plan
+  texts name that one rebase of a session's own unpushed commits, as the fix prompts already did.
