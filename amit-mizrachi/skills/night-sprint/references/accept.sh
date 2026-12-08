@@ -89,6 +89,11 @@ deadline=$(( $(date +%s) + TIMEOUT ))
 rc=8
 while [ "$(date +%s)" -lt "$deadline" ]; do
   out="$(gh pr checks "$PR" --required 2>&1)"; rc=$?
+  # A PR into a feature branch has no required checks: gh says so and exits 1, which read as a
+  # FAIL with every lane green (vibe-studio-r5a, PR into #5496's branch). Judge it on all checks.
+  if printf '%s' "$out" | grep -qi 'no required checks'; then
+    out="$(gh pr checks "$PR" 2>&1)"; rc=$?
+  fi
   case "$rc" in
     0|1) break ;;
     *)   sleep 30 ;;
