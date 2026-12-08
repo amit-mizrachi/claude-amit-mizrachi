@@ -50,7 +50,7 @@ Read <WS>/facts.env for FORMAT_CHECK and VERIFY, and the repo's AGENTS.md / CLAU
 
        git push origin HEAD:<BRANCH>
 
-   Run it as a Bash call of its own, nothing else in it: the safety-rails hook refuses any call that holds push text beside `&&`, `;`, `|`, `2>&1`, a quote or a `$`, and the commit chained before it is refused with it.
+   Run it as a Bash call of its own, nothing else in it: the safety-rails hook refuses any call that holds push text beside `&&`, `;`, `|`, `2>&1`, a quote or a `$`, and the commit chained before it is refused with it. Write every sed, awk or perl program in single quotes (pass a value in with `-v name="$x"` or an env var): the same hook refuses a double-quoted program that holds a `$`.
 
    **Rejected because the branch moved** (FIX-TEST pushed)? `git fetch origin <BRANCH> && git rebase origin/<BRANCH>` - your own unpushed commits only - run the static checks again, and push again. A rebase conflict means you and FIX-TEST touched the same lines: drop your commit (`git rebase --abort`, then `git checkout -q --detach origin/<BRANCH>`) and read CI again on their head. Then back to step 1.
 
