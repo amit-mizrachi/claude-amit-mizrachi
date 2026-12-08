@@ -66,6 +66,10 @@ Vite hot-reloads the client; restart one server only when PLAN.md says it does n
 - **Explore** with `cloud_box_browser`: `["login", "admin"]`, `["open", "/path"]`, `["snapshot", "-i"]` for
   element refs, `["click", "@e3"]`, `["screenshot"]`. Use it to find the selectors the recording needs
   and to check a step by eye. Its images reach you only; they are not files.
+- **Its window is narrow** (under 900px) and it has no viewport step, so width-gated web UI does not
+  draw there (io-client closes the guided walk and the Take me there card below 900px). Before you
+  mark a missing desktop control FAIL, widen the page and look again:
+  `["eval", "Object.defineProperty(window,'innerWidth',{configurable:true,get:()=>1440}); window.dispatchEvent(new Event('resize'))"]`.
 - **Record** with `bash <WS>/walk-capture.sh https://<id>-dev.shapes.services ...` (the RECORDING section
   of your prompt).
 - `cloud_box_exec` runs a shell command in the box (targeted tests, `psql` on the box's own database, a
