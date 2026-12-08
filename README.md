@@ -157,8 +157,8 @@ The parts that make it survive an unattended night:
 - **The night ends with a retro that acts.** Last, an async `RETRO` ticket (on unless
   `retro: none`) runs `/amit-mizrachi:retro` over every session of the night - `retro-digest.sh`
   condenses each transcript for it - and applies the High and Medium environment fixes it finds
-  (AGENTS.md pointers, lint rules, CI jobs, the plugin's own templates) as draft PRs off the base,
-  never on the sprint branch. Changes to your global files are only proposed, in `state/RETRO.md`.
+  (AGENTS.md pointers, lint rules, CI jobs, the plugin's own templates) as extra commits on the
+  sprint PR while it is open; else on an open retro PR in that repo; else in a new draft PR. Changes to your global files are only proposed, in `state/RETRO.md`.
 - **Finished sessions are removed.** Once a tag is terminal and the chain has moved past it, the
   runner stops its session and takes it off the agent list with `claude rm`. The shared worktree
   and the transcript are kept, so `claude --resume <sessionId>` still reopens it. A conductor

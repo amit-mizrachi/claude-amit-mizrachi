@@ -1814,9 +1814,16 @@ head -1 "$RR/prompt-RETRO.txt" | grep -q '^/amit-mizrachi:retro night sprint rsl
   || no "its first line is the retro slash command (the skill is not model-invocable)" "$(head -1 "$RR/prompt-RETRO.txt")"
 grep -q 'pwd    # /tmp/wt-RETRO$' "$RR/prompt-RETRO.txt" \
   && ok "it works in a tree of its own" || no "it works in a tree of its own" "$(grep -n 'pwd' "$RR/prompt-RETRO.txt")"
+grep -q '^`<branch>` below is the sprint branch: `feat/x`.$' "$RR/prompt-RETRO.txt" \
+  && grep -q 'gh pr view <branch> --json state -q .state' "$RR/prompt-RETRO.txt" \
+  && grep -q 'HEAD:<branch>' "$RR/prompt-RETRO.txt" \
+  && ok "while the sprint PR is open, its fixes go on the sprint branch (2026-12-08)" \
+  || no "while the sprint PR is open, its fixes go on the sprint branch (2026-12-08)" "no case-1 lines"
+grep -q 'startswith("night-sprint-retro/")' "$RR/prompt-RETRO.txt" \
+  && ok "else an open retro PR in the repo takes them" || no "else an open retro PR in the repo takes them" "no case-2 lookup"
 grep -q 'git switch -c night-sprint-retro/rslug origin/main' "$RR/prompt-RETRO.txt" \
-  && ok "its fixes go on a branch off the base, not the sprint branch" \
-  || no "its fixes go on a branch off the base, not the sprint branch" "no retro branch line"
+  && ok "else they go on a new branch off the base" \
+  || no "else they go on a new branch off the base" "no retro branch line"
 grep -q '{{' "$RR/prompt-RETRO.txt" && no "no block marker is left" "$(grep -n '{{' "$RR/prompt-RETRO.txt")" \
   || ok "no block marker is left"
 grep -q '^3\. `: > <WS>/state/<TAG>.next`' "$REF/retro-prompt.md" \

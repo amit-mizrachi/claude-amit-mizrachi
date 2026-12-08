@@ -91,7 +91,7 @@ cuts a blitz ticket's tree or a finder's snapshot from that repo's branch. A con
 | `TEST` (opt-in) | none | queued | `.waits` = every `FIX-FINAL-<key>`, never a CI tag; `.next` = `FIX-TEST` or empty, the tester decides |
 | `FIX-TEST` | none | the chain | `.next` empty; it `touch`es `state/CI2-<key>.queued` for each repo it pushed to |
 | `CI2-<key>` | key | queued by `FIX-TEST` | `.snapshot` + `.async` + `.waits` = `FIX-TEST CI-<key>`, written at kickoff; prompt rendered at kickoff; NOT queued at kickoff |
-| `RETRO` (unless `retro: none`) | the first key | queued + `.snapshot` + `.async` | ONE for the sprint. `.waits` = every `FIX-FINAL-<key>`, every `CI-<key>`, and `TEST` when chosen; `FIX-TEST` appends each `CI2-<key>` it queues. It opens one draft retro PR per repo it changes; `.next` empty |
+| `RETRO` (unless `retro: none`) | the first key | queued + `.snapshot` + `.async` | ONE for the sprint. `.waits` = every `FIX-FINAL-<key>`, every `CI-<key>`, and `TEST` when chosen; `FIX-TEST` appends each `CI2-<key>` it queues. Per repo it changes it commits on that repo's sprint PR if open, else an open retro PR there, else one new draft retro PR; `.next` empty |
 
 Do not queue `CI2-<key>` yourself: a queued tag whose `FIX-TEST` never runs is `STRANDED`.
 
