@@ -73,3 +73,8 @@ Stop it:   bash <WS>/keep-stack.sh <WS> stop <name>
 Say so plainly with the error, check whether it also fails on the base branch (pre-existing drift is
 not this sprint's), write `UNKNOWN stack: <why>` to GOLDEN.verdict, and test whatever can be tested
 without it. Do not spend the night retrying.
+
+`Error: EMFILE: too many open files, watch` is the machine's file-watch budget, shared with every
+other dev stack already up; `ulimit -n` does not raise it and a reboot of this stack dies the same
+way. After the first EMFILE death, run `keep-stack.sh <WS> list` and record the other stacks in WHY,
+and stop booting it: switch to `cloud-box.md` when its `Preflight` passes, else test without a stack.
