@@ -97,10 +97,17 @@ PHASE=0
 # CONTEXT_WINDOW cannot be read off a transcript - a 1M model records the same name as the
 # 200k one - so it is pinned at kickoff. CEILING_USED is the only context reading anything
 # out here acts on, and even then it only logs: see the `working` case.
-CONTEXT_WINDOW=200000
-[ -f "$WS/CONTEXT_WINDOW" ] && CONTEXT_WINDOW="$(tr -d '[:space:]' < "$WS/CONTEXT_WINDOW")"
-CEILING_USED=60
-[ -f "$WS/CEILING_USED" ] && CEILING_USED="$(tr -d '[:space:]' < "$WS/CEILING_USED")"
+# Re-read on every sweep, not once at start: a conductor that corrects CONTEXT_WINDOW after the
+# runner is up (vibe-studio-dev-harness pinned 1000000 nine minutes after start) otherwise gets
+# every session measured against 200k all night - six false OVERDUE lines at 63-72% for
+# sessions really at 13-15%.
+read_context_pins() {
+  CONTEXT_WINDOW=200000
+  [ -f "$WS/CONTEXT_WINDOW" ] && CONTEXT_WINDOW="$(tr -d '[:space:]' < "$WS/CONTEXT_WINDOW")"
+  CEILING_USED=60
+  [ -f "$WS/CEILING_USED" ] && CEILING_USED="$(tr -d '[:space:]' < "$WS/CEILING_USED")"
+}
+read_context_pins
 GAUGE="$WS/context-used.sh"
 
 now_epoch() { date +%s; }
@@ -307,6 +314,7 @@ HEARTBEAT_AFTER=$(( 60 * 60 ))   # only if a whole hour passed with nothing wort
 
 while true; do
   sweep=$((sweep + 1))
+  read_context_pins
   [ "$ACT" -eq 1 ] && check_pause
 
   # QUEUED TAGS - async checkpoint reviews, and every ticket in blitz mode - are not on the
