@@ -391,7 +391,9 @@ if len(live)>1: print(" ".join(sorted(str(r.get("id") or "?") for r in live)))' 
         case "$line" in
           BLOCKED*) reason="${line#BLOCKED}"; reason="${reason#:}"
                     emit_once "$tag:BLOCKED" "BLOCKED $tag ${reason# }" ;;
-          *)        log "terminal $tag: $line" ;;
+          # Once per tag and status: every sweep re-reads every ended tag, and logging each
+          # read made 8983 of 9434 EVENTS.log lines one repeated line (2026-12-08, vibe-studio-r5b).
+          *)        did_once "$tag:terminal:$line" && log "terminal $tag: $line" ;;
         esac
       else
         case "$line" in

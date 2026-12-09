@@ -1393,6 +1393,14 @@ grep -q "EMIT DUP T02 8afc87c2 c5081c1b" "$D/state/EVENTS.log" \
   && ok "DUP fires on a tag with a status when two sessions are live" \
   || no "DUP fires on a tag with a status when two sessions are live" "$(grep -c DUP "$D/state/EVENTS.log")"
 
+# An ended tag is logged once, not on every sweep (2026-12-08: 8983 of 9434 EVENTS.log lines).
+dreset; echo DONE > "$D/state/T02.status"; : > "$D/state/.advanced-T02"; : > "$D/state/.closed-T02"
+drow done idle null
+MOCK_STATE="$DC/mock" HOME="$DC/home" PATH="$DBIN:$PATH" bash "$D/watch.sh" "$D" 1 25 >/dev/null 2>&1 &
+dw=$!; sleep 4; kill "$dw" 2>/dev/null; wait "$dw" 2>/dev/null
+check "an ended tag logs its terminal line once across sweeps" "1" \
+  "$(grep -c 'terminal T02: DONE' "$D/state/EVENTS.log" | tr -d '[:space:]')"
+
 grep -q 'cd "$WS"' "$REF/runner.sh" && ok "runner.sh starts the runner from the workspace, not the caller's cwd" \
   || no "runner.sh starts the runner from the workspace, not the caller's cwd" "no cd"
 kill "$DPID" "$DTOUCH" 2>/dev/null; wait "$DPID" "$DTOUCH" 2>/dev/null
