@@ -185,6 +185,10 @@ Decide that deliberately rather than discovering it in the morning.
    check it resolves: the full suite runs only on the PR. **`FORMAT_CHECK` is the formatter or
    lint gate CI runs that the static checks would otherwise miss**; find it now, because local
    green that is not CI green is how a sprint reports 21 finished stages over a red PR.
+   Run it once on the base commit before the first ticket and keep only the parts CI runs and
+   that pass there; a part red on the base can never go green and every session pays for it
+   (import-ended-cards, 2026-12-09: `tofu fmt -check` over a module with 7 unformatted files
+   CI never checks). Log what you dropped.
 
    **`CONTEXT_WINDOW`** is `200000` normally and `1000000` on a 1M model. It cannot be inferred
    later - a 1M model records the same name in the transcript as the 200k one - and getting it
