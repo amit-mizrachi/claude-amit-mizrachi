@@ -114,8 +114,16 @@ if [ "$AFTER" != "$REMOTE" ]; then
   exit 2
 fi
 
+# A draft PR skips the heavy lanes and a repo's aggregate check (shapes-platform's ci-complete)
+# goes red on the draft gate alone. The verdict stays FAIL - nothing has proven the head green -
+# but says so, or the morning report reads a draft gate as a broken build
+# (vibe-studio-dev-harness: FAIL twice while a dispatched run had every lane green).
+draft_note=""
+[ "$rc" -eq 1 ] && [ "$(gh pr view "$PR" --json isDraft -q .isDraft 2>/dev/null)" = "true" ] \
+  && draft_note=" - PR is a DRAFT: its draft gate may be the only red; mark it ready and re-run accept.sh"
+
 case "$rc" in
   0) verdict "PASS $LOCAL all required checks green (PR #$PR)"; exit 0 ;;
-  1) verdict "FAIL $LOCAL required checks failing (PR #$PR): ${failing:-see gh pr checks}"; exit 1 ;;
+  1) verdict "FAIL $LOCAL required checks failing (PR #$PR): ${failing:-see gh pr checks}$draft_note"; exit 1 ;;
   *) verdict "UNKNOWN $LOCAL checks still pending after ${TIMEOUT}s (PR #$PR)"; exit 2 ;;
 esac
