@@ -20,7 +20,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 PW_VERSION="1.62.0"
 NIGHT_SPRINT_CACHE="${NIGHT_SPRINT_CACHE:-$HOME/.cache/night-sprint}"
 BOX_ACCESS_SECRET_ID="${BOX_ACCESS_SECRET_ID:-shapes-machina/internal/box-browser-access}"
-BOX_AWS_PROFILE="${BOX_AWS_PROFILE:-${AWS_PROFILE:-shapes-readonly}}"
+# shapes-readonly cannot read secret values; shapes-admin-session is the profile that reads dev secrets.
+BOX_AWS_PROFILE="${BOX_AWS_PROFILE:-shapes-admin-session}"
 PLATFORM_TREE="${PLATFORM_TREE:-}"
 CACHE="$NIGHT_SPRINT_CACHE/walk-capture-$PW_VERSION"
 

@@ -48,7 +48,8 @@ on their Boxes page in Machina Studio.
 
 - URL: `https://<id>-dev.shapes.services`. Cloudflare Access guards it; `walk-capture.sh` loads the box
   browser's service token itself (AWS SM `shapes-machina/internal/box-browser-access`, read with
-  `BOX_AWS_PROFILE`, else `AWS_PROFILE`, else `shapes-readonly`; held in the process only). Exit 3
+  `BOX_AWS_PROFILE`, else `shapes-admin-session`; `shapes-readonly` cannot read secret values; held in
+  the process only). Exit 3
   means it could not read the token: record a manual step, and walk the box with `cloud_box_browser`
   screenshots instead, published the same way (no video).
 - Sign in: the seeded logins `super-admin|admin|manager|employee@shapes.co`. The password is the
