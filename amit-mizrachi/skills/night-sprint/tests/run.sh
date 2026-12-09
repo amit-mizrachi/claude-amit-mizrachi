@@ -1610,6 +1610,10 @@ grep -q 'BLOCKED is for exactly two cases' "$REF/ci-prompt.md" \
 grep -qF 'gh pr view ${BRANCH:+"$BRANCH"}' "$REF/accept.sh" \
   && ok "accept.sh finds the PR by branch, so a detached worktree works" \
   || no "accept.sh finds the PR by branch, so a detached worktree works" "bare gh pr view"
+grep -q 'missing="$(missing_required "$out")"' "$REF/accept.sh" \
+  && grep -q 'rules/branches/$BASE_REF' "$REF/accept.sh" \
+  && ok "accept.sh waits until every required check of the base branch has reported" \
+  || no "accept.sh waits until every required check of the base branch has reported" "a pass on the lanes reported so far still counts"
 
 echo
 echo "== the runner says CHAIN-DONE when only async tags are left =="

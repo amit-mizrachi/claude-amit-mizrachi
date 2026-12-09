@@ -85,8 +85,32 @@ fi
 # Wait for the checks to settle, rather than reading a snapshot mid-run and calling a pending
 # lane a pass. `gh pr checks --watch` exits 0 when all required checks pass, 1 when any fails,
 # 8 when some are still pending - and the timeout keeps a hung lane from holding the night.
+#
+# `--required` lists only the required checks that have REPORTED. A required lane that has not
+# started yet (ci-complete, infra-guards) is simply absent, so an early read exits 0 on the one
+# or two fast lanes (2026-12-09, import-ended-cards CI: PASS printed before ci-complete and
+# infra-guards had reported). So read the base branch's required names from its rulesets and
+# classic protection, and treat a pass with any of them missing as still pending.
+BASE_REF="$(gh pr view "$PR" --json baseRefName -q .baseRefName 2>/dev/null || echo)"
+REQUIRED_NAMES=""
+if [ -n "$BASE_REF" ]; then
+  REQUIRED_NAMES="$( {
+    gh api "repos/{owner}/{repo}/rules/branches/$BASE_REF" \
+      -q '.[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context' 2>/dev/null
+    gh api "repos/{owner}/{repo}/branches/$BASE_REF/protection/required_status_checks" -q '.contexts[]' 2>/dev/null
+  } | sort -u)"
+fi
+missing_required() {
+  local name
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    printf '%s\n' "$1" | cut -f1 | grep -qxF "$name" || printf '%s; ' "$name"
+  done <<< "$REQUIRED_NAMES"
+}
+
 deadline=$(( $(date +%s) + TIMEOUT ))
 rc=8
+missing=""
 while [ "$(date +%s)" -lt "$deadline" ]; do
   out="$(gh pr checks "$PR" --required 2>&1)"; rc=$?
   # A PR stacked on another feature branch has no branch protection, so GitHub reports "no
@@ -95,6 +119,10 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   case "$out" in
     *"no required checks"*) out="$(gh pr checks "$PR" 2>&1)"; rc=$? ;;
   esac
+  if [ "$rc" = 0 ]; then
+    missing="$(missing_required "$out")"
+    [ -z "$missing" ] || rc=8
+  fi
   case "$rc" in
     0|1) break ;;
     *)   sleep 30 ;;
@@ -117,5 +145,5 @@ fi
 case "$rc" in
   0) verdict "PASS $LOCAL all required checks green (PR #$PR)"; exit 0 ;;
   1) verdict "FAIL $LOCAL required checks failing (PR #$PR): ${failing:-see gh pr checks}"; exit 1 ;;
-  *) verdict "UNKNOWN $LOCAL checks still pending after ${TIMEOUT}s (PR #$PR)"; exit 2 ;;
+  *) verdict "UNKNOWN $LOCAL checks still pending after ${TIMEOUT}s (PR #$PR)${missing:+ - not reported yet: $missing}"; exit 2 ;;
 esac
