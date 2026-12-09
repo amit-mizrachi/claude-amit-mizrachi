@@ -183,6 +183,10 @@ Decide that deliberately rather than discovering it in the morning.
    check it resolves: the full suite runs only on the PR. **`FORMAT_CHECK` is the formatter or
    lint gate CI runs that the static checks would otherwise miss**; find it now, because local
    green that is not CI green is how a sprint reports 21 finished stages over a red PR.
+   **`CONVENTIONS`** carries the repo's commit, naming and file rules only. Leave out every rule
+   on when to run tests or a typecheck: the prompt templates own that, and a second rule beside
+   them contradicts them (one night's implementer prompt said both "run other tests locally by
+   file path" and "not one test file").
 
    **`CONTEXT_WINDOW`** is `200000` normally and `1000000` on a 1M model. It cannot be inferred
    later - a 1M model records the same name in the transcript as the 200k one - and getting it
