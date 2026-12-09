@@ -1583,6 +1583,7 @@ USER=Amit
 WS=/tmp/ws
 WORKTREE=/tmp/wt
 BRANCH=feat/x
+BASE=main
 TOOLCHAIN=true
 VERIFY=pnpm test
 FORMAT_CHECK=pnpm format:check
