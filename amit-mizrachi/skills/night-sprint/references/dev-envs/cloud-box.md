@@ -72,6 +72,12 @@ Vite hot-reloads the client; restart one server only when PLAN.md says it does n
   `["eval", "Object.defineProperty(window,'innerWidth',{configurable:true,get:()=>1440}); window.dispatchEvent(new Event('resize'))"]`.
 - **Record** with `bash <WS>/walk-capture.sh https://<id>-dev.shapes.services ...` (the RECORDING section
   of your prompt).
+- **A box command that may run over a minute goes in the background:** `cloud_box_exec` with
+  `background: true` returns a job id at once, and `cloud_box_job` reads its state and log. A long
+  call in the foreground (a seed, a walk script, `timeout 540 ...`, a `sleep` loop that polls a log)
+  ends in "The operation timed out" while the command keeps running, and the next call cannot
+  tell. Between `cloud_box_job` reads, do other work or wait with a Monitor until-loop; keep every
+  `sleep` out of the box command.
 - `cloud_box_exec` runs a shell command in the box (targeted tests, `psql` on the box's own database, a
   seed). `cloud_box_logs` is the app's preview log.
 
