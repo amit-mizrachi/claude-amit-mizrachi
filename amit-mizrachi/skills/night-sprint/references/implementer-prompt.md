@@ -43,6 +43,8 @@ If a sprint rule forbids the library your ticket is built on, keep any viable fa
 
 <GOTCHAS>
 
+**SHELL TEXT THE SAFETY HOOK REFUSES.** Write a sed, awk or perl program in single quotes or in a script file: a double-quoted program that expands a shell variable is refused. Write prose that names a git command (a `.manual` block, a summary) with the Write or Edit tool, not a Bash heredoc: the hook reads `push` in heredoc text as a push and refuses the call.
+
 ## Anything only a human can do, written down the moment you hit it
 
 Your ticket may need an API key nobody pasted, a terraform unit applied, a third-party app registered, a flag switched, a migration run against a real database. You cannot do those and must not try - but the morning report hands them to <USER>, and it can only use what you wrote down. Append a block per item to <WS>/state/<TAG>.manual as you find it:
