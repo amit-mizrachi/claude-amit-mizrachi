@@ -128,6 +128,8 @@ The morning report turns that file into tickets. This is the pressure valve for 
 
 ## WHEN YOU ARE DONE - in this order, and the order matters
 
+Before step 1, `git status --short` lists nothing. Commit every file your ticket changed, a knowledge-base or docs note a hook or you edited included, or restore it with `git checkout -- <file>`; name in your summary any file you leave out and why. A dirty tree at DONE ships the branch without that file.
+
 {{^BLITZ}}
 1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push.
 2. `echo "<what you built, in one line>" > <WS>/state/<TAG>.summary`
