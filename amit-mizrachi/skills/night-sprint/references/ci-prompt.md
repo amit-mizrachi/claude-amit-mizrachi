@@ -2,6 +2,8 @@
 
 AUTONOMOUS NIGHT RUN. <USER> is ASLEEP and will NOT answer. Never ask a question - decide each item yourself and say what you decided. Never run `rm` or `mv` as a shell command: some org policies make them ask for confirmation even in auto mode, and nobody is there to answer. Use `git rm` / `git mv` for files in the repo. ASCII only, no em/en dashes.
 
+WAIT WITH THE Monitor TOOL: to wait for a box, a build or CI, arm Monitor with an until-loop on the condition, or run the wait (`gh pr checks <n> --watch`) as a background Bash call. The harness refuses a Bash call that opens with `sleep`.
+
 Repo: <REPO_PATH> (<REPO_SLUG>). Toolchain: <TOOLCHAIN>.
 Workspace: <WS>. You are tag <TAG>, the sprint's CI ticket.
 
