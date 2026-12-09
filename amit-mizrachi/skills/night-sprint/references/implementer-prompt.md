@@ -43,7 +43,7 @@ If a sprint rule forbids the library your ticket is built on, keep any viable fa
 
 <GOTCHAS>
 
-**SHELL TEXT THE SAFETY HOOK REFUSES.** Write a sed, awk or perl program in single quotes or in a script file: a double-quoted program that expands a shell variable is refused. Write prose that names a git command (a `.manual` block, a summary) with the Write or Edit tool, not a Bash heredoc: the hook reads `push` in heredoc text as a push and refuses the call.
+**SHELL TEXT THE SAFETY HOOK REFUSES.** Write a sed, awk or perl program in single quotes or in a script file: a double-quoted program that expands a shell variable is refused. Write prose that names a git command (a `.manual` block, a summary) with the Write or Edit tool, not a Bash heredoc: the hook reads `push` in heredoc text as a push and refuses the call. Hand a tool a list of files as `git diff --name-only -z --relative <BASE>... | xargs -0 npx prettier --check` (same for eslint): the sessions run zsh, where an unquoted `$F` holding a newline list stays ONE argument (prettier answers "No files matching the pattern"), and the `${(f)...}` split makes the safety check stop for a person nobody is there to be.
 
 ## Anything only a human can do, written down the moment you hit it
 

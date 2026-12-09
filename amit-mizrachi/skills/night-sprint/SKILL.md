@@ -181,7 +181,8 @@ Decide that deliberately rather than discovering it in the morning.
 
    **`VERIFY` is what PR CI runs, recorded for the `CI` ticket - never run it locally**, not even to
    check it resolves: the full suite runs only on the PR. **`FORMAT_CHECK` is the formatter or
-   lint gate CI runs that the static checks would otherwise miss**; find it now, because local
+   lint gate CI runs that the static checks would otherwise miss**, written to take the changed files
+   through `xargs -0` (zsh keeps an unquoted list as one word); find it now, because local
    green that is not CI green is how a sprint reports 21 finished stages over a red PR.
    **`CONVENTIONS`** carries the repo's commit, naming and file rules only. Leave out every rule
    on when to run tests or a typecheck: the prompt templates own that, and a second rule beside
