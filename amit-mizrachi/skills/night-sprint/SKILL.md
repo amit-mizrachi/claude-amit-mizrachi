@@ -185,6 +185,10 @@ Decide that deliberately rather than discovering it in the morning.
    check it resolves: the full suite runs only on the PR. **`FORMAT_CHECK` is the formatter or
    lint gate CI runs that the static checks would otherwise miss**; find it now, because local
    green that is not CI green is how a sprint reports 21 finished stages over a red PR.
+   Run it once on the base commit before the first ticket and keep only the parts CI runs and
+   that pass there; a part red on the base can never go green and every session pays for it
+   (import-ended-cards, 2026-12-09: `tofu fmt -check` over a module with 7 unformatted files
+   CI never checks). Log what you dropped.
 
    **`CONTEXT_WINDOW`** is `200000` normally and `1000000` on a 1M model. It cannot be inferred
    later - a 1M model records the same name in the transcript as the 200k one - and getting it
@@ -192,6 +196,11 @@ Decide that deliberately rather than discovering it in the morning.
    counting up from 0 exactly as `/context` reports it: **`WARN_AT_USED`** (`20`) the session
    starts nothing new; **`RELAY_AT_USED`** (`30`) the session hands its tag on; **`CEILING_USED`**
    (`60`) it hands off even with nothing to show. Defaults unless the user says otherwise.
+   When you cannot confirm the window, measure yourself: `bash <WS>/context-used.sh --self 200000`.
+   Every session loads the same instruction files you did, so your reading is the floor each
+   one starts from. Past `RELAY_AT_USED` (or over 100) on `200000`, set `1000000`: on `200000`
+   every session would relay before its first edit (import-ended-cards, 2026-12-09: T01 started
+   at 87% on `200000` and handed off with no code written).
 4. **Decide the review cadence and settle the reviewer roster** (both below) and state them. By
    default every review is one `deep-review` run. Look for a reviewer line in the invocation and in
    the AGENTS.md / CLAUDE.md files BEFORE you bootstrap, and write `<WS>/REVIEWERS.md` when you find
@@ -1007,7 +1016,8 @@ never bypass hooks with `--no-verify`.
 | "I'm at `RELAY_AT_USED` but I'll see this event through first." | Relay now. A conductor that dies mid-night strands every session it was watching. |
 | "30% used is barely anything, the session is fine." | The threshold is not a health check, it is a handoff point chosen so the handoff is GOOD. A session with 70% of its window left writes a successor prompt worth reading; one at 90% writes a shrug. |
 | "A session is past its line and has not handed off - I'll do it for it." | You cannot. There is no way to message a running session, and the scripts that faked it forked sessions into duplicates. It is a log line, not a lever. |
-| "The window is 1M, close enough to leave `CONTEXT_WINDOW` at the default." | Then every session relays after its first big read and the night goes on handoffs. It cannot be inferred from a transcript. |
+| "The window is 1M, close enough to leave `CONTEXT_WINDOW` at the default." | Then every session relays after its first big read and the night goes on handoffs. It cannot be inferred from a transcript name; measure your own reading on `200000` (step 3). |
+| "I cannot confirm 1M, so `200000` is the safe choice - it only relays earlier." | Earlier means at birth: the injected instruction files alone can sit past the relay rung, and the first implementer hands off having written nothing. |
 | "`acceptEdits` is the safe default for an unattended run." | It is the mode that stalls: it still prompts on shell commands, and a background session cannot answer. Use `auto`. |
 | "They named `bypassPermissions`; I'll ask them to accept the disclaimer." | Asking is off the table. If `T01` stalls on the disclaimer, switch to `auto`, relaunch, and log it. |
 | "I'll write the prompts by hand, it's more precise." | 22 prompts and 29,266 words once came out of one kickoff, mostly retyped facts. `render.sh` fills them from `facts.env` and fails on an unfilled slot. You author the judgement only. |
