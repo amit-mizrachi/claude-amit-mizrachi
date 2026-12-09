@@ -89,6 +89,12 @@ deadline=$(( $(date +%s) + TIMEOUT ))
 rc=8
 while [ "$(date +%s)" -lt "$deadline" ]; do
   out="$(gh pr checks "$PR" --required 2>&1)"; rc=$?
+  # A PR stacked on another feature branch has no branch protection, so GitHub reports "no
+  # required checks" and exits 1, a false FAIL (2026-12-08, CI-platform and CI-machina both read
+  # it as red). Judge such a PR on every check it ran instead.
+  case "$out" in
+    *"no required checks"*) out="$(gh pr checks "$PR" 2>&1)"; rc=$? ;;
+  esac
   case "$rc" in
     0|1) break ;;
     *)   sleep 30 ;;

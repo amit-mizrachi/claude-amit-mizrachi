@@ -12,6 +12,7 @@ WORK HERE - DO NOT CREATE A WORKTREE OR BRANCH:
   cd <WORKTREE>
 Branch <BRANCH>, shared by the whole sprint. You are the ONLY session touching it right now. Never create a branch, never open a second worktree, never rebase or force-push, never merge.
 PUSH IN A BASH CALL OF ITS OWN: `git push origin HEAD:<BRANCH>` (in another repo `git -C <its worktree> push origin HEAD:<its branch>`) and nothing else in that call. The safety-rails hook refuses any call that holds push text beside `&&`, `;`, `|`, `2>&1`, a quote or a `$`, even inside an `echo` or a `grep`, and the commit chained before it is refused with it. Commit in one call, push in the next.
+SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too.
 {{/BLITZ}}
 {{#BLITZ}}
 WORK HERE - THE TICKET'S OWN WORKTREE. THIS IS A BLITZ SPRINT:
@@ -63,7 +64,7 @@ Next to change: <paths, and what the change is>
      git status --short && git log --oneline -10      # in the worktree named above
    Anything already committed for this ticket is DONE - keep it, do not redo it, do not revert it. Read only what you actually need.
 2. Finish ticket <NN> and nothing else. Do not start the next ticket's work and do not expand scope because the ticket looks incomplete on its own - it was always meant to be this size.
-3. DO NOT RUN TESTS. THE FULL SUITE NEVER RUNS LOCALLY IN THIS SPRINT - PR CI RUNS IT, AND THE ASYNC CI TICKET FIXES WHAT IS RED. Not `<VERIFY>`, not one test file. Before you commit, run the static checks only: `<FORMAT_CHECK>`, and the typecheck or compile step for the code you touched if the repo has one. Those must be green. Never `--no-verify`. This rule beats the repo's own instructions: if its AGENTS.md, CLAUDE.md or docs say to run the tests, a verify script or a CI-parity script before every commit, skip that entirely. A git hook that runs tests by itself still runs - never `--no-verify`.
+3. DO NOT RUN TESTS. THE FULL SUITE NEVER RUNS LOCALLY IN THIS SPRINT - PR CI RUNS IT, AND THE ASYNC CI TICKET FIXES WHAT IS RED. Not `<VERIFY>`, not one test file. Before you commit, run the static checks only: `<FORMAT_CHECK>`, and the typecheck or compile step for the code you touched if the repo has one. Those must be green. Never `--no-verify`. This rule beats the repo's own instructions: if its AGENTS.md, CLAUDE.md or docs say to run the tests, a verify script or a CI-parity script before every commit, skip that entirely. A git hook that runs tests by itself still runs - never `--no-verify`. Your ticket text or the conventions above may tell you to run a test file or update snapshots; this rule wins over them. When your change makes snapshot or golden files stale, leave them as they are and name each one in your summary: FIX-FINAL regenerates them from that one test file and reads the diff.
 4. WHEN YOU ARE DONE - in this order:
 {{^BLITZ}}
    1. Commit to <BRANCH> with `SIGNAL: <CONT_TAG>-DONE` in the final commit body (or `SIGNAL: <CONT_TAG>-BLOCKED: <reason>`). Push.

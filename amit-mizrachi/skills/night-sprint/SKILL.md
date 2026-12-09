@@ -147,7 +147,9 @@ Decide that deliberately rather than discovering it in the morning.
      what it does not cover. A `local-stack` preflight is where you find the boot command and the
      stacks already up (`dev-envs/local-stack.md`); no ticket you write says "restart the stack" or
      "rebuild the env". Write the golden path so each step names what a human should see: the
-     tester records it.
+     tester records it. A step that needs a person's hand (a tap in a chat client, an approval
+     press) names the agent path that stands in for it, such as a signed synthetic request, and the
+     session takes that path at once: the user is asleep.
    - **Plan artifact.** When the sprint was planned in a published artifact (night-marathon's plan
      artifact, or a claude.ai artifact link the invocation names as the plan), write its URL to
      `<WS>/state/PLAN.artifact` after bootstrap. The tester links its own Artifact back to it and
@@ -965,6 +967,7 @@ never bypass hooks with `--no-verify`.
 | "The test passed; the screenshots I looked at are enough." | The user was asleep. Record the walk with `walk-capture.sh` and publish it: screenshots, one video and the step table in an Artifact, linked in the report. |
 | "This is a Shapes repo, but the box is fiddly; I'll boot the laptop stack." | The env is the user's choice, made once in an instruction-file line or the invocation. Run the default unless its preflight fails, and log the fallback. |
 | "The box only fits Shapes repos, so I'll default to the laptop stack." | The default is `cloud-box` for every sprint. Only its preflight falls back, and it logs why. An env line in the user's AGENTS.md is the only other way to change it. |
+| "I'll DM the user for one real press and wait 10 minutes before I fake it." | The user is asleep. Two sessions once did this (a DM at 01:09, a classifier refusal, 10 idle minutes). Write the signed synthetic request into the ticket and PLAN.md as THE step, and log that the human tap stays unexercised. |
 | "Testing is optional; I'll skip it to finish sooner." | The test session is on unless the user said `test: none`. The Artifact is how the user sees the night's work. |
 | "Tickets 3 and 4 are independent, I'll run both." | In a serial sprint, serial is the contract - it is what removes conflicts and integration. Concurrency is blitz mode, and only the invocation turns it on. |
 | "This is a big sprint, I'll switch it to blitz." | Blitz spends more tokens and quota per hour; that trade is the user's. Run what they invoked. |
