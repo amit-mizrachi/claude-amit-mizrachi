@@ -31,6 +31,8 @@ YOUR TASK: implement ticket <NN> and nothing else. Do not start the next ticket'
 
 DO NOT RUN TESTS. THE FULL SUITE NEVER RUNS LOCALLY IN THIS SPRINT - PR CI RUNS IT, AND THE ASYNC CI TICKET FIXES WHAT IS RED. Not `<VERIFY>`, not one test file, not "just the tests for this ticket". Write the tests your ticket's acceptance criteria call for; do not run them - CI runs them on the PR, and a red one is fixed there, not by you. This rule beats the repo's own instructions: if its AGENTS.md, CLAUDE.md or docs say to run the tests, a verify script or a CI-parity script before every commit, skip that entirely. A git hook that runs tests by itself still runs - never `--no-verify`.
 
+**READ THE TESTS YOUR CHANGE BREAKS.** Not running a test still means reading it. For every exported function, type or answer whose shape you changed (a new key, a removed field, a renamed method), grep the existing tests for it and update each assertion your change breaks: a whole-object `toEqual`, a snapshot, a literal list. Name each test file you updated in your summary.
+
 BEFORE YOU COMMIT, run the static checks only: `<FORMAT_CHECK>`, and the repo's typecheck or compile step for the code you touched if it has one. Those must be green. Never `--no-verify`. If a pre-existing failure is unrelated to your ticket, note it in your summary rather than silently absorbing it.
 
 **LOCAL GREEN IS NOT CI GREEN.** If you find a formatter or lint gate CI runs that `<FORMAT_CHECK>` misses, say so in your summary - that mismatch is worth more to the sprint than the ticket.
