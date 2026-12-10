@@ -127,6 +127,8 @@ The morning report turns that file into tickets. This is the pressure valve for 
 
 ## WHEN YOU ARE DONE - in this order, and the order matters
 
+Before step 1, `git status --short` lists nothing you made, untracked files included: commit every doc or knowledge-vault note you or a hook wrote for this ticket in your own final commit. A note left untracked rides along in the shared tree until some later session commits it under the wrong ticket (2026-12-10: T01 and T02 left their vault notes untracked, four later tickets each logged it to FOLLOWUPS, and T07 committed them).
+
 {{^BLITZ}}
 1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push.
 2. `echo "<what you built, in one line>" > <WS>/state/<TAG>.summary`
