@@ -42,7 +42,8 @@ on their Boxes page in Machina Studio.
 
 1. Look for the box first: `<WS>/state/ENV.id` (an earlier TEST or a relay), then `cloud_box_list` for
    a box on this branch. Use it if its state is `ready` or `asleep` (`cloud_box_start` with
-   `if_exists: "use"` wakes it).
+   `if_exists: "use"` wakes it). A reused box serves what it last built, not the sprint heads: bring
+   it up to date with "After a push" before the first step.
 2. Else `cloud_box_start` with `branch: <the platform sprint branch, or main>`, `machina_branch: <the
    machina sprint branch>` when the sprint has one, `if_exists: "use"`, `name: "night-sprint <slug>"`
    and `sleep_after_hours: 6` (the maximum). Nobody can answer the "you already have a box" question
@@ -65,8 +66,25 @@ on their Boxes page in Machina Studio.
 
 ## After a push
 
-After FIX-TEST pushes, update the box in place: `cloud_box_exec` `git pull --ff-only origin <branch>`.
-Vite hot-reloads the client; restart one server only when PLAN.md says it does not reload.
+After FIX-TEST pushes, or on a reused box, update the box in place. A pull alone is not enough: the
+box's Workers rebuild on file change, and a rebuild that fails keeps serving the OLD code with no
+error the walk can see (timesheet-chat-ux: a stale vendored `@shapesos/genui` tarball made every
+Machina rebuild fail, so the agent dropped the sprint's toolkit and TEST filed a false critical).
+In each repo the box runs (`/workspace/shapes-platform`, `/workspace/shapes-machina`), as one
+background `cloud_box_exec`:
+
+1. `git pull --ff-only origin <branch>`.
+2. When the pull changed a lockfile, a `package.json` or a vendored tarball:
+   `pnpm install --frozen-lockfile --offline`.
+3. In shapes-platform, build every workspace package under `packages/` the pull changed, with its
+   dependants: `pnpm --filter "<package name>..." run build`.
+4. Read the tail of `/workspace/shapes-platform/scripts/dev/.local-infra/cloud-preview.log` after
+   the rebuild: a `No matching export`, `Build failed` or `ERROR` line after the pull means that
+   server still serves the old code. Fix the install or build first; never walk on it.
+
+Vite hot-reloads the client; restart one server only when PLAN.md says it does not reload. A step
+that behaves like the code before the sprint is checked against this list before it is filed as a
+code finding.
 
 ## Walk it
 
