@@ -103,7 +103,14 @@ done
 
 # Whatever happened, record which lanes are not green - a verdict nobody can act on is half a
 # verdict. Names only; the logs stay on GitHub where they cost no context.
-failing="$(printf '%s\n' "${out:-}" | awk '$2=="fail"||$2=="failure"{printf "%s ", $1}')"
+# Tab-split: check names carry spaces ("typecheck (tsc parity)"), which whitespace fields misread.
+failing="$(printf '%s\n' "${out:-}" | awk -F'\t' '$2=="fail"||$2=="failure"{printf "%s ", $1}')"
+# Some repos skip heavy lanes on a draft and fail the aggregate check on purpose until it is
+# marked ready. Say so in the verdict, so a reader does not take a draft-only red for broken code
+# (2026-12-10: the gate wrote a bare FAIL on a draft while the CI ticket called the same red a pass).
+draft_note=""
+[ "$(gh pr view "$PR" --json isDraft -q .isDraft 2>/dev/null)" = true ] \
+  && draft_note=" [draft PR: lanes may be skipped or fail by design until it is marked ready]"
 
 # The PR can advance WHILE we wait - a bot push, another checkout, a rebase. Re-read the head
 # before writing PASS, because a pass is a statement about one specific commit and this is the
@@ -116,6 +123,6 @@ fi
 
 case "$rc" in
   0) verdict "PASS $LOCAL all required checks green (PR #$PR)"; exit 0 ;;
-  1) verdict "FAIL $LOCAL required checks failing (PR #$PR): ${failing:-see gh pr checks}"; exit 1 ;;
+  1) verdict "FAIL $LOCAL required checks failing (PR #$PR): ${failing:-see gh pr checks}${draft_note}"; exit 1 ;;
   *) verdict "UNKNOWN $LOCAL checks still pending after ${TIMEOUT}s (PR #$PR)"; exit 2 ;;
 esac

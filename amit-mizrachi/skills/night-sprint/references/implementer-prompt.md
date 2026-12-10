@@ -127,6 +127,8 @@ The morning report turns that file into tickets. This is the pressure valve for 
 
 ## WHEN YOU ARE DONE - in this order, and the order matters
 
+First run `git status --short`. An untracked file that documents the sprint's change (a doc or knowledge note a hook generated, yours or an earlier ticket's) belongs to the sprint: commit it with your final commit. The branch is one PR, so a note left for "whoever owns it" is owned by nobody (2026-12-10: four hook-generated vault notes sat untracked through five tickets, each logging them as another ticket's job).
+
 {{^BLITZ}}
 1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push.
 2. `echo "<what you built, in one line>" > <WS>/state/<TAG>.summary`
