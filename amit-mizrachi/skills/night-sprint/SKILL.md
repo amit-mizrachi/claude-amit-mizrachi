@@ -156,8 +156,8 @@ Decide that deliberately rather than discovering it in the morning.
      adds a "Build result" link on the plan page, so the two sit side by side. No plan artifact?
      Leave the file out; the test Artifact stands alone.
    - **Retro**: `retro: none` in the invocation turns the async `RETRO` ticket off. Anything else
-     keeps it **on**. It needs the `retro` skill (it ships here); if `/amit-mizrachi:retro` is not
-     in your skill list, turn it off and log it. Every
+     keeps it **on**. It needs the `retro` skill, which ships in this plugin (`skills/retro/SKILL.md`);
+     turn it off and log it only when that file is missing. Every
      session boots a stack only through `keep-stack.sh`, and no session ever stops one: it
      outlives the sprint until the user stops it (see the Red Flags).
 2. **Get the tickets.** The sprint needs a plan already cut into tickets in dependency order.

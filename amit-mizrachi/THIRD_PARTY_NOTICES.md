@@ -18,6 +18,9 @@ The `wait-what`, `retro` and `writing-for-agents` skills in `skills/` are copied
 [mattpocock/skills](https://github.com/mattpocock/skills) (`skills/productivity/wait-what`,
 `skills/engineering/retro` and `skills/productivity/writing-for-agents`, upstream commit
 `5863806dd4e15c63174bee4e7515a4256792ecfa`). `writing-for-agents` ships because `retro` loads it.
+One change from upstream: `retro` drops `disable-model-invocation: true`, sets
+`allow_implicit_invocation: true` in `agents/openai.yaml`, and gains "Use when" triggers in its
+description, so agents (the night-sprint `RETRO` ticket) can invoke it.
 
 The upstream license follows.
 
