@@ -58,6 +58,8 @@ Read <WS>/facts.env for FORMAT_CHECK and VERIFY, and the repo's AGENTS.md / CLAU
 
    **BLOCKED is for exactly two cases**: the same lane is still red after three pushed fixes, or the cause is one no commit in this repo can fix - a missing or expired CI secret, a permission the CI bot lacks, an outage that outlasts a rerun. Then say exactly what a human must do. "The failure is inherited", "it is red on main too" and "it is not this branch's" are causes to fix, never reasons for BLOCKED with 0 fixes pushed.
 
+   **A check that fails on a draft by design is not red.** When the invocation keeps the PR in draft and the repo runs its lanes only on a ready PR (its gate check reports "draft" or "no lane has run"), get every lane run at the head the way the repo allows - a `workflow_dispatch` of its CI workflow - and judge that run. All its lanes green is PASS: name the run in the comment and the summary, and leave the PR in draft.
+
 **Local green is not CI green.** If a check fails on something your local commands did not catch (a formatter, a lint rule, a generated file), that mismatch is worth one line in the summary, so the next sprint pins the right `FORMAT_CHECK`.
 
 ## NEVER
@@ -70,7 +72,7 @@ Measure, do not estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - 
 
 ## WHEN DONE - in this order
 
-1. PASS: if the PR is still a draft, `gh pr ready "$PR"`. Post ONE short PR comment: `CI green at <sha>` plus, if you pushed fixes, one line per fix with its sha.
+1. PASS: if the PR is still a draft and the invocation does not keep it in draft, `gh pr ready "$PR"`. Post ONE short PR comment: `CI green at <sha>` plus, if you pushed fixes, one line per fix with its sha.
 2. BLOCKED: leave the PR as it is and post ONE PR comment naming the red lanes, what you tried, and the cause as far as you know it.
 3. `echo "<one line: PASS at <sha> | BLOCKED: <why>, n fixes pushed>" > <WS>/state/<TAG>.summary`
 4. `: > <WS>/state/<TAG>.next` - EMPTY. Nothing comes after an async tag; written BEFORE your status.
