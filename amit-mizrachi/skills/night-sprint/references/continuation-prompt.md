@@ -12,8 +12,9 @@ WORK HERE - DO NOT CREATE A WORKTREE OR BRANCH:
   cd <WORKTREE>
 Branch <BRANCH>, shared by the whole sprint. You are the ONLY session touching it right now. Never create a branch, never open a second worktree, never rebase or force-push, never merge.
 PUSH IN A BASH CALL OF ITS OWN: `git push origin HEAD:<BRANCH>` (in another repo `git -C <its worktree> push origin HEAD:<its branch>`) and nothing else in that call. The safety-rails hook refuses any call that holds push text beside `&&`, `;`, `|`, `2>&1`, a quote or a `$`, even inside an `echo` or a `grep`, and the commit chained before it is refused with it. Commit in one call, push in the next.
-SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too.
 {{/BLITZ}}
+SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too.
+PROSE GOES THROUGH A FILE: write a commit message, vault note or prompt with the Write tool to `$CLAUDE_JOB_DIR/tmp/<name>`, then `git commit -F <that file>` or Edit the target. The safety-rails hook reads heredoc text as part of the command, so a body that mentions push, apply or clean gets the whole call refused.
 {{#BLITZ}}
 WORK HERE - THE TICKET'S OWN WORKTREE. THIS IS A BLITZ SPRINT:
   cd "$(cat <WS>/state/<CONT_TAG>.cwd)"
