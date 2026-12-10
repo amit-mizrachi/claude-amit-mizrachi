@@ -184,6 +184,10 @@ Decide that deliberately rather than discovering it in the morning.
    lint gate CI runs that the static checks would otherwise miss**, written to take the changed files
    through `xargs -0` (zsh keeps an unquoted list as one word); find it now, because local
    green that is not CI green is how a sprint reports 21 finished stages over a red PR.
+   Name one gate per language the tickets will touch in that repo: list the file types the
+   tickets name and match each to the lint job CI runs for it (a Python package under a mostly
+   TypeScript repo needs its `ruff check` and `ruff format --check` too; one night's
+   `biome check` missed a ruff E501 that CI then failed).
    **`CONVENTIONS`** carries the repo's commit, naming and file rules only. Leave out every rule
    on when to run tests or a typecheck: the prompt templates own that, and a second rule beside
    them contradicts them (one night's implementer prompt said both "run other tests locally by
