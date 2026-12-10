@@ -328,7 +328,7 @@ also the review to use by hand. Sources and the benchmark: `skills/deep-review/r
 
 ### `wait-what`, `retro` and `writing-for-agents`
 
-Copied unchanged from Matt Pocock's [`mattpocock/skills`](https://github.com/mattpocock/skills) (MIT).
+Copied from Matt Pocock's [`mattpocock/skills`](https://github.com/mattpocock/skills) (MIT).
 
 - **`/wait-what`**: when the last message did not land, it makes the agent re-pitch it with a
   little context, in ASD-STE100 Simplified Technical English and the repo's `GLOSSARY.md` terms.
@@ -338,7 +338,9 @@ Copied unchanged from Matt Pocock's [`mattpocock/skills`](https://github.com/mat
 - **`writing-for-agents`**: the style guide `retro` loads; also useful when writing skills or
   `AGENTS.md` / `CLAUDE.md`.
 
-`wait-what` and `retro` are slash commands only (`disable-model-invocation: true`, as upstream).
+`wait-what` is a slash command only (`disable-model-invocation: true`, as upstream). `retro` is
+not: agents can invoke it too, so a night-sprint conductor sees it in its skill list and its
+`RETRO` ticket runs it.
 
 ### `wait-whattttttt`
 

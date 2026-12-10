@@ -1,7 +1,6 @@
 ---
 name: retro
-description: "Conduct a retrospective on a coding session."
-disable-model-invocation: true
+description: "Conduct a retrospective on a coding session (or a whole night-sprint): find what slowed the agent and propose fixes to its environment (AGENTS.md pointers, checks, standards, tool use), ordered by severity. Use when the user asks for a retro or retrospective, asks what to improve after a session, or a night-sprint RETRO ticket runs it."
 ---
 
 The user has asked for a **retrospective**. You are suggesting improvements to the coding agent's **environment** to improve future runs.
