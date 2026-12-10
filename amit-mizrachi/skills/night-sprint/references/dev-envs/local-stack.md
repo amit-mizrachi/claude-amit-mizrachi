@@ -15,7 +15,8 @@ The conductor finds the repo's dev-environment skill and its boot command and wr
 workspace AND in any earlier sprint's workspace on the same branch, plus a stack the user left running
 (its health URL answers), and writes it into PLAN.md's `Stacks already up` row - name, health URL, the
 tree it serves, log, stop command, and the services that do NOT hot-reload. No boot command found and
-no stack up -> fall back to `none` and log it.
+no stack up -> fall back to `none` and log it. Run cloud-box.md's Preflight step 3 too: the stack's
+boot reads secrets with the same AWS profile.
 
 ## Start it, or reuse it
 

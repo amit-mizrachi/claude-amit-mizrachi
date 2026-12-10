@@ -27,6 +27,13 @@ the box stays up after the sprint so the user can open it in the morning. Source
 `Needs authentication` -> fall back to `local-stack`, and put this in "What needs a human": sign in to
 the cloud-boxes MCP (`claude mcp add --scope user --transport http cloud-boxes
 https://api-dev.shapes.services/mcp` if it is missing, then `/mcp` > cloud-boxes > Authenticate).
+3. The AWS profile that reads the night's secrets (`BOX_AWS_PROFILE`, else `shapes-admin-session`)
+   must last until morning: `AWS_PROFILE=<profile> aws sts get-caller-identity` answers, and
+   `aws configure get expiration --profile <profile>` is at least 10 hours away. Expired, under 10
+   hours, or no `expiration` saved -> keep `cloud-box`, and put one line at the top of the kickoff
+   message, while the user may still be there: "Refresh <profile> now: it expires <time | at an
+   unknown time>; walk-capture, the local-stack fallback and local evals need it." One night it
+   expired 54 minutes after kickoff, and the walk video, the fallback and two eval runs were lost.
 
 ## Start it, or reuse it
 
