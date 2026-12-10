@@ -1559,6 +1559,12 @@ grep -q 'accept\.sh' "$REF/review-find-prompt.md" \
 grep -q 'bash <WS>/accept.sh <WS> 540 "[$]PWD"$' "$REF/ci-prompt.md" \
   && ok "the CI ticket reads CI in short waits, from its own tree" \
   || no "the CI ticket reads CI in short waits, from its own tree" "no accept.sh call on \$PWD"
+grep -q 'git merge-tree --write-tree origin/<BASE> HEAD' "$REF/review-fix-prompt.md" \
+  && ok "FIX-FINAL probes the base for a conflict before it ends" \
+  || no "FIX-FINAL probes the base for a conflict before it ends" "a base conflict is first seen by CI"
+grep -q 'No test lane ran at the head' "$REF/ci-prompt.md" \
+  && ok "the CI ticket runs the suite itself when no PR lane can run" \
+  || no "the CI ticket runs the suite itself when no PR lane can run" "a draft or conflicted PR leaves the night untested"
 grep -q 'Never `cd <WORKTREE>`' "$REF/ci-prompt.md" \
   && ok "the CI ticket stays out of the shared tree" || no "the CI ticket stays out of the shared tree" "no rule"
 grep -q 'YOU ARE ASYNC. NOTHING WAITS FOR YOU' "$REF/ci-prompt.md" \

@@ -36,6 +36,8 @@ on their Boxes page in Machina Studio.
 1. Look for the box first: `<WS>/state/ENV.id` (an earlier TEST or a relay), then `cloud_box_list` for
    a box on this branch. Use it if its state is `ready` or `asleep` (`cloud_box_start` with
    `if_exists: "use"` wakes it).
+   A box on another branch is another sprint's, even when PLAN.md's `Stacks already up` row names it:
+   a fast-forward there changes the code under that sprint's walk. Start your own (step 2).
 2. Else `cloud_box_start` with `branch: <the platform sprint branch, or main>`, `machina_branch: <the
    machina sprint branch>` when the sprint has one, `if_exists: "use"`, `name: "night-sprint <slug>"`
    and `sleep_after_hours: 6` (the maximum). Nobody can answer the "you already have a box" question
