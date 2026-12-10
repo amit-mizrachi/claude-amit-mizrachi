@@ -48,6 +48,10 @@ set -uo pipefail
 
 WS="${1:?usage: launch.sh <WORKSPACE> <TAG>}"
 TAG="${2:?usage: launch.sh <WORKSPACE> <TAG>}"
+# A relative WS (`.`) breaks every path read after a `cd` into a worktree: launch.sh reads
+# prompt-<TAG>.txt after `cd "$WT"`, so the session started with an empty prompt and idled
+# (vibe-studio-consumers T01, 2026-12-10, 30 minutes lost). Resolve it once, here.
+case "$WS" in /*) ;; *) WS="$(cd "$WS" && pwd)" || { echo "launch.sh: workspace $WS does not exist" >&2; exit 2; } ;; esac
 
 # shellcheck source=agents.sh
 . "$WS/agents.sh"
