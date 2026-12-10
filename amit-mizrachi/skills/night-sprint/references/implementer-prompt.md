@@ -128,12 +128,12 @@ The morning report turns that file into tickets. This is the pressure valve for 
 ## WHEN YOU ARE DONE - in this order, and the order matters
 
 {{^BLITZ}}
-1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push.
+1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push. Before it, `git status --short` shows nothing of yours: every file you created or changed, vault notes included, is in a commit, because the next session inherits an untracked file as someone else's and leaves it.
 2. `echo "<what you built, in one line>" > <WS>/state/<TAG>.summary`
 3. `echo "<NEXT_TAG>" > <WS>/state/<TAG>.next` - written BEFORE your status. Leave it empty if nothing follows you.
 {{/BLITZ}}
 {{#BLITZ}}
-1. Commit to your branch with `SIGNAL: <TAG>-DONE` in the final commit body. Do not push your branch.
+1. Commit to your branch with `SIGNAL: <TAG>-DONE` in the final commit body. Do not push your branch. Before it, `git status --short` shows nothing of yours: every file you created or changed, vault notes included, is in a commit, because the next session inherits an untracked file as someone else's and leaves it.
 2. LAND IT. Your ticket is not done when your own checks pass; it is done when the COMBINED tree passes on <BRANCH>.
 
        bash <WS>/land.sh <WS> <TAG> merge
