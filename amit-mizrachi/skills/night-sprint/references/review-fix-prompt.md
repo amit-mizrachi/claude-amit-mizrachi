@@ -77,7 +77,7 @@ DELETE THIS WHOLE SECTION when rendering FIX-TEST. It applies only to FIX-FINAL.
 
 Your fixes are pushed. Now the PR is the sprint's deliverable, so:
 
-- **Make sure the PR description reflects everything the sprint delivered.** Reviewers read it next.
+- **Make sure the PR description reflects everything the sprint delivered.** Reviewers read it next. Edit it, never replace it: start from `gh pr view "$PR" --json body -q .body` in a file, change or add only your sections, keep every other section word for word, then `gh pr edit "$PR" --body-file <that file>`.
 {{#MULTI_REPO}}
 - **You are <REPO_KEY>'s fixer in a multi-repo sprint.** Change nothing outside <WORKTREE>: another repo's fixer may be working in its own tree right now, and a fix that belongs there is a FOLLOWUPS.md line naming that repo. The PR description is where the repos meet: write the sections the Repos section of <WS>/PLAN.md lists - every sibling PR linked, the merge order and this PR's place in it, and `## Manual steps after merge` for this repo - into YOUR PR only (`gh pr edit "$PR" --body-file <file>`). Your setup verdict file is <WS>/state/SETUP-<REPO_KEY>.verdict.
 {{/MULTI_REPO}}
