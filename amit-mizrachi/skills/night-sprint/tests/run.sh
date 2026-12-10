@@ -31,6 +31,8 @@ check() {
 # bootstrap.sh and launch.sh mark the run's folders trusted in Claude Code's global config. Point
 # that at a scratch file, so no test ever writes the real ~/.claude.json.
 export CLAUDE_CONFIG_DIR="$(mktemp -d)"
+# bootstrap.sh compares the installed plugin version with upstream over the network; tests stay offline.
+export NIGHT_SPRINT_SKIP_VERSION_CHECK=1
 
 echo "== every reference script parses =="
 for f in "$REF"/*.sh; do

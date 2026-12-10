@@ -265,5 +265,25 @@ MD
 fi
 
 : > "$WS/state/EVENTS.log"
+
+# --- a stale install. Retro fixes land upstream, but a machine keeps running its cached copy until
+#     someone updates the plugin, so an already-fixed failure repeats all night (2026-12-09: 37
+#     blocked push calls on 1.27.0, fixed upstream on 2026-12-08). Best effort: offline, or no
+#     repository in plugin.json, and the check is silent. It warns and never fails the bootstrap.
+PJ="$REF/../../../.claude-plugin/plugin.json"
+NIGHT_SPRINT_SKIP_VERSION_CHECK="${NIGHT_SPRINT_SKIP_VERSION_CHECK:-}"   # set by the offline tests
+if [ -z "$NIGHT_SPRINT_SKIP_VERSION_CHECK" ] && [ -r "$PJ" ]; then
+  read -r installed pname repo < <(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("version","-"), d.get("name","-"), d.get("repository","-"))' "$PJ" 2>/dev/null)
+  slug="${repo#https://github.com/}"
+  if [ "${installed:--}" != "-" ] && [ "$slug" != "${repo:-}" ]; then
+    upstream="$(curl -s -m 5 "https://raw.githubusercontent.com/$slug/HEAD/$pname/.claude-plugin/plugin.json" 2>/dev/null \
+      | python3 -c 'import json,sys; print(json.load(sys.stdin).get("version",""))' 2>/dev/null)"
+    if [ -n "$upstream" ] && [ "$upstream" != "$installed" ]; then
+      printf '%s bootstrap STALE PLUGIN installed=%s upstream=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$installed" "$upstream" >> "$WS/state/EVENTS.log"
+      echo "bootstrap: WARNING plugin $pname $installed is installed, $upstream is upstream - fixes from earlier retros are missing. Record it under 'Decided without asking' in LOG.md." >&2
+    fi
+  fi
+fi
+
 printf '%s bootstrap workspace ready\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$WS/state/EVENTS.log"
 echo "bootstrap: $WS ready - $(printf '%s\n' $SCRIPTS | wc -l | tr -d ' ') scripts, $(printf '%s\n' $TEMPLATES | wc -l | tr -d ' ') templates"
