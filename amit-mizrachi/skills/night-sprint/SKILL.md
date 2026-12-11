@@ -193,6 +193,10 @@ Decide that deliberately rather than discovering it in the morning.
    tickets name and match each to the lint job CI runs for it (a Python package under a mostly
    TypeScript repo needs its `ruff check` and `ruff format --check` too; one night's
    `biome check` missed a ruff E501 that CI then failed).
+   Add every repo-wide structural check CI runs that finishes in seconds (a file-size ceiling,
+   import boundaries, generated-twin parity): read the CI workflow's target list, not only its
+   lint job. One night's ruff + biome gate was green and CI then failed `module-size` on three
+   files just over 800 lines, a 0.4-second node script nobody ran.
    **`CONVENTIONS`** carries the repo's commit, naming and file rules only. Leave out every rule
    on when to run tests or a typecheck: the prompt templates own that, and a second rule beside
    them contradicts them (one night's implementer prompt said both "run other tests locally by
