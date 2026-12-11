@@ -37,7 +37,9 @@ printf '%s | %s\n' "$PWD" "$*" >> "$GH_STATE/calls"
 case "$*" in
   "pr view 7 --json headRefOid"*) git rev-parse HEAD ;;
   "pr view "*"--json number"*) [ -f "$GH_STATE/no-pr" ] && exit 1; echo 7 ;;
-  "pr checks 7 --required") echo "lint pass"; exit 0 ;;
+  "pr checks 7 --required") [ -f "$GH_STATE/no-required" ] && { echo "no required checks reported on the 'feat/x' branch"; exit 1; }
+                            echo "lint pass"; exit 0 ;;
+  "pr checks 7") echo "lint pass"; exit 0 ;;
   *) exit 0 ;;
 esac
 GH
@@ -212,6 +214,9 @@ esac
   || no "the shared verdict file is not written" "ACCEPTANCE.verdict exists"
 grep -q "^$T/beta-wt | pr view feat/x --json number" "$GH_STATE/calls" && ok "asked from beta's tree, by branch name" \
   || no "asked from beta's tree, by branch name" "$(cat "$GH_STATE/calls")"
+: > "$GH_STATE/no-required"
+out="$(bash "$W/accept.sh" "$W" 5 "" beta 2>&1)"; check "a stacked PR with no required checks is judged on all its checks" "0" "$?"
+rm -f "$GH_STATE/no-required"
 
 echo "== the runner asks for one draft PR per repo =="
 W="$T/ws3"; multi_ws "$W"; bash "$REF/bootstrap.sh" "$W" "$REF" >/dev/null 2>&1; reset_mock

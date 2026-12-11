@@ -23,7 +23,10 @@ stack, walks a path, writes results into the PRs): it is the golden path, not a 
 into PLAN.md section 4 and the TEST session, and keep the test session on even if the invocation set
 none. **It writes code in several repos**: split it at kickoff into one ticket per repo, keeping
 its edges (the parts block whatever it blocked, and the consumer side blocks on the provider
-side). Log either call.
+side). Log either call. When the consumer PINS a build of the provider (a vendored tarball, a
+commit sha in a lockfile), the pin goes stale each time the provider's branch moves after it,
+a base merge by its fixer or CI ticket included: pack from the provider's branch only after it
+has merged its base, and add a re-pin ticket the moment the provider moves again.
 
 Keys are short, lower case letters and digits, no hyphen: `machina`, `platform`, `internal`.
 They end tag names (`FIX-FINAL-machina`), and the runner finds a tag's sessions by name prefix plus `-`,

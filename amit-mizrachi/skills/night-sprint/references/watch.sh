@@ -391,9 +391,9 @@ if len(live)>1: print(" ".join(sorted(str(r.get("id") or "?") for r in live)))' 
         case "$line" in
           BLOCKED*) reason="${line#BLOCKED}"; reason="${reason#:}"
                     emit_once "$tag:BLOCKED" "BLOCKED $tag ${reason# }" ;;
-          # Once per tag and status: every sweep re-read every ended tag, and on 2026-12-08
-          # these lines were 560 of EVENTS.log's 677, burying the launches and blocks.
-          *)        did_once "terminal:$tag:$line" && log "terminal $tag: $line" ;;
+          # Once per tag and status: every poll re-read every finished tag, and one night's
+          # EVENTS.log held ~100 identical "terminal" lines (2026-12-08).
+          *)        did_once "$tag:terminal:$line" && log "terminal $tag: $line" ;;
         esac
       else
         case "$line" in

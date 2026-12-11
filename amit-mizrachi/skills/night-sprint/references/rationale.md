@@ -905,9 +905,10 @@ seen the night. So the sprint now ends with an async `RETRO` ticket.
   change the environment (AGENTS.md pointers, lint rules, CI jobs, the plugin's own templates),
   so they go on `night-sprint-retro/<slug>` off the base, in a draft PR the user can drop. The
   user's global files are proposals only: they steer every session on the machine.
-- **The slash command is the prompt's first line.** `retro` has `disable-model-invocation: true`,
-  so a session cannot call it with the Skill tool; a prompt that starts with
+- **The slash command is the prompt's first line.** A prompt that starts with
   `/amit-mizrachi:retro` expands it. The prompt also names the file to read if it did not expand.
+  (Until 1.38.6 `retro` had `disable-model-invocation: true`, which also hid it from the
+  conductor's skill list, so a conductor that checked the list turned a working retro off.)
 - **`retro-digest.sh` reads the transcripts.** One implementer's transcript can pass 10 MB; three
   read whole fill the retro's window before it finds anything.
 
