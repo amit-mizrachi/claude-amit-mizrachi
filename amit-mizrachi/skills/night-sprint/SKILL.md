@@ -186,6 +186,9 @@ Decide that deliberately rather than discovering it in the morning.
    lint gate CI runs that the static checks would otherwise miss**, written to take the changed files
    through `xargs -0` (zsh keeps an unquoted list as one word); find it now, because local
    green that is not CI green is how a sprint reports 21 finished stages over a red PR.
+   When the sprint edits DATA that a package's tests validate as a whole (a case corpus,
+   fixtures, schemas), `FORMAT_CHECK` runs that package's whole test directory: a hand-picked
+   subset of 7 of 16 corpus test files let two red files through to review and CI.
    Name one gate per language the tickets will touch in that repo: list the file types the
    tickets name and match each to the lint job CI runs for it (a Python package under a mostly
    TypeScript repo needs its `ruff check` and `ruff format --check` too; one night's
