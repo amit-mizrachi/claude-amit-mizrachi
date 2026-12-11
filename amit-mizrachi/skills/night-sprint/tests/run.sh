@@ -475,6 +475,9 @@ fi
 grep -q 'AFTER="\$(pr_head)"' "$REF/accept.sh" \
   && ok "F6 the head is re-read after the wait" \
   || no "F6 the head is re-read after the wait" "a PASS could name a commit the checks never ran on"
+printf '%s' "$code" | grep -q '1) runs_open && sleep 30 || break' \
+  && ok "F6 a red lane waits while a run on the head is still open" \
+  || no "F6 a red lane waits while a run on the head is still open" "a cancelled draft run reads as a FAIL"
 
 # --- F7: a unique launch generation per revive, and pre-launch ids excluded.
 MWS="$(mktemp -d)"

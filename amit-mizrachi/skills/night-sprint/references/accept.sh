@@ -85,12 +85,19 @@ fi
 # Wait for the checks to settle, rather than reading a snapshot mid-run and calling a pending
 # lane a pass. `gh pr checks --watch` exits 0 when all required checks pass, 1 when any fails,
 # 8 when some are still pending - and the timeout keeps a hung lane from holding the night.
+#
+# A red lane is final only when no workflow run on the head is still going. Marking a draft PR
+# ready leaves the draft run's cancelled lanes red on the same commit while the ready run is
+# still queued, and `gh pr checks` reports the red one (2026-12-11, CI-platform: a false FAIL on
+# ci-complete and infra-guards that passed minutes later). Keep waiting while a run is open.
+runs_open() { [ "$(gh run list --commit "$REMOTE" --json status -q '[.[] | select(.status != "completed")] | length' 2>/dev/null || echo 0)" != "0" ]; }
 deadline=$(( $(date +%s) + TIMEOUT ))
 rc=8
 while [ "$(date +%s)" -lt "$deadline" ]; do
   out="$(gh pr checks "$PR" --required 2>&1)"; rc=$?
   case "$rc" in
-    0|1) break ;;
+    1) runs_open && sleep 30 || break ;;
+    0) break ;;
     *)   sleep 30 ;;
   esac
 done
