@@ -1615,6 +1615,11 @@ grep -q 'That includes a check that is red on the base branch too' "$REF/ci-prom
   && ok "a base-branch failure goes to the fix step" || no "a base-branch failure goes to the fix step" "no such rule"
 grep -q 'BLOCKED is for exactly two cases' "$REF/ci-prompt.md" \
   && ok "BLOCKED is narrowed to two cases" || no "BLOCKED is narrowed to two cases" "no such rule"
+# A green required list a minute after the push can be missing a lane behind `needs:`
+# (2026-12-11 genui-tables: a false PASS at 9ac306960). PASS waits until no run on the head is open.
+grep -qF '0) if runs_open; then rc=8; sleep 30; else break; fi ;;' "$REF/accept.sh" \
+  && ok "accept.sh writes PASS only when no run on the head is still open" \
+  || no "accept.sh writes PASS only when no run on the head is still open" "a green list is trusted while a run is open"
 grep -qF 'gh pr view ${BRANCH:+"$BRANCH"}' "$REF/accept.sh" \
   && ok "accept.sh finds the PR by branch, so a detached worktree works" \
   || no "accept.sh finds the PR by branch, so a detached worktree works" "bare gh pr view"

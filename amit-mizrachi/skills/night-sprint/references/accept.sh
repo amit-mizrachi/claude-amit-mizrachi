@@ -103,7 +103,11 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   esac
   case "$rc" in
     1) runs_open && sleep 30 || break ;;
-    0) break ;;
+    # A green list is final only when no run on the head is still going either. A job behind
+    # `needs:` has no check run until its needs finish, so a required aggregate lane (`check`)
+    # is simply absent a minute after the push, and the fast required lanes alone read green
+    # (2026-12-11, CI-genui-tables: PASS at 9ac306960 while its ci.yml run went red).
+    0) if runs_open; then rc=8; sleep 30; else break; fi ;;
     *)   sleep 30 ;;
   esac
 done
