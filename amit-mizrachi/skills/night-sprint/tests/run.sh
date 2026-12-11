@@ -31,6 +31,8 @@ check() {
 # bootstrap.sh and launch.sh mark the run's folders trusted in Claude Code's global config. Point
 # that at a scratch file, so no test ever writes the real ~/.claude.json.
 export CLAUDE_CONFIG_DIR="$(mktemp -d)"
+# bootstrap.sh checks the night's AWS profile with a live STS call; the suite stays offline.
+export NIGHT_SPRINT_SKIP_AWS_CHECK=1
 
 echo "== every reference script parses =="
 for f in "$REF"/*.sh; do
@@ -89,7 +91,7 @@ src = open(sys.argv[1]).read()
 defined = set(re.findall(r'(?<![$\w{])([A-Za-z_][A-Za-z0-9_]*)=', src))
 defined |= {w for line in re.findall(r'\blocal\s+([^=\n]+)', src) for w in line.split()}
 defined |= {w for line in re.findall(r'\bfor\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\b', src) for w in line.split()}
-env = {"HOME", "TMPDIR", "PATH", "USER", "SHELL", "PWD", "RANDOM", "TZ", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR"}
+env = {"HOME", "TMPDIR", "PATH", "USER", "SHELL", "PWD", "RANDOM", "TZ", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "NIGHT_SPRINT_SKIP_AWS_CHECK"}
 used = set(re.findall(r'\$\{([A-Za-z_][A-Za-z0-9_]*)[:}\[]', src))
 print(" ".join(sorted(used - defined - env)))
 PY

@@ -219,6 +219,25 @@ case "$DEV_ENV" in
     cp "$WS/dev-envs/$DEV_ENV.md" "$WS/dev-env.md" ;;
 esac
 
+# --- the AWS profile the night reads secrets with (cloud-box.md Preflight step 3), checked here for
+#     EVERY dev env except none. It lived only in the box preflight, so a sprint whose box preflight
+#     failed early (a repo no box runs) fell back to local-stack and never checked it: one night the
+#     profile had already expired at kickoff, and the before/after judge measurement of three
+#     sessions (T01, T03, TEST) was lost. A warning, never a stop: the conductor puts it at the top of
+#     the kickoff message while the user may still be there.
+AWS_WARN=""
+if [ "$DEV_ENV" != "none" ] && [ -z "${NIGHT_SPRINT_SKIP_AWS_CHECK:-}" ] && command -v aws >/dev/null 2>&1; then
+  AWS_P="$(sed -n 's/^BOX_AWS_PROFILE=//p' "$WS/facts.env" | tail -1 | tr -d "\"' ")"
+  AWS_P="${AWS_P:-shapes-admin-session}"
+  TO=""; command -v timeout >/dev/null 2>&1 && TO="timeout 20"
+  if ! AWS_PROFILE="$AWS_P" $TO aws sts get-caller-identity --query Arn --output text >/dev/null 2>&1; then
+    AWS_WARN="AWS profile $AWS_P does not answer (expired or missing): refresh it NOW, before the user leaves - local stacks, secrets and local evals need it"
+  elif [ -z "$(aws configure get expiration --profile "$AWS_P" 2>/dev/null)" ]; then
+    AWS_WARN="AWS profile $AWS_P answers but saves no expiration: it may expire tonight - refresh it now if it is over 2 hours old"
+  fi
+  if [ -n "$AWS_WARN" ]; then echo "bootstrap: WARNING - $AWS_WARN" >&2; fi
+fi
+
 # Resolve the {{#BLITZ}} / {{^BLITZ}} blocks in every copied template once, now that facts.env
 # says which mode this is. A session that fills a template by hand (a continuation) then never
 # sees a marker, and render.sh finds nothing left to decide.
@@ -266,4 +285,5 @@ fi
 
 : > "$WS/state/EVENTS.log"
 printf '%s bootstrap workspace ready\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$WS/state/EVENTS.log"
+if [ -n "$AWS_WARN" ]; then printf '%s bootstrap WARNING %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$AWS_WARN" >> "$WS/state/EVENTS.log"; fi
 echo "bootstrap: $WS ready - $(printf '%s\n' $SCRIPTS | wc -l | tr -d ' ') scripts, $(printf '%s\n' $TEMPLATES | wc -l | tr -d ' ') templates"
