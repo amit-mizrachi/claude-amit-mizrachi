@@ -36,7 +36,7 @@ Read <WS>/facts.env for FORMAT_CHECK and VERIFY, and the repo's AGENTS.md / CLAU
        bash <WS>/accept.sh <WS> 540 "$PWD" <REPO_KEY>
 {{/MULTI_REPO}}
 
-   It checks YOUR tree's HEAD against the PR head, writes <WS>/state/ACCEPTANCE.verdict and prints one line.
+   It checks YOUR tree's HEAD against the PR head, writes <WS>/state/ACCEPTANCE.verdict and prints one line. It does its own waiting, for a run that has not appeared yet too: run it straight after your push, with nothing before it.
    - `UNKNOWN ... still pending`, `... the PR head moved`, or `FAIL ... is not the PR head` -> back to step 1. Give up after 3 hours of pending in total: write `BLOCKED: CI never finished - <which checks>` (WHEN DONE below).
    - `PASS` -> WHEN DONE.
    - `FAIL ... required checks failing` -> step 3.

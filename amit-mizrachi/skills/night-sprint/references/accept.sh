@@ -101,6 +101,12 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   case "$out" in
     *"no required checks"*) out="$(gh pr checks "$PR" 2>&1)"; rc=$? ;;
   esac
+  # Straight after a push the head has no check yet, and gh says "no checks reported" with exit
+  # 1. That is pending, not red: the run appears within a minute (2026-12-11, CI-genui-tables:
+  # the CI session reached for `sleep 60` before accept.sh twice and the harness blocked it).
+  case "$out" in
+    *"no checks reported"*) rc=8 ;;
+  esac
   case "$rc" in
     1) runs_open && sleep 30 || break ;;
     # A green list is final only when no run on the head is still going either. A job behind

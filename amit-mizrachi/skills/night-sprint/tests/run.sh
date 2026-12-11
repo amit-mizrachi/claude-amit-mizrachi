@@ -1623,6 +1623,9 @@ grep -q 'BLOCKED is for exactly two cases' "$REF/ci-prompt.md" \
 grep -qF '0) if runs_open; then rc=8; sleep 30; else break; fi ;;' "$REF/accept.sh" \
   && ok "accept.sh writes PASS only when no run on the head is still open" \
   || no "accept.sh writes PASS only when no run on the head is still open" "a green list is trusted while a run is open"
+grep -qF '*"no checks reported"*) rc=8 ;;' "$REF/accept.sh" \
+  && ok "accept.sh reads a head with no checks yet as pending" \
+  || no "accept.sh reads a head with no checks yet as pending" "no checks reported reads as red"
 grep -qF 'gh pr view ${BRANCH:+"$BRANCH"}' "$REF/accept.sh" \
   && ok "accept.sh finds the PR by branch, so a detached worktree works" \
   || no "accept.sh finds the PR by branch, so a detached worktree works" "bare gh pr view"
