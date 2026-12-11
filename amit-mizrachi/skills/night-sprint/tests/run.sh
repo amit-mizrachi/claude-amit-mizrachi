@@ -1562,6 +1562,9 @@ grep -q 'git pull --ff-only origin <BRANCH>' "$REF/review-fix-prompt.md" \
 grep -q 'gh pr ready "\$PR"' "$REF/review-find-prompt.md" \
   && ok "a FINAL review that routes SKIP takes the PR out of draft" \
   || no "a FINAL review that routes SKIP takes the PR out of draft" "no gh pr ready"
+grep -qF '"commit_id": "<the HEAD_SHA you reviewed>"' "$REF/review-find-prompt.md" \
+  && ok "inline review anchors on the reviewed commit, not the moving PR head" \
+  || no "inline review anchors on the reviewed commit, not the moving PR head" "no commit_id in the review JSON"
 grep -q 'accept\.sh' "$REF/review-find-prompt.md" \
   && no "the finder never runs accept.sh" "it still does" || ok "the finder never runs accept.sh"
 grep -q 'bash <WS>/accept.sh <WS> 540 "[$]PWD"$' "$REF/ci-prompt.md" \

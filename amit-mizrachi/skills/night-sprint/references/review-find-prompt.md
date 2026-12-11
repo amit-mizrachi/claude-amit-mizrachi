@@ -115,6 +115,7 @@ Add inline anchors ONLY for BLOCKER and HIGH findings, where the exact line is t
   cat > "$TMPDIR/ns-<TAG>-review.json" <<'JSON'
   {
     "body": "Night sprint <TAG>: <n> to fix, <n> deferred, <n> rejected. Manifest in state/<TAG>.findings.md.",
+    "commit_id": "<the HEAD_SHA you reviewed>",
     "event": "COMMENT",
     "comments": [
       {"path": "src/foo.ts", "line": 42, "side": "RIGHT",
@@ -124,10 +125,11 @@ Add inline anchors ONLY for BLOCKER and HIGH findings, where the exact line is t
   JSON
   gh api --method POST repos/<REPO_SLUG>/pulls/"$PR"/reviews --input "$TMPDIR/ns-<TAG>-review.json"
 
-Three things about that call, each of which has cost a night:
+Four things about that call, each of which has cost a night:
 1. `event` is `COMMENT`. `APPROVE` and `REQUEST_CHANGES` are both refused on your own PR and fail the whole request.
 2. `line` must be a line the diff touches, counted on the RIGHT side. One line outside the diff rejects the ENTIRE review with a 422. For a range use `start_line` plus `line`.
-3. If it fails, do not retry blind: the consolidated comment above is already posted, so say in your summary that inline anchoring failed and move on.
+3. `commit_id` is HEAD_SHA, the commit you reviewed. Without it GitHub anchors your lines on the PR head, which a checkpoint's snapshot is already behind, and the whole review fails with 422 "Line could not be resolved" (2026-12-11, REVIEW-C1 genui-tables).
+4. If it fails, do not retry blind: the consolidated comment above is already posted, so say in your summary that inline anchoring failed and move on.
 
 **The manifest, not the PR, is what the fixer reads.** Posting every internal finding to GitHub so another session can fetch it back is two round trips to replace reading a local file. The PR comment exists for <USER> and the bots, which is why it is one comment and not twenty.
 
