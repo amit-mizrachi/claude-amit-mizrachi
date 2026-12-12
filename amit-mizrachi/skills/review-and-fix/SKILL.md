@@ -1,6 +1,6 @@
 ---
 name: review-and-fix
-description: Loop simplify -> deep-review (Astra 6.2 by default) -> fix over the current change, with each round's edits in fresh subagents, fixing every finding, until a review surfaces only nits (Minor findings), which are fixed without another round. Use only when the user names it ("review-and-fix", /review-and-fix) or asks for the loop itself ("simplify, review and fix until clean", "loop the review until only nits"), not for a one-off "review and fix this". Invoking it is the explicit request agent-skills:simplify requires.
+description: Loop simplify -> deep-review (Astra 6.3 by default) -> fix over the current change, with each round's edits in fresh subagents, fixing every finding, until a review surfaces only nits (Minor findings), which are fixed without another round. Use only when the user names it ("review-and-fix", /review-and-fix) or asks for the loop itself ("simplify, review and fix until clean", "loop the review until only nits"), not for a one-off "review and fix this". Invoking it is the explicit request agent-skills:simplify requires.
 ---
 
 # review-and-fix
@@ -107,11 +107,11 @@ Run the `deep-review` skill, Steps 1-4, on a **fresh snapshot of the whole chang
 `BASE_SHA`, with the Setup intent and description. Tell the user a review round is running; a large diff
 takes a while. Never hand the reviewer the ledger or earlier findings, because that anchors it.
 
-The reviewer is **Astra 6.2** by default: Codex model `gpt-6.2-astra` through the codex-bridge MCP,
+The reviewer is **Astra 6.3** by default: Codex model `gpt-6.3-astra` through the codex-bridge MCP,
 instead of deep-review's Opus subagent. If the user named another reviewer for this run (`opus`,
 `fable`, another Codex slug), use that one every round.
 - **Astra (Claude Code)**: check `codex_status` once, at round 1. Then one `codex_start` per round:
-  `model: gpt-6.2-astra`, `effort: high`, `sandbox: read-only`, `cwd` the repo root, and the prompt
+  `model: gpt-6.3-astra`, `effort: high`, `sandbox: read-only`, `cwd` the repo root, and the prompt
   deep-review Step 3 fills from `references/reviewer-prompt.md` (snapshot SHA as `{HEAD_SHA}`). Poll
   with `codex_check` until it finishes, show the user the `codex resume <session_id>` line, and record
   the run id in the ledger. The reviewer only reads; it never edits.
@@ -183,7 +183,7 @@ checks re-run; that fix is listed as not re-reviewed (item 3).
 
 1. Outcome: clean / clean with user-deferred items / round cap / check failed / incomplete, and how
    many rounds ran.
-2. Per round, in one short block each: the reviewer that ran (Astra 6.2, or the swap and why), what simplify changed, the finding counts by severity, what was
+2. Per round, in one short block each: the reviewer that ran (Astra 6.3, or the swap and why), what simplify changed, the finding counts by severity, what was
    fixed (file:line) and what was dismissed and why.
 3. Edits made after the last completed review, not re-reviewed: the final nit fixes, round-5 fixes,
    final-verification fixes, or the fixes and simplify edits left behind by a check-failed or incomplete

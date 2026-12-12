@@ -1,13 +1,13 @@
 ---
 name: fable-astra-review
-description: "Review code with two independent reviewers side by side, each running deep-review: one Fable subagent (the latest Fable model) and Astra 6.2 (Codex gpt-6.2-astra at xhigh effort through codex-bridge). Wait for both reports, then address all findings: merge them, verify each against the code, fix the confirmed ones, and re-review the fixes once with both reviewers. Use when the user runs /fable-astra-review, optionally naming a PR number, a branch, or nothing (uncommitted work and the current branch)."
+description: "Review code with two independent reviewers side by side, each running deep-review: one Fable subagent (the latest Fable model) and Astra 6.3 (Codex gpt-6.3-astra at xhigh effort through codex-bridge). Wait for both reports, then address all findings: merge them, verify each against the code, fix the confirmed ones, and re-review the fixes once with both reviewers. Use when the user runs /fable-astra-review, optionally naming a PR number, a branch, or nothing (uncommitted work and the current branch)."
 disable-model-invocation: true
 argument-hint: "[PR number | branch | nothing for the current work]"
 ---
 
 # fable-astra-review
 
-`deep-review` with two reviewers instead of one Opus: a **Fable** subagent and **Astra 6.2** (Codex), both reading the same diff, neither seeing the other's report. Then this session acts on what both find. One fix pass and one re-review of the fixes. This session does the fixing; the reviewers only read.
+`deep-review` with two reviewers instead of one Opus: a **Fable** subagent and **Astra 6.3** (Codex), both reading the same diff, neither seeing the other's report. Then this session acts on what both find. One fix pass and one re-review of the fixes. This session does the fixing; the reviewers only read.
 
 Claude Code only. It needs the `Agent` tool, access to a Fable model, and the codex-bridge MCP (it ships in this plugin).
 
@@ -50,8 +50,8 @@ Start both in the **same message**, so they run at the same time:
    - `effort: high`
    - `description: "Fable deep-review"`
    - `prompt`: the block above.
-2. **Astra 6.2** - first `codex_status` (codex-bridge) to check Codex is installed and logged in. Then one `codex_start`:
-   - `model: gpt-6.2-astra`
+2. **Astra 6.3** - first `codex_status` (codex-bridge) to check Codex is installed and logged in. Then one `codex_start`:
+   - `model: gpt-6.3-astra`
    - `effort: xhigh`
    - `sandbox: read-only`
    - `cwd`: `REPO`

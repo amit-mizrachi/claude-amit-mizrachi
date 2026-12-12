@@ -83,7 +83,7 @@ A different model reviews the whole draft before anything is drawn, so the mocku
 **Is it usable?** Call ToolSearch with the query `codex_status codex_ask`. Use the tools whose names end in `codex-bridge__codex_status`, `codex-bridge__codex_ask`, `codex-bridge__codex_check` and `codex-bridge__codex_cancel` (from this plugin they are `mcp__plugin_amit-mizrachi_codex-bridge__*`). Call `codex_status`. No such tool, or the result does not start with `ready: yes`: write `Skipped - <codex-bridge is not connected | the status result's codex: or login: line>.` under `## Second opinion` and `**Codex:** not consulted` under each decision, and go to STEP 4.
 
 **Ask.** One `codex_ask` call:
-- `model`: `gpt-6-astra`, `effort`: `medium`, `sandbox`: `read-only`, `cwd`: `<WS>`, `wait_seconds`: `900`.
+- `model`: `gpt-6.3-astra`, `effort`: `medium`, `sandbox`: `read-only`, `cwd`: `<WS>`, `wait_seconds`: `900`.
 - `prompt`, filled in:
 
       You are reviewing a feature plan before it is built. Feature: <FEATURE>.
@@ -100,7 +100,7 @@ A different model reviews the whole draft before anything is drawn, so the mocku
         Biggest risk: <one, with why>
       Disagree with the draft where the evidence says so. Agreeing everywhere is fine only if you checked. "Blind spots: none" is fine only if you opened the code the feature touches. At most 1000 words.
 
-The run exits at once with an error that names the model (not supported, not found, no access): this account cannot use `gpt-6-astra`. Ask again ONCE with the same arguments and no `model`, so Codex uses the account's default; the result's `model:` line names it. Any other failure gets no second try.
+The run exits at once with an error that names the model (not supported, not found, no access): this account cannot use `gpt-6.3-astra`. Ask again ONCE with the same arguments and no `model`, so Codex uses the account's default; the result's `model:` line names it. Any other failure gets no second try.
 
 If the result says the run is still going, call `codex_check` with that `run_id` and `wait_seconds` `900`, once. Still not finished, or the run failed: `codex_cancel` it, write `Skipped - <timeout | the error line>.` under `## Second opinion` and `**Codex:** not consulted` under each decision, and go to STEP 4. Never retry in a loop; the plan is good without it.
 

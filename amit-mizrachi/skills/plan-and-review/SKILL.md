@@ -1,6 +1,6 @@
 ---
 name: plan-and-review
-description: Write a design plan and an implementation plan, harden each with Codex review rounds (Astra 6.2 by default), then present both as one readable page before anything is built. Use when the user says "plan and review", "plan then codex review", "plan -> review -> impl plan", or wants plans a night sprint (or a human) will build from after approval.
+description: Write a design plan and an implementation plan, harden each with Codex review rounds (Astra 6.3 by default), then present both as one readable page before anything is built. Use when the user says "plan and review", "plan then codex review", "plan -> review -> impl plan", or wants plans a night sprint (or a human) will build from after approval.
 ---
 
 # Plan and review
@@ -8,7 +8,7 @@ description: Write a design plan and an implementation plan, harden each with Co
 Two plans, each _hardened_ by an outside reviewer, then one readable page. Nothing is built here; the output is
 what a night sprint (or a human) builds from.
 
-Defaults, unless the invocation says otherwise: reviewer **Codex via the codex-bridge MCP, model `gpt-6.2-astra`,
+Defaults, unless the invocation says otherwise: reviewer **Codex via the codex-bridge MCP, model `gpt-6.3-astra`,
 effort `high`, sandbox `read-only`**, **max 3 rounds per plan**, one review at a time. Workspace
 `~/.claude/night-sprint/<slug>/`, outside every repo: plans are local artifacts, never committed.
 
