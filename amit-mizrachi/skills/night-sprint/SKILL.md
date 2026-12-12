@@ -184,7 +184,10 @@ Decide that deliberately rather than discovering it in the morning.
    **`VERIFY` is what PR CI runs, recorded for the `CI` ticket - never run it locally**, not even to
    check it resolves: the full suite runs only on the PR. **`FORMAT_CHECK` is the formatter or
    lint gate CI runs that the static checks would otherwise miss**, written to take the changed files
-   through `xargs -0` (zsh keeps an unquoted list as one word); find it now, because local
+   through `xargs -0` (zsh keeps an unquoted list as one word), calling each tool through the
+   repo's own install (`pnpm exec eslint`, never `npx eslint`) and naming the install step a fresh
+   worktree with no `node_modules` needs: there `npx` fetched the latest eslint, which failed on
+   the repo's config; find it now, because local
    green that is not CI green is how a sprint reports 21 finished stages over a red PR.
    When the sprint edits DATA that a package's tests validate as a whole (a case corpus,
    fixtures, schemas), `FORMAT_CHECK` runs that package's whole test directory: a hand-picked
