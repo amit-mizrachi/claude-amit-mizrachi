@@ -21,7 +21,7 @@ HOW TO EXERCISE IT - <pick exactly one at kickoff and delete the rest>:
 
 <C. CUSTOM: <the exact command(s) the user asked for at kickoff>.>
 
-**SHELL TEXT THE SAFETY HOOK REFUSES.** Write a sed, awk or perl program in single quotes or in a script file: a double-quoted program that expands a shell variable is refused. Write prose that names a git command (a `.manual` block, a summary) with the Write or Edit tool, not a Bash heredoc: the hook reads `push` in heredoc text as a push and refuses the call.
+**SHELL TEXT THE SAFETY HOOK REFUSES.** Write a sed, awk or perl program in single quotes or in a script file: a double-quoted program that expands a shell variable is refused. Write prose that names a guarded command (a `.manual` block, a summary, a runbook step) with the Write or Edit tool, not a Bash heredoc: the hook reads `push`, or `terragrunt apply` / `destroy`, in heredoc text as the command itself and refuses the call.
 
 ## RECORDING - screenshots, a video and the report, published as one Artifact
 

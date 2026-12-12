@@ -12,8 +12,8 @@
 # state/ACCEPTANCE-<key>.verdict, so one repo's CI ticket never overwrites another's verdict.
 #
 # Writes state/ACCEPTANCE.verdict, one line:
-#   PASS <sha>                every required check passed at the pushed head
-#   FAIL <sha> <what>         a required check failed, or local and remote disagree
+#   PASS <sha>                every check (required or not) passed at the pushed head
+#   FAIL <sha> <what>         a check failed, or local and remote disagree
 #   UNKNOWN <sha> <why>       no PR, no checks reported, or the wait ran out
 #
 # Prints the same line. Exit 0 on PASS, 1 on FAIL, 2 on UNKNOWN.
@@ -91,6 +91,14 @@ fi
 # still queued, and `gh pr checks` reports the red one (2026-12-11, CI-platform: a false FAIL on
 # ci-complete and infra-guards that passed minutes later). Keep waiting while a run is open.
 runs_open() { [ "$(gh run list --commit "$REMOTE" --json status -q '[.[] | select(.status != "completed")] | length' 2>/dev/null || echo 0)" != "0" ]; }
+# A workflow run appears some seconds after the push. Until one does, an app status check alone
+# can read green. Wait up to 5 minutes for the first run; a repo with no workflow for this
+# commit (path filters, no CI) then goes on without one.
+started=$(date +%s)
+runs_started() {
+  [ "$(gh run list --commit "$REMOTE" --json status -q 'length' 2>/dev/null || echo 0)" != "0" ] \
+    || [ $(( $(date +%s) - started )) -ge 300 ]
+}
 deadline=$(( $(date +%s) + TIMEOUT ))
 rc=8
 while [ "$(date +%s)" -lt "$deadline" ]; do
@@ -113,7 +121,17 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     # `needs:` has no check run until its needs finish, so a required aggregate lane (`check`)
     # is simply absent a minute after the push, and the fast required lanes alone read green
     # (2026-12-11, CI-genui-tables: PASS at 9ac306960 while its ci.yml run went red).
-    0) if runs_open; then rc=8; sleep 30; else break; fi ;;
+    0) if runs_open || ! runs_started; then rc=8; sleep 30; continue; fi
+       # Green REQUIRED checks are not a green PR. A repo whose only required check is an app
+       # status (shapes-internal: `monday`) reads PASS seconds after the push, before any
+       # workflow run exists (2026-12-12, evals-on-boxes BUILD-C: PASS at 2855b49ea, then CI
+       # found eval-ops:test, tools:module-size and two typecheck lanes red). Judge every lane.
+       all="$(gh pr checks "$PR" 2>&1)"; all_rc=$?
+       case "$all_rc" in
+         0) break ;;
+         1) out="$all"; rc=1; break ;;
+         *) rc=8; sleep 30 ;;
+       esac ;;
     *)   sleep 30 ;;
   esac
 done
@@ -132,7 +150,7 @@ if [ "$AFTER" != "$REMOTE" ]; then
 fi
 
 case "$rc" in
-  0) verdict "PASS $LOCAL all required checks green (PR #$PR)"; exit 0 ;;
-  1) verdict "FAIL $LOCAL required checks failing (PR #$PR): ${failing:-see gh pr checks}"; exit 1 ;;
+  0) verdict "PASS $LOCAL all checks green (PR #$PR)"; exit 0 ;;
+  1) verdict "FAIL $LOCAL checks failing (PR #$PR): ${failing:-see gh pr checks}"; exit 1 ;;
   *) verdict "UNKNOWN $LOCAL checks still pending after ${TIMEOUT}s (PR #$PR)"; exit 2 ;;
 esac

@@ -184,7 +184,10 @@ Decide that deliberately rather than discovering it in the morning.
    **`VERIFY` is what PR CI runs, recorded for the `CI` ticket - never run it locally**, not even to
    check it resolves: the full suite runs only on the PR. **`FORMAT_CHECK` is the formatter or
    lint gate CI runs that the static checks would otherwise miss**, written to take the changed files
-   through `xargs -0` (zsh keeps an unquoted list as one word); find it now, because local
+   through `xargs -0` (zsh keeps an unquoted list as one word), calling each tool through the
+   repo's own install (`pnpm exec eslint`, never `npx eslint`) and naming the install step a fresh
+   worktree with no `node_modules` needs: there `npx` fetched the latest eslint, which failed on
+   the repo's config; find it now, because local
    green that is not CI green is how a sprint reports 21 finished stages over a red PR.
    When the sprint edits DATA that a package's tests validate as a whole (a case corpus,
    fixtures, schemas), `FORMAT_CHECK` runs that package's whole test directory: a hand-picked
@@ -197,6 +200,10 @@ Decide that deliberately rather than discovering it in the morning.
    import boundaries, generated-twin parity): read the CI workflow's target list, not only its
    lint job. One night's ruff + biome gate was green and CI then failed `module-size` on three
    files just over 800 lines, a 0.4-second node script nobody ran.
+   When the repo ships ONE command that runs all of them (a `check:repo` script, a "before every
+   commit" line in its build doc), `FORMAT_CHECK` names that command verbatim, never a subset of
+   its checks: one night's gate named 2 of its 6 node checks "e.g.", a ticket deleted a Worker,
+   and the 6th (`coralogix-registry`) failed in review and would have failed CI.
    **`CONVENTIONS`** carries the repo's commit, naming and file rules only. Leave out every rule
    on when to run tests or a typecheck: the prompt templates own that, and a second rule beside
    them contradicts them (one night's implementer prompt said both "run other tests locally by

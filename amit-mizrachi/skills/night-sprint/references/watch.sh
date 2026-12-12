@@ -432,17 +432,26 @@ for r in rows:
         # Sitting on a permission prompt no background session can ever answer - or, for a phase
         # conductor, waiting on a person: the harness labels a session that ended its turn asking
         # the user something `blocked` too, and the review gate is exactly that.
-        if conductor_waiting "$tag" "$sid" "$(classify "$sid")" "state blocked"; then
+        # A session whose last turn ended on an API error reads `blocked` as well: on 2026-12-12 a
+        # DNS outage (ENOTFOUND) was logged as a permission prompt and spent FIX-FINAL's resume
+        # AND restart rungs. So classify first; only an error-free `blocked` is a prompt.
+        cls="$(classify "$sid")"
+        case "$cls" in
+          transient*) cause=api-error ;;
+          quota*|auth*) cause="${cls%% *}" ;;
+          *) cause=permission-prompt ;;
+        esac
+        if conductor_waiting "$tag" "$sid" "$cls" "state blocked"; then
           :
         elif [ "$UNARMED" -eq 1 ] && [ "$ACT" -eq 1 ]; then
           do_revive "$tag" unarmed || true
         elif [ "$UNARMED" -eq 1 ]; then
           emit_once "$tag:UNARMED" "UNARMED $tag $sid"
         elif [ "$ACT" -eq 1 ]; then
-          log "STUCK $tag permission-prompt $sid"
-          do_revive "$tag" permission-prompt || true
+          log "STUCK $tag $cause class=$cls $sid"
+          do_revive "$tag" "$cause" || true
         else
-          emit_once "$tag:STUCK" "STUCK $tag permission-prompt $sid"
+          emit_once "$tag:STUCK" "STUCK $tag $cause class=$cls $sid"
         fi
         ;;
       working)
