@@ -848,15 +848,15 @@ done
 grep -q 'night-marathon picks: pricing-20261001' "$QWS/prompt-SYNTH.txt" \
   && ok "the plan prompt pins the picks header the conductor parses" \
   || no "the plan prompt pins the picks header the conductor parses" "header missing"
-grep -q 'gpt-6-astra' "$QWS/prompt-SYNTH.txt" && grep -q '`effort`: `medium`' "$QWS/prompt-SYNTH.txt" \
-  && ok "the plan prompt asks Codex gpt-6-astra at medium effort" \
-  || no "the plan prompt asks Codex gpt-6-astra at medium effort" "model or effort missing"
+grep -q 'gpt-6.3-astra' "$QWS/prompt-SYNTH.txt" && grep -q '`effort`: `medium`' "$QWS/prompt-SYNTH.txt" \
+  && ok "the plan prompt asks Codex gpt-6.3-astra at medium effort" \
+  || no "the plan prompt asks Codex gpt-6.3-astra at medium effort" "model or effort missing"
 grep -q 'does not start with `ready: yes`' "$QWS/prompt-SYNTH.txt" && grep -q 'Skipped - <codex-bridge is not connected' "$QWS/prompt-SYNTH.txt" \
   && ok "the plan prompt runs without Codex when the bridge is not connected" \
   || no "the plan prompt runs without Codex when the bridge is not connected" "no skip rule"
 grep -q 'Ask again ONCE with the same arguments and no `model`' "$QWS/prompt-SYNTH.txt" \
-  && ok "an account without gpt-6-astra falls back to its default Codex model, once" \
-  || no "an account without gpt-6-astra falls back to its default Codex model, once" "no fallback rule"
+  && ok "an account without gpt-6.3-astra falls back to its default Codex model, once" \
+  || no "an account without gpt-6.3-astra falls back to its default Codex model, once" "no fallback rule"
 grep -q 'Review the WHOLE plan, not only its decisions' "$QWS/prompt-SYNTH.txt" && grep -q 'Blind spots: <what the plan never considers at all' "$QWS/prompt-SYNTH.txt" \
   && ok "Codex reviews the whole plan and names its blind spots" \
   || no "Codex reviews the whole plan and names its blind spots" "whole-plan or blind-spot ask missing"

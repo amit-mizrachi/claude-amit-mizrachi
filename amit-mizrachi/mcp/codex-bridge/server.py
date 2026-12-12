@@ -473,7 +473,7 @@ def list_codex_sessions(limit: int) -> str:
 # tool definitions
 # --------------------------------------------------------------------------- #
 
-MODEL_HINT = ("Codex model slug, e.g. gpt-6-astra, gpt-5.6-luna, gpt-5.6-terra, gpt-5.6-pro, "
+MODEL_HINT = ("Codex model slug, e.g. gpt-6.3-astra, gpt-5.6-luna, gpt-5.6-terra, gpt-5.6-pro, "
               "gpt-5.5, gpt-5.3-codex. Omit to use whatever ~/.codex/config.toml sets.")
 EFFORT_HINT = "Reasoning effort: minimal, low, medium, high, xhigh, max. Omit for the Codex default."
 SANDBOX_HINT = ("Permission mode. read-only = can read and run read-only commands, cannot write. "

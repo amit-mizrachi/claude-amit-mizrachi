@@ -456,7 +456,7 @@ not an error.
   with or without a version) is ENGINE `claude`, and MODEL is the family alias the `Agent` tool
   takes; the alias resolves to the current model of that family, so log any version the line named.
   A Codex name (`astra`, `luna`, `terra`, a `gpt-*` slug) is ENGINE `codex`, and MODEL is the slug
-  `codex_start` takes: `astra` is `gpt-6-astra`; any other name, the slug the codex-bridge tool
+  `codex_start` takes: `astra` is `gpt-6.3-astra`; any other name, the slug the codex-bridge tool
   description lists for it, else the name as written.
 - **Effort** as written (`minimal` to `max`). Not written: `high` for `claude`, `medium` for `codex`.
 - **Skill** as written next to a reviewer (`fable with /my-review`), or once for the whole line.

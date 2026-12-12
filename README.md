@@ -233,7 +233,7 @@ without asking` list, shows it, and starts. Then:
    `repo:<path>:<line> @<sha>`. When the feature has UI, one question is always the UI kit:
    the token files, the component packages, and the screens the new UI must look like.
 2. **Plan.** The research sprint's last stage drafts the plan, then - when `codex-bridge` is
-   connected - asks Codex (`gpt-6-astra`, medium effort, read only) to review the whole plan: a
+   connected - asks Codex (`gpt-6.3-astra`, medium effort, read only) to review the whole plan: a
    pick and its reasoning for every decision, what is wrong in the scope, UI and build outline,
    the **blind spots** the plan never considered (decisions nobody knew had to be made, such as
    existing data, other consumers, permissions, rollout), and the biggest risk. The stage settles
@@ -241,7 +241,7 @@ without asking` list, shows it, and starts. Then:
    changes anything, files each confirmed blind spot as a decision, a decided-for-you line, a
    build step or a risk, and records each agree, change and keep in `PLAN.md` and on the page.
    If `codex` is missing or not logged in, there is no second opinion, the brief says so, and
-   the run goes on. An account without `gpt-6-astra` falls back to its default Codex model. Then it publishes a **short,
+   the run goes on. An account without `gpt-6.3-astra` falls back to its default Codex model. Then it publishes a **short,
    UI-first** artifact instead of a findings page: mockups drawn from the repo's real tokens and components, in their real page
    shell, in every state that exists, each captioned with its components and import paths. Only
    the decisions that change what users see, are expensive to reverse, or split the evidence
@@ -354,7 +354,7 @@ Same style rules as `wait-what` (ASD-STE100, `GLOSSARY.md` terms). Slash command
 ### `fable-astra-review`
 
 `/fable-astra-review [PR | branch]` runs `deep-review` with **two reviewers side by side**: one
-Fable subagent (`model: fable`, the latest Fable) and Astra 6.2 (Codex `gpt-6.2-astra` at `xhigh`
+Fable subagent (`model: fable`, the latest Fable) and Astra 6.3 (Codex `gpt-6.3-astra` at `xhigh`
 effort through `codex-bridge`), instead of one Opus. Neither sees the other's report. It waits for
 both, then addresses them in the main session: it merges the two reports, verifies each finding,
 fixes the confirmed ones, runs targeted checks and re-reviews the fix diff once with both
@@ -366,7 +366,7 @@ a subagent.
 
 `/review-and-fix` loops **simplify -> deep-review -> fix** over the current change. Each round
 simplifies the changed code, runs lint and typecheck, reviews a fresh snapshot with `deep-review` on
-Astra 6.2 (Codex `gpt-6.2-astra` through `codex-bridge`; Opus when Codex is unavailable or you name
+Astra 6.3 (Codex `gpt-6.3-astra` through `codex-bridge`; Opus when Codex is unavailable or you name
 another reviewer), verifies every finding and fixes the confirmed ones, nits included. Only
 Critical and Important findings earn another round; when a review finds only Minor ones, it fixes
 them and stops. The main session only conducts: each round's simplify, check and fix run in fresh
@@ -378,7 +378,7 @@ permissions or visibility edit for human review. Use it only by name.
 
 `/plan-and-review` writes a design plan and an implementation plan for a change before anything is
 built. Each plan is grounded in the code it touches, swept against the repo's own patterns and
-common industry practice, then hardened by up to three Codex review rounds (`gpt-6.2-astra` through
+common industry practice, then hardened by up to three Codex review rounds (`gpt-6.3-astra` through
 `codex-bridge`, read-only), with every finding verified against the code before it changes the plan.
 It ends with one readable HTML page (the why, decisions, what the reviews changed, what is still open
 and what needs a human) and `codex resume` lines so you can take a review over. Plans stay outside the
@@ -477,7 +477,7 @@ Nothing below is required. Where a skill is missing, the caller degrades and say
 | `address-review` | `night-sprint` | replies on external bot and human PR threads - ships here |
 | `deep-review` | `fable-astra-review` | the review the Fable and Astra reviewers run - ships here |
 | `deep-review`, `agent-skills:simplify` | `review-and-fix` | the review and the simplify pass of each round - `deep-review` ships here |
-| `codex-bridge` MCP server | `review-and-fix` | the Astra 6.2 reviewer of each round (Opus without it) - ships here |
+| `codex-bridge` MCP server | `review-and-fix` | the Astra 6.3 reviewer of each round (Opus without it) - ships here |
 | a dev-environment skill | `night-sprint` | the optional test session that boots the stack |
 | `artifact-design` | `mywayfinder` | built into Claude Code |
 | `next-prompt` | `night-sprint` | the conductor relay - ships here |

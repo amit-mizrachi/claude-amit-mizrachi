@@ -44,7 +44,7 @@ the same six tools twice: `claude mcp remove codex-bridge --scope user`.
 
 ### Parameters
 
-- `model` - any Codex slug: `gpt-6-astra`, `gpt-5.6-luna`, `gpt-5.6-terra`,
+- `model` - any Codex slug: `gpt-6.3-astra`, `gpt-5.6-luna`, `gpt-5.6-terra`,
   `gpt-5.6-pro`, `gpt-5.5`, `gpt-5.3-codex`. Omit it to use whatever
   `~/.codex/config.toml` sets .
 - `effort` - `minimal`, `low`, `medium`, `high`, `xhigh`, `max`.

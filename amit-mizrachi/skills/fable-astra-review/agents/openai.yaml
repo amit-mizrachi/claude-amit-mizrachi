@@ -1,5 +1,5 @@
 interface:
   display_name: "Fable + Astra Review"
-  short_description: "deep-review by Fable and Astra 6.2 side by side, then fix both sets of findings"
+  short_description: "deep-review by Fable and Astra 6.3 side by side, then fix both sets of findings"
 policy:
   allow_implicit_invocation: false

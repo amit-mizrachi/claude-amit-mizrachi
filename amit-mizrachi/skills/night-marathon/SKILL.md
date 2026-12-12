@@ -11,7 +11,7 @@ argument-hint: "<feature description> [repo: <path>] [mode: autonomous|review] [
 One feature, three stages, and **no questions**. From the moment the skill is invoked it asks the user nothing: every setting comes from the invocation or a default (step 2), and the brief is shown, not approved.
 
 1. **Research** - a `night-sprint` in research mode answers what the plan needs to know, from the repo and the allowed sources, with citations.
-2. **Plan** - its last stage drafts the plan, asks Codex (`gpt-6-astra`, medium effort) to review the whole plan when the codex-bridge MCP server is connected - its decisions and the blind spots nobody knew to decide - settles the final plan with that second opinion, then publishes a plan artifact: UI mockups built from the repo's real tokens and components, and only the decisions worth a human's time, each with a recommendation and a **Pick this** radio. The page copies the picks as text.
+2. **Plan** - its last stage drafts the plan, asks Codex (`gpt-6.3-astra`, medium effort) to review the whole plan when the codex-bridge MCP server is connected - its decisions and the blind spots nobody knew to decide - settles the final plan with that second opinion, then publishes a plan artifact: UI mockups built from the repo's real tokens and components, and only the decisions worth a human's time, each with a recommendation and a **Pick this** radio. The page copies the picks as text.
 3. **Build** - a code `night-sprint` runs `to-spec` and `to-tickets` on the chosen plan and delivers one PR.
 
 **Between stages 2 and 3 the mode decides.** `autonomous` (default): the conductor takes every recommended option and starts the build. `review` (only when the invocation names it): the conductor stops, sends the artifact link, and waits until the user pastes their copied picks into it. That wait is the user's own choice at invocation, never a question this skill raises.
@@ -61,7 +61,7 @@ Write `<WS>/BRIEF.md`:
     **Mode:** <autonomous | review> - <what that means, one line>
     **Speed:** <serial | blitz, at most <n> at once>
     **Build test:** <walk in <env> | none | evals | the command>
-    **Second opinion:** <Codex gpt-6-astra (medium) reviews the draft plan before it is final | none - <codex-bridge is not connected | the fix: line>>
+    **Second opinion:** <Codex gpt-6.3-astra (medium) reviews the draft plan before it is final | none - <codex-bridge is not connected | the fix: line>>
 
     ## What the plan must learn
     1. <one line per research question, answerable from the sources>
