@@ -14,6 +14,9 @@ the box stays up after the sprint so the user can open it in the morning. Source
   If the box fails on start with `machina_fetch_failed ... 403`, the box service cannot read
   shapes-machina yet: start it again without `machina_branch`, and write the machina side as "not
   covered" with that error.
+- A box boots shapes-platform **main's runner** (`scripts/dev` boot and feature scripts) over the branch.
+  When the platform sprint branch changes those scripts (a new box feature, a boot step), start the box
+  with `runner: "branch"`, or the box ignores the change and the step proves nothing.
 - Any other repo is not covered. Say so in the report, never as a PASS.
 - Every branch must be pushed. The sprint's draft PR exists from `T01`, so it is.
 
