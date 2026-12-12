@@ -31,6 +31,8 @@ check() {
 # bootstrap.sh and launch.sh mark the run's folders trusted in Claude Code's global config. Point
 # that at a scratch file, so no test ever writes the real ~/.claude.json.
 export CLAUDE_CONFIG_DIR="$(mktemp -d)"
+# bootstrap.sh checks the night's AWS profile with a live STS call; the suite stays offline.
+export NIGHT_SPRINT_SKIP_AWS_CHECK=1
 
 echo "== every reference script parses =="
 for f in "$REF"/*.sh; do
@@ -89,7 +91,7 @@ src = open(sys.argv[1]).read()
 defined = set(re.findall(r'(?<![$\w{])([A-Za-z_][A-Za-z0-9_]*)=', src))
 defined |= {w for line in re.findall(r'\blocal\s+([^=\n]+)', src) for w in line.split()}
 defined |= {w for line in re.findall(r'\bfor\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\b', src) for w in line.split()}
-env = {"HOME", "TMPDIR", "PATH", "USER", "SHELL", "PWD", "RANDOM", "TZ", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR"}
+env = {"HOME", "TMPDIR", "PATH", "USER", "SHELL", "PWD", "RANDOM", "TZ", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "NIGHT_SPRINT_SKIP_AWS_CHECK"}
 used = set(re.findall(r'\$\{([A-Za-z_][A-Za-z0-9_]*)[:}\[]', src))
 print(" ".join(sorted(used - defined - env)))
 PY
@@ -363,6 +365,9 @@ grep -q 'sleep_after_hours: 12' "$REF/dev-envs/cloud-box.md" "$REF/test-prompt.m
 # The test session is on by default and always ends with an Artifact.
 grep -q 'else \*\*`walk`\*\*' "$REF/../SKILL.md" && ok "the test session defaults to walk" || no "the test session defaults to walk" "SKILL.md default is not walk"
 grep -q 'Every TEST session ends with ONE Artifact' "$REF/test-prompt.md" && ok "every TEST session publishes an Artifact" || no "every TEST session publishes an Artifact" "rule missing"
+grep -q 'NOT RUN - needs <that STEP>' "$REF/test-prompt.md" && ok "a step behind a post-merge human step is NOT RUN" || no "a step behind a post-merge human step is NOT RUN" "rule missing"
+grep -q "Read that workflow's \`on:\` triggers" "$REF/implementer-prompt.md" && ok "a deploy manual step names its workflow trigger" || no "a deploy manual step names its workflow trigger" "rule missing"
+grep -q "Before step 1, \`git status --short\` lists nothing" "$REF/implementer-prompt.md" && ok "an implementer leaves a clean tree before DONE" || no "an implementer leaves a clean tree before DONE" "rule missing"
 grep -q 'take the agent path at once' "$REF/test-prompt.md" && grep -q 'takes that path at once: the user is asleep' "$REF/../SKILL.md" && ok "a person's press is the agent path, never a DM" || no "a person's press is the agent path, never a DM" "rule missing"
 # The dev env defaults to a cloud box for every sprint; only its preflight falls back.
 grep -q 'the default: \*\*`cloud-box`\*\*, for every sprint' "$REF/../SKILL.md" && ok "the dev env defaults to cloud-box" || no "the dev env defaults to cloud-box" "SKILL.md default is not cloud-box"
@@ -472,6 +477,9 @@ fi
 grep -q 'AFTER="\$(pr_head)"' "$REF/accept.sh" \
   && ok "F6 the head is re-read after the wait" \
   || no "F6 the head is re-read after the wait" "a PASS could name a commit the checks never ran on"
+printf '%s' "$code" | grep -q '1) runs_open && sleep 30 || break' \
+  && ok "F6 a red lane waits while a run on the head is still open" \
+  || no "F6 a red lane waits while a run on the head is still open" "a cancelled draft run reads as a FAIL"
 
 # --- F7: a unique launch generation per revive, and pre-launch ids excluded.
 MWS="$(mktemp -d)"
@@ -1554,6 +1562,9 @@ grep -q 'git pull --ff-only origin <BRANCH>' "$REF/review-fix-prompt.md" \
 grep -q 'gh pr ready "\$PR"' "$REF/review-find-prompt.md" \
   && ok "a FINAL review that routes SKIP takes the PR out of draft" \
   || no "a FINAL review that routes SKIP takes the PR out of draft" "no gh pr ready"
+grep -qF '"commit_id": "<the HEAD_SHA you reviewed>"' "$REF/review-find-prompt.md" \
+  && ok "inline review anchors on the reviewed commit, not the moving PR head" \
+  || no "inline review anchors on the reviewed commit, not the moving PR head" "no commit_id in the review JSON"
 grep -q 'accept\.sh' "$REF/review-find-prompt.md" \
   && no "the finder never runs accept.sh" "it still does" || ok "the finder never runs accept.sh"
 grep -q 'bash <WS>/accept.sh <WS> 540 "[$]PWD"$' "$REF/ci-prompt.md" \
@@ -1607,6 +1618,14 @@ grep -q 'That includes a check that is red on the base branch too' "$REF/ci-prom
   && ok "a base-branch failure goes to the fix step" || no "a base-branch failure goes to the fix step" "no such rule"
 grep -q 'BLOCKED is for exactly two cases' "$REF/ci-prompt.md" \
   && ok "BLOCKED is narrowed to two cases" || no "BLOCKED is narrowed to two cases" "no such rule"
+# A green required list a minute after the push can be missing a lane behind `needs:`
+# (2026-12-11 genui-tables: a false PASS at 9ac306960). PASS waits until no run on the head is open.
+grep -qF '0) if runs_open; then rc=8; sleep 30; else break; fi ;;' "$REF/accept.sh" \
+  && ok "accept.sh writes PASS only when no run on the head is still open" \
+  || no "accept.sh writes PASS only when no run on the head is still open" "a green list is trusted while a run is open"
+grep -qF '*"no checks reported"*) rc=8 ;;' "$REF/accept.sh" \
+  && ok "accept.sh reads a head with no checks yet as pending" \
+  || no "accept.sh reads a head with no checks yet as pending" "no checks reported reads as red"
 grep -qF 'gh pr view ${BRANCH:+"$BRANCH"}' "$REF/accept.sh" \
   && ok "accept.sh finds the PR by branch, so a detached worktree works" \
   || no "accept.sh finds the PR by branch, so a detached worktree works" "bare gh pr view"

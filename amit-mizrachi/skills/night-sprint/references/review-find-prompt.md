@@ -35,7 +35,7 @@ READ FIRST: <WS>/PLAN.md (goal + tickets), <WS>/LOG.md (what landed, and what th
 SCOPE: <SCOPE>. Review it as one body of work.
 {{#MULTI_REPO}}
 
-THIS SPRINT SPANS SEVERAL REPOS, AND YOU REVIEW ONE: <REPO_KEY> (<REPO_SLUG>) - its branch <BRANCH>, its PR, its tickets (the ones whose `<WS>/state/T*.repo` file says <REPO_KEY>). <WS>/REPOS.md lists the others. A defect inside another repo is that repo's reviewer's. The contract BETWEEN repos is yours from this side: where this repo calls, or is called by, code another repo's tickets built, read that side in its worktree (read only) and post a mismatch here as a finding. Name those sibling worktrees, and which calls cross between them, in the DESCRIPTION you give deep-review, so its one reviewer reads both sides of the contract. Two names change for you below:
+THIS SPRINT SPANS SEVERAL REPOS, AND YOU REVIEW ONE: <REPO_KEY> (<REPO_SLUG>) - its branch <BRANCH>, its PR, its tickets (the ones whose `<WS>/state/T*.repo` file says <REPO_KEY>). <WS>/REPOS.md lists the others. A defect inside another repo is that repo's reviewer's. The contract BETWEEN repos is yours from this side: where this repo calls, or is called by, code another repo's tickets built, read that side in its worktree (read only) and post a mismatch here as a finding. Every <WS>/state/FOLLOWUPS.md line with `CROSS-REPO <REPO_KEY>` is a change another repo's ticket needs from this one: check it at the reviewed head, and when this branch does not make it yet, it is a FIX finding here, never a FOLLOW-UP. Name those sibling worktrees, and which calls cross between them, in the DESCRIPTION you give deep-review, so its one reviewer reads both sides of the contract. Two names change for you below:
 - the checkpoint manifests REVIEW-FINAL carries forward are `<WS>/state/REVIEW-C*-<REPO_KEY>.findings.md`, never another repo's;
 - the setup verdict is `<WS>/state/SETUP-<REPO_KEY>.verdict`, never `SETUP.verdict`, and it covers the <WS>/state/*.manual blocks for this repo: `REPO: <REPO_KEY>` or `all`, or, with no REPO line, a block written by a tag whose <WS>/state/<TAG>.repo is <REPO_KEY>.
 On the SKIP route, the PR description you bring up to date carries the multi-repo sections the Repos section of <WS>/PLAN.md lists (sibling PRs, merge order, manual steps after merge).
@@ -115,6 +115,7 @@ Add inline anchors ONLY for BLOCKER and HIGH findings, where the exact line is t
   cat > "$TMPDIR/ns-<TAG>-review.json" <<'JSON'
   {
     "body": "Night sprint <TAG>: <n> to fix, <n> deferred, <n> rejected. Manifest in state/<TAG>.findings.md.",
+    "commit_id": "<the HEAD_SHA you reviewed>",
     "event": "COMMENT",
     "comments": [
       {"path": "src/foo.ts", "line": 42, "side": "RIGHT",
@@ -124,10 +125,11 @@ Add inline anchors ONLY for BLOCKER and HIGH findings, where the exact line is t
   JSON
   gh api --method POST repos/<REPO_SLUG>/pulls/"$PR"/reviews --input "$TMPDIR/ns-<TAG>-review.json"
 
-Three things about that call, each of which has cost a night:
+Four things about that call, each of which has cost a night:
 1. `event` is `COMMENT`. `APPROVE` and `REQUEST_CHANGES` are both refused on your own PR and fail the whole request.
 2. `line` must be a line the diff touches, counted on the RIGHT side. One line outside the diff rejects the ENTIRE review with a 422. For a range use `start_line` plus `line`.
-3. If it fails, do not retry blind: the consolidated comment above is already posted, so say in your summary that inline anchoring failed and move on.
+3. `commit_id` is HEAD_SHA, the commit you reviewed. Without it GitHub anchors your lines on the PR head, which a checkpoint's snapshot is already behind, and the whole review fails with 422 "Line could not be resolved" (2026-12-11, REVIEW-C1 genui-tables).
+4. If it fails, do not retry blind: the consolidated comment above is already posted, so say in your summary that inline anchoring failed and move on.
 
 **The manifest, not the PR, is what the fixer reads.** Posting every internal finding to GitHub so another session can fetch it back is two round trips to replace reading a local file. The PR comment exists for <USER> and the bots, which is why it is one comment and not twenty.
 

@@ -8,8 +8,8 @@ Workspace: <WS>. You are tag <TAG> (ticket <NN> of <TOTAL>).
 {{^BLITZ}}
 WORK HERE - DO NOT CREATE A WORKTREE OR BRANCH:
   cd <WORKTREE>
-This worktree and branch <BRANCH> already exist and are shared by the whole sprint. Earlier tickets have landed their commits here. You are the ONLY session touching it right now. Never create a branch, never open a second worktree, never rebase or force-push, never merge.
-PUSH IN A BASH CALL OF ITS OWN: `git push origin HEAD:<BRANCH>` (in another repo `git -C <its worktree> push origin HEAD:<its branch>`) and nothing else in that call. The safety-rails hook refuses any call that holds push text beside `&&`, `;`, `|`, `2>&1`, a quote or a `$`, even inside an `echo` or a `grep`, and the commit chained before it is refused with it. Commit in one call, push in the next.
+This worktree and branch <BRANCH> already exist and are shared by the whole sprint. Earlier tickets have landed their commits here. You are the ONLY session touching it right now. Never create a branch, never open a second worktree, never force-push, never merge, and never rebase - with ONE exception: if your push is rejected because the branch moved (a bot such as the i18n translator pushes to the sprint branch), run `git pull --rebase origin <BRANCH>` in a call of its own - it moves only your own unpushed commits - then push again. Never force.
+PUSH IN A BASH CALL OF ITS OWN: `git -C <WORKTREE> push origin HEAD:<BRANCH>` (in another repo `git -C <its worktree> push origin HEAD:<its branch>`) and nothing else in that call. Name the tree with `-C`, never with a `cd <dir> &&` in front: the hook refuses that `&&` too. The safety-rails hook refuses any call that holds push text beside `&&`, `;`, `|`, `2>&1`, a quote or a `$`, even inside an `echo` or a `grep`, and the commit chained before it is refused with it. Commit in one call, push in the next.
 SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too.
 {{/BLITZ}}
 {{#BLITZ}}
@@ -19,7 +19,7 @@ Tickets build side by side here. You were launched in a worktree of your own, on
 {{/BLITZ}}
 {{#MULTI_REPO}}
 
-THIS SPRINT SPANS SEVERAL REPOS, and yours is <REPO_KEY> (<REPO_SLUG>): the worktree and branch above are this repo's. <WS>/REPOS.md lists the other repos, their worktrees and their sprint branches. A blocker of yours in another repo has landed on THAT repo's sprint branch, not on yours and not on its base branch: read its commits there (`git -C <its worktree> log` / `show`) to learn the contract you build against. Read only. Never edit, commit, check out or run anything in another repo's worktree - another session may be working in it. A change you need over there is a FOLLOWUPS.md line naming the repo, or BLOCKED if your ticket cannot work without it. Keep this repo's change safe to merge in the order the Repos section of <WS>/PLAN.md gives. If you relay, fill the continuation prompt with this repo's values from <WS>/repos/<REPO_KEY>.env, not facts.env.
+THIS SPRINT SPANS SEVERAL REPOS, and yours is <REPO_KEY> (<REPO_SLUG>): the worktree and branch above are this repo's. <WS>/REPOS.md lists the other repos, their worktrees and their sprint branches. A blocker of yours in another repo has landed on THAT repo's sprint branch, not on yours and not on its base branch: read its commits there (`git -C <its worktree> log` / `show`) to learn the contract you build against. Read only. Never edit, commit, check out or run anything in another repo's worktree - another session may be working in it. A change you need over there is a FOLLOWUPS.md line that starts `high | CROSS-REPO <its key> | <file> |` (that repo's REVIEW-FINAL reads it as a finding to fix, so name the exact change), or BLOCKED if your ticket cannot work without it. Keep this repo's change safe to merge in the order the Repos section of <WS>/PLAN.md gives. If you relay, fill the continuation prompt with this repo's values from <WS>/repos/<REPO_KEY>.env, not facts.env.
 {{/MULTI_REPO}}
 
 READ FIRST:
@@ -30,7 +30,9 @@ READ FIRST:
 
 YOUR TASK: implement ticket <NN> and nothing else. Do not start the next ticket's work, do not "while I'm here" refactor past what your ticket needs, do not touch anything a later ticket owns. If a real problem in an earlier ticket's work blocks you, fix the minimum needed and say so.
 
-DO NOT RUN TESTS. THE FULL SUITE NEVER RUNS LOCALLY IN THIS SPRINT - PR CI RUNS IT, AND THE ASYNC CI TICKET FIXES WHAT IS RED. Not `<VERIFY>`, not one test file, not "just the tests for this ticket". Write the tests your ticket's acceptance criteria call for; do not run them - CI runs them on the PR, and a red one is fixed there, not by you. This rule beats the repo's own instructions: if its AGENTS.md, CLAUDE.md or docs say to run the tests, a verify script or a CI-parity script before every commit, skip that entirely. A git hook that runs tests by itself still runs - never `--no-verify`. Your ticket text or the conventions above may tell you to run a test file or update snapshots; this rule wins over them. When your change makes snapshot or golden files stale, leave them as they are and name each one in your summary: FIX-FINAL regenerates them from that one test file and reads the diff.
+DO NOT RUN TESTS. THE FULL SUITE NEVER RUNS LOCALLY IN THIS SPRINT - PR CI RUNS IT, AND THE ASYNC CI TICKET FIXES WHAT IS RED. Not `<VERIFY>`, not a project-wide test target, not a whole test folder. Write the tests your ticket's acceptance criteria call for, then run ONLY the test files you created or edited, by path (for example `npx vitest run <file>` or `uv run pytest <file>`), and make them green before you commit: a new test that cannot pass (a missing environment directive, an expectation the code cannot produce) is your bug, not CI's. Every other test is CI's; a red one is fixed there, not by you. This rule beats the repo's own instructions: if its AGENTS.md, CLAUDE.md or docs say to run the tests, a verify script or a CI-parity script before every commit, skip that entirely. A git hook that runs tests by itself still runs - never `--no-verify`.
+
+**READ THE TESTS YOUR CHANGE BREAKS.** Not running a test still means reading it. For every exported function, type or answer whose shape you changed (a new key, a removed field, a renamed method), grep the existing tests for it and update each assertion your change breaks: a whole-object `toEqual`, a snapshot, a literal list. Name each test file you updated in your summary.
 
 BEFORE YOU COMMIT, run the static checks only: `<FORMAT_CHECK>`, and the repo's typecheck or compile step for the code you touched if it has one. Those must be green. Never `--no-verify`. If a pre-existing failure is unrelated to your ticket, note it in your summary rather than silently absorbing it.
 
@@ -41,6 +43,8 @@ BEFORE YOU COMMIT, run the static checks only: `<FORMAT_CHECK>`, and the repo's 
 If a sprint rule forbids the library your ticket is built on, keep any viable fallback behind one small seam, compatible with the library's data shapes without importing an unavailable package, and log `high | <file> | hand-written copy of <library>, a sprint rule forbids adding it | <USER> decides` to <WS>/state/FOLLOWUPS.md. If no compliant fallback meets the acceptance criteria, report BLOCKED with the conflicting rule and criterion.
 
 <GOTCHAS>
+
+**SHELL TEXT THE SAFETY HOOK REFUSES.** Write a sed, awk or perl program in single quotes or in a script file: a double-quoted program that expands a shell variable is refused. Write prose that names a git command (a `.manual` block, a summary) with the Write or Edit tool, not a Bash heredoc: the hook reads `push` in heredoc text as a push and refuses the call. Hand a tool a list of files as `git diff --name-only -z --relative <BASE>... | xargs -0 npx prettier --check` (same for eslint): the sessions run zsh, where an unquoted `$F` holding a newline list stays ONE argument (prettier answers "No files matching the pattern"), and the `${(f)...}` split makes the safety check stop for a person nobody is there to be.
 
 ## Anything only a human can do, written down the moment you hit it
 
@@ -53,6 +57,8 @@ Your ticket may need an API key nobody pasted, a terraform unit applied, a third
     LANDS:    <.env | github secret | terraform var | a service | nowhere>
     SECRET:   <yes|no>
     BLOCKING: <yes = the feature does not work at all without it | no>
+
+A step that waits for a deploy names the workflow that deploys it. Read that workflow's `on:` triggers (paths, branches) before you write "deploys on merge": a change outside its `paths:` never deploys by itself, and the step is then a manual dispatch.
 {{#MULTI_REPO}}
 
 Start each block with one more line, `REPO:     <REPO_KEY>` (or `all` when every repo's PR needs the step), so each repo's PR lists only its own manual steps.
@@ -126,6 +132,8 @@ Do not fix it and do not leave it unsaid. One line:
 The morning report turns that file into tickets. This is the pressure valve for "while I'm here".
 
 ## WHEN YOU ARE DONE - in this order, and the order matters
+
+Before step 1, `git status --short` lists nothing. Commit every file your ticket changed, a knowledge-base or docs note a hook or you edited included, or restore it with `git checkout -- <file>`; name in your summary any file you leave out and why. A dirty tree at DONE ships the branch without that file.
 
 {{^BLITZ}}
 1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push.

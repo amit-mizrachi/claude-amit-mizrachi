@@ -991,3 +991,23 @@ The decisions behind `retire.sh` (first drafted in PR #35 for 1.25.0, never merg
   BUILD report names every PR of the run, since it is the only row left.
 - **Interactive sessions are never removed.** `claude rm` only removes background sessions, and an
   interactive conductor or launcher is the user's own terminal.
+- **A bot commit stranded two serial tickets (2026-12-08, decks-via-genui-shapes-ui).** The i18n
+  bot pushed a locale commit to the sprint branch after T06. The serial implementer and
+  continuation prompts said "never rebase, never merge", so T06c2 left three commits unpushed and
+  T07 ended `BLOCKED`; the auto-mode classifier also refused `git pull --rebase` the prompt had not
+  named. The conductor merged by hand. FIX-FINAL hit the same bot commit and got through only
+  because its prompt names `git pull --rebase`. Now the serial implementer, continuation and plan
+  texts name that one rebase of a session's own unpushed commits, as the fix prompts already did.
+
+## An implementer runs its own new test files (2026-12-10)
+
+The implementer used to run no test at all ("not one test file"). Four nights in a row
+(decks-via-genui BUILD-A and BUILD-B, slack-teams-agent-errors-telemetry,
+genui-performance-review-form) tickets committed new tests that could never pass: a runner test
+without its `@vitest-environment jsdom` directive, an expectation the reader cannot produce, stale
+expectations. Review found them (REVIEW-FINAL-platform F11, F12; REVIEW-C1 F6) and FIX-FINAL fixed
+them. The user's own rule also says to run the few test files that cover the change, by path.
+
+Now the implementer runs only the test files it created or edited, by path. That is one file or
+two per ticket, not the suite, so the cost the "Tests run once" trade avoided stays avoided. Every
+other test is still CI's.

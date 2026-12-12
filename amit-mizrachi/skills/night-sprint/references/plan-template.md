@@ -111,8 +111,9 @@ row, an eval score.>
 ## 5. Protocol (identical for every session)
 
 {{^BLITZ}}
-1. Work in `<WORKTREE>` on `<BRANCH>`. Never create a branch or worktree. Never rebase,
-   force-push, or merge. A review finder works in the worktree named in `state/<TAG>.cwd` when
+1. Work in `<WORKTREE>` on `<BRANCH>`. Never create a branch or worktree. Never force-push or
+   merge. Rebase only your own unpushed commits, and only when a push is rejected because the
+   branch moved: `git pull --rebase origin <BRANCH>`, then push again. A review finder works in the worktree named in `state/<TAG>.cwd` when
    it has one (a checkpoint snapshot), and only reads.
 {{/BLITZ}}
 {{#BLITZ}}

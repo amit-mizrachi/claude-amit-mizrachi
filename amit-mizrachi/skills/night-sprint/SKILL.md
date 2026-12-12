@@ -183,8 +183,24 @@ Decide that deliberately rather than discovering it in the morning.
 
    **`VERIFY` is what PR CI runs, recorded for the `CI` ticket - never run it locally**, not even to
    check it resolves: the full suite runs only on the PR. **`FORMAT_CHECK` is the formatter or
-   lint gate CI runs that the static checks would otherwise miss**; find it now, because local
+   lint gate CI runs that the static checks would otherwise miss**, written to take the changed files
+   through `xargs -0` (zsh keeps an unquoted list as one word); find it now, because local
    green that is not CI green is how a sprint reports 21 finished stages over a red PR.
+   When the sprint edits DATA that a package's tests validate as a whole (a case corpus,
+   fixtures, schemas), `FORMAT_CHECK` runs that package's whole test directory: a hand-picked
+   subset of 7 of 16 corpus test files let two red files through to review and CI.
+   Name one gate per language the tickets will touch in that repo: list the file types the
+   tickets name and match each to the lint job CI runs for it (a Python package under a mostly
+   TypeScript repo needs its `ruff check` and `ruff format --check` too; one night's
+   `biome check` missed a ruff E501 that CI then failed).
+   Add every repo-wide structural check CI runs that finishes in seconds (a file-size ceiling,
+   import boundaries, generated-twin parity): read the CI workflow's target list, not only its
+   lint job. One night's ruff + biome gate was green and CI then failed `module-size` on three
+   files just over 800 lines, a 0.4-second node script nobody ran.
+   **`CONVENTIONS`** carries the repo's commit, naming and file rules only. Leave out every rule
+   on when to run tests or a typecheck: the prompt templates own that, and a second rule beside
+   them contradicts them (one night's implementer prompt said both "run other tests locally by
+   file path" and "not one test file").
 
    **`CONTEXT_WINDOW`** is `200000` normally and `1000000` on a 1M model. It cannot be inferred
    later - a 1M model records the same name in the transcript as the 200k one - and getting it

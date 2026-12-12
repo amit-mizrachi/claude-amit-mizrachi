@@ -21,6 +21,8 @@ HOW TO EXERCISE IT - <pick exactly one at kickoff and delete the rest>:
 
 <C. CUSTOM: <the exact command(s) the user asked for at kickoff>.>
 
+**SHELL TEXT THE SAFETY HOOK REFUSES.** Write a sed, awk or perl program in single quotes or in a script file: a double-quoted program that expands a shell variable is refused. Write prose that names a git command (a `.manual` block, a summary) with the Write or Edit tool, not a Bash heredoc: the hook reads `push` in heredoc text as a push and refuses the call.
+
 ## RECORDING - screenshots, a video and the report, published as one Artifact
 
 Every TEST session ends with ONE Artifact: the morning's evidence. The user was asleep, so the Artifact is a deliverable, not a debug aid.
@@ -42,6 +44,8 @@ GOLDEN PATH - walk each step, capture what you actually saw, mark PASS or FAIL:
 3. <step 3>
 
 For any FAIL: capture the exact error output or screenshot, the step it broke on, and a one-line hypothesis about the cause. Never paper over a failure and never soften it - a red result reported clearly is the single most valuable thing you produce tonight.
+
+A step that can only pass after a human step that happens AFTER the merge (a `.manual` block with `BLOCKING: yes` that deploys a service or applies terraform) is `NOT RUN - needs <that STEP>`, not a FAIL to chase. Check every `<WS>/state/*.manual` before the walk. Walk the steps before and after it, and spend no turns on workarounds around an Access gate or an undeployed Worker.
 
 If the dev env cannot come up at all, say so plainly with the error, test whatever can be tested without it, and do not spend the whole night retrying.
 

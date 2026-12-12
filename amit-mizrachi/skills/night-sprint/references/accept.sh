@@ -85,6 +85,12 @@ fi
 # Wait for the checks to settle, rather than reading a snapshot mid-run and calling a pending
 # lane a pass. `gh pr checks --watch` exits 0 when all required checks pass, 1 when any fails,
 # 8 when some are still pending - and the timeout keeps a hung lane from holding the night.
+#
+# A red lane is final only when no workflow run on the head is still going. Marking a draft PR
+# ready leaves the draft run's cancelled lanes red on the same commit while the ready run is
+# still queued, and `gh pr checks` reports the red one (2026-12-11, CI-platform: a false FAIL on
+# ci-complete and infra-guards that passed minutes later). Keep waiting while a run is open.
+runs_open() { [ "$(gh run list --commit "$REMOTE" --json status -q '[.[] | select(.status != "completed")] | length' 2>/dev/null || echo 0)" != "0" ]; }
 deadline=$(( $(date +%s) + TIMEOUT ))
 rc=8
 while [ "$(date +%s)" -lt "$deadline" ]; do
@@ -95,8 +101,19 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   case "$out" in
     *"no required checks"*) out="$(gh pr checks "$PR" 2>&1)"; rc=$? ;;
   esac
+  # Straight after a push the head has no check yet, and gh says "no checks reported" with exit
+  # 1. That is pending, not red: the run appears within a minute (2026-12-11, CI-genui-tables:
+  # the CI session reached for `sleep 60` before accept.sh twice and the harness blocked it).
+  case "$out" in
+    *"no checks reported"*) rc=8 ;;
+  esac
   case "$rc" in
-    0|1) break ;;
+    1) runs_open && sleep 30 || break ;;
+    # A green list is final only when no run on the head is still going either. A job behind
+    # `needs:` has no check run until its needs finish, so a required aggregate lane (`check`)
+    # is simply absent a minute after the push, and the fast required lanes alone read green
+    # (2026-12-11, CI-genui-tables: PASS at 9ac306960 while its ci.yml run went red).
+    0) if runs_open; then rc=8; sleep 30; else break; fi ;;
     *)   sleep 30 ;;
   esac
 done
