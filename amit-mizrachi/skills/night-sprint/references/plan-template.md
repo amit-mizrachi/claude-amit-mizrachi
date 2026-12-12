@@ -204,7 +204,8 @@ the reasoning that mattered. So the handoff is the session's own job, and the sa
 role including the conductor.
 
 Measure with `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>`. **The number counts UP** - 0 is a
-fresh session, 100 is a full one, exactly as `/context` reports it. Measure after each commit,
+fresh session, 100 is a full one. It counts the room left after the session's first turn, so it reads
+lower than `/context`, which includes the 40% or so a session is born holding. Measure after each commit,
 after any fan-out returns, after any noisy build or search, before opening a group of unread files,
 before starting the next acceptance criterion, and whenever you cannot remember the last check.
 

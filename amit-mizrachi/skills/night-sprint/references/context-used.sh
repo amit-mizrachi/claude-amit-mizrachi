@@ -30,6 +30,13 @@
 # session is nearly full. Sidechain rows are subagents running in their OWN windows; counting
 # them reports the parent as full while it is not, so they are skipped.
 #
+# THE BASELINE IS SUBTRACTED. A session is born holding its system prompt, tool, skill and MCP
+# listings and its own prompt: 77-87K tokens on a 200K window (sprint scheduler-alert-names,
+# 2026-12-12), so a raw reading starts near 40% and every rung below it fires at birth - that night
+# all six sessions logged OVERDUE within two minutes of launch and two ran on to 86%. The birth
+# size is the first main-thread turn; the number is the share of the room left after it:
+# (now - birth) / (window - birth). 0 is a fresh session again, 100 a full window.
+#
 #   CONTEXT_WINDOW defaults to 200000. A 1M-context model needs it passed - the transcript
 #   records the model as `claude-opus-5` whether or not it is the 1M variant, so the window
 #   cannot be inferred from the file. The sprint pins it in <WS>/CONTEXT_WINDOW at kickoff.
@@ -45,9 +52,10 @@ WINDOW="${2:-200000}"
 f="$(ls -t "$HOME"/.claude/projects/*/"$SID".jsonl 2>/dev/null | head -1)"
 [ -n "$f" ] || exit 1
 
-# Only the tail is needed - the last main-thread turn is what counts - and a whole night's
-# transcript is large. A partial first line from `tail` just fails to parse and is skipped.
-tail -n 1500 "$f" 2>/dev/null | python3 -c '
+# The head holds the birth turn and the tail the latest one; a whole night's transcript is large,
+# so neither reads it all. A partial line at a cut just fails to parse and is skipped; when the
+# file is short the two overlap, which changes nothing.
+{ head -n 400 "$f"; tail -n 1500 "$f"; } 2>/dev/null | python3 -c '
 import json, sys
 
 try:
@@ -58,6 +66,7 @@ if win <= 0:
     win = 200000.0   # a missing or malformed CONTEXT_WINDOW must not silently disable the relay
 
 used = None
+birth = None
 for line in sys.stdin:
     line = line.strip()
     if not line:
@@ -72,12 +81,19 @@ for line in sys.stdin:
     usage = msg.get("usage") if isinstance(msg, dict) else None
     if not isinstance(usage, dict):
         continue
-    used = ((usage.get("input_tokens") or 0)
+    size = ((usage.get("input_tokens") or 0)
             + (usage.get("cache_creation_input_tokens") or 0)
             + (usage.get("cache_read_input_tokens") or 0)
             + (usage.get("output_tokens") or 0))
+    if birth is None:
+        birth = size
+    used = size
 
 if used is None:
     sys.exit(1)
-print(max(0, min(100, int(round(100.0 * used / win)))))
+room = win - birth
+if room <= 0:
+    print(100)   # born at or past the window: nothing left to work in
+else:
+    print(max(0, min(100, int(round(100.0 * (used - birth) / room)))))
 ' "$WINDOW"
