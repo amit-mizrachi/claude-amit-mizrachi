@@ -319,6 +319,17 @@ KIND="${CLASS%% *}"
 DETAIL=""
 case "$CLASS" in *" "*) DETAIL="${CLASS#* }" ;; esac
 
+# A dropped call outranks the watcher's label too. A session that died on "Connection lost
+# mid-response" ends its turn, and the harness reports that as `blocked`, so the watcher calls
+# it a permission prompt. Under that label it got the 1-resume budget and the wrong WHY: on
+# 2026-12-10 T02 died twice on a dropped connection, its second death went to `restart` (50
+# minutes of conversation thrown away) and its third to `abandon`. The budget is set above from
+# the caller's CAUSE, so the transcript's class has to correct both here.
+if [ "$KIND" = "transient" ] && [ "$RESUME_KEY" = "resume" ]; then
+  CAUSE="api-error"
+  RESUME_BUDGET=2
+fi
+
 # A human must act, and no amount of retrying substitutes for it. Report it as the blocker
 # it is - NOT as an abandoned ticket, because nothing about the ticket is wrong.
 # NOTE THE ABSENCE OF A TERMINAL STATUS HERE, and it is deliberate.

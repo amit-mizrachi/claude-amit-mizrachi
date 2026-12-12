@@ -516,6 +516,24 @@ grep -q 'exclude=set(sys.argv\[2\].split())' "$REF/revive.sh" \
   && ok "F7 resolve_sid excludes pre-launch session ids" \
   || no "F7 resolve_sid excludes pre-launch session ids" "name collisions can still resolve an old session"
 
+# --- F7b: a dropped connection the watcher labelled permission-prompt still gets the api-error
+# resume budget. T02 on 2026-12-10: one crash resume spent, then a "Connection lost" death
+# labelled permission-prompt went to restart and threw the conversation away.
+rm -rf "$MWS/ws/state"; mkdir -p "$MWS/ws/state"
+printf 'LOST-SID\n' > "$MWS/ws/state/T01.session"
+printf 'resume crash EARLIER-SID LOST-SID at=1\n' > "$MWS/ws/state/T01.revivals"
+: > "$MOCK_STATE/launches"
+printf '[]\n' > "$MOCK_STATE/agents.json"
+PROJ="$HOME/.claude/projects/ns-test-lostfix"
+mkdir -p "$PROJ"
+cp "$FIX/connection-lost.jsonl" "$PROJ/LOST-SID.jsonl"
+out="$(PATH="$MBIN:$PATH" bash "$MWS/ws/revive.sh" "$MWS/ws" T01 permission-prompt 2>&1)"; rc=$?
+case "$out" in
+  *"rung=resume (resume 2 of 2)"*) ok "F7b a transient death labelled permission-prompt resumes on the api-error budget" ;;
+  *) no "F7b a transient death labelled permission-prompt resumes on the api-error budget" "rc=$rc: $(printf '%s' "$out" | head -3)" ;;
+esac
+rm -rf "$PROJ"
+
 # --- F8: auth writes no terminal status, and auth-retry is a real recovery path.
 rm -rf "$MWS/ws/state"; mkdir -p "$MWS/ws/state"
 printf 'AUTH-SID\n' > "$MWS/ws/state/T01.session"

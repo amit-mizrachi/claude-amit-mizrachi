@@ -30,6 +30,8 @@ a snapshot worktree is detached, and a bare `gh pr view` there finds nothing:
 If that comes back empty the PR has not been opened yet. Say so in your summary, write the
 manifest anyway, and skip only the posting step - the manifest is the deliverable.
 
+SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too. It also refuses a `$` in a double-quoted FILE argument of the same command (`sed -n '1,9p' "$W/PLAN.md"`, four refusals in one night): `cd` into the directory first and pass the file as a relative path.
+
 READ FIRST: <WS>/PLAN.md (goal + tickets), <WS>/LOG.md (what landed, and what the sprint already deferred on purpose - never re-raise a conscious deferral), and `git log --oneline` on the branch.
 
 SCOPE: <SCOPE>. Review it as one body of work.

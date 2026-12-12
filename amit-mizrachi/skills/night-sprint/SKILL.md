@@ -224,6 +224,12 @@ Decide that deliberately rather than discovering it in the morning.
    | `FIX-TEST` | `TAG=FIX-TEST`, `CHECKPOINT`, `FIND_TAG=TEST`, `NEXT_TAG=` empty |
    | continuation (filled by the relaying session, not you) | `CONT_TAG`, `PREV_TAG`, `NN`, `TICKET_TITLE`, `NEXT_TAG` |
 
+   **`GOTCHAS` holds this ticket's traps and file pointers, never a run rule.** The template
+   already says which checks a ticket runs and that it runs no tests; a `GOTCHAS` line that
+   restates it ("static checks plus your own new test files by name") contradicts it two
+   paragraphs later, and the session has to pick one. Leave testing, pushing and committing to
+   the template, and keep the same out of `PLAN.md`'s protocol line.
+
    **There is no `PR` slot, deliberately.** The draft PR does not exist at kickoff - it opens
    after `T01` lands - so a prompt that baked the number in could never render. The review
    prompts discover it themselves with `gh pr view --json number -q .number`.
