@@ -1028,6 +1028,20 @@ agent_s "$PERM" ns-pslug-BUILD blocked idle
 pw
 check "a conductor stuck on a real permission prompt is still resumed" "ns-pslug-BUILD-r1 $PERM" \
       "$(lastl | cut -d' ' -f1-2)"
+
+# --- `blocked` after an API error is NOT a permission prompt. On 2026-12-12 a DNS outage read
+#     `blocked`, was logged STUCK permission-prompt, and spent FIX-FINAL's resume and restart rungs.
+DNS=f0f0f0f0-0000-4000-8000-000000000002
+cp "$FIX/dns-unreachable.jsonl" "$PROJ/$DNS.jsonl"
+printf '%s\n' "$DNS" > "$P/state/BUILD.session"
+rm -f "$P/state/BUILD.revivals" "$P/state/.acted-BUILD"; : > "$P/state/.watch-seen"
+agent_s "$DNS" ns-pslug-BUILD blocked idle
+pw
+grep -q "STUCK BUILD api-error class=transient dns $DNS" "$P/state/EVENTS.log" \
+  && ok "a blocked session that died of ENOTFOUND is classed api-error, not permission-prompt" \
+  || no "a blocked session that died of ENOTFOUND is classed api-error, not permission-prompt" \
+     "$(grep "BUILD" "$P/state/EVENTS.log" | tail -2)"
+check "and it is resumed" "ns-pslug-BUILD-r1 $DNS" "$(lastl | cut -d' ' -f1-2)"
 printf '%s\n' "$WAIT" > "$P/state/BUILD.session"
 
 # --- busy, silent for 30 minutes, no error, turn never closed: a call that hung. That one IS dead.
