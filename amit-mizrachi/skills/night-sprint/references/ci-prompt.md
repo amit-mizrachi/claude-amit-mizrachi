@@ -39,7 +39,7 @@ Read <WS>/facts.env for FORMAT_CHECK and VERIFY, and the repo's AGENTS.md / CLAU
    It checks YOUR tree's HEAD against the PR head, writes <WS>/state/ACCEPTANCE.verdict and prints one line. It does its own waiting, for a run that has not appeared yet too: run it straight after your push, with nothing before it.
    - `UNKNOWN ... still pending`, `... the PR head moved`, or `FAIL ... is not the PR head` -> back to step 1. Give up after 3 hours of pending in total: write `BLOCKED: CI never finished - <which checks>` (WHEN DONE below).
    - `PASS` -> WHEN DONE.
-   - `FAIL ... required checks failing` -> step 3.
+   - `FAIL ... checks failing` -> step 3.
 
 3. **Read why.** `gh pr checks "$PR"` for the failing lanes, then `gh run view <run-id> --log-failed` for each. Name the real cause before you change anything. Then sort it:
    - **Flaky or infra** - a known flaky test, a runner or network outage, a job that died before any test ran: ONE `gh run rerun <run-id> --failed`, then back to step 1. If it comes back red, it was not flaky: step 4.

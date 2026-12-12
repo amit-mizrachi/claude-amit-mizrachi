@@ -1634,9 +1634,14 @@ grep -q 'BLOCKED is for exactly two cases' "$REF/ci-prompt.md" \
   && ok "BLOCKED is narrowed to two cases" || no "BLOCKED is narrowed to two cases" "no such rule"
 # A green required list a minute after the push can be missing a lane behind `needs:`
 # (2026-12-11 genui-tables: a false PASS at 9ac306960). PASS waits until no run on the head is open.
-grep -qF '0) if runs_open; then rc=8; sleep 30; else break; fi ;;' "$REF/accept.sh" \
+grep -qF '0) if runs_open || ! runs_started; then rc=8; sleep 30; continue; fi' "$REF/accept.sh" \
   && ok "accept.sh writes PASS only when no run on the head is still open" \
   || no "accept.sh writes PASS only when no run on the head is still open" "a green list is trusted while a run is open"
+# Green required checks are not a green PR: shapes-internal's only required check is the
+# `monday` app status (2026-12-12 evals-on-boxes BUILD-C: PASS at 2855b49ea, 4 lanes red).
+grep -qF 'all="$(gh pr checks "$PR" 2>&1)"' "$REF/accept.sh" \
+  && ok "accept.sh judges every lane, not only the required ones" \
+  || no "accept.sh judges every lane, not only the required ones" "a green required list is a PASS"
 grep -qF '*"no checks reported"*) rc=8 ;;' "$REF/accept.sh" \
   && ok "accept.sh reads a head with no checks yet as pending" \
   || no "accept.sh reads a head with no checks yet as pending" "no checks reported reads as red"
