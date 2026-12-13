@@ -14,6 +14,11 @@ the box stays up after the sprint so the user can open it in the morning. Source
   If the box fails on start with `machina_fetch_failed ... 403`, the box service cannot read
   shapes-machina yet: start it again without `machina_branch`, and write the machina side as "not
   covered" with that error.
+- A `machina_branch` box starts with an EMPTY local Machina CONFIG KV for anything the boot does not
+  seed. Gen UI is the case that bit: no `mcp-apps/policy` key, so every form is refused and the walk
+  reads like a code bug (2026-12-13, TEST-1 blocked golden steps 1-6). Before the first Gen UI step,
+  seed it as shapes-machina `docs/shapes-knowledge/agents-context/framework-genui.md` (section
+  "Testing Gen UI on a local stack or a cloud box") says, and write the seed into the report.
 - A box boots shapes-platform **main's runner** (`scripts/dev` boot and feature scripts) over the branch.
   When the platform sprint branch changes those scripts (a new box feature, a boot step), start the box
   with `runner: "branch"`, or the box ignores the change and the step proves nothing.
