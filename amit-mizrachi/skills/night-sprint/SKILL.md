@@ -195,7 +195,10 @@ Decide that deliberately rather than discovering it in the morning.
    Name one gate per language the tickets will touch in that repo: list the file types the
    tickets name and match each to the lint job CI runs for it (a Python package under a mostly
    TypeScript repo needs its `ruff check` and `ruff format --check` too; one night's
-   `biome check` missed a ruff E501 that CI then failed).
+   `biome check` missed a ruff E501 that CI then failed). Match the formatter to the extension
+   too: `tofu fmt -check` takes `.tf` only and exits 1 on any `.hcl`, so route `.hcl` (Terragrunt)
+   to `terragrunt hcl format --check` (one night's gate failed on every ticket that touched an
+   `.hcl` and two implementers reported it instead of their ticket).
    Add every repo-wide structural check CI runs that finishes in seconds (a file-size ceiling,
    import boundaries, generated-twin parity): read the CI workflow's target list, not only its
    lint job. One night's ruff + biome gate was green and CI then failed `module-size` on three
