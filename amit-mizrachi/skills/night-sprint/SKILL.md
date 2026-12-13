@@ -207,6 +207,11 @@ Decide that deliberately rather than discovering it in the morning.
    commit" line in its build doc), `FORMAT_CHECK` names that command verbatim, never a subset of
    its checks: one night's gate named 2 of its 6 node checks "e.g.", a ticket deleted a Worker,
    and the 6th (`coralogix-registry`) failed in review and would have failed CI.
+   Run `FORMAT_CHECK` once on the base before the first ticket: it must exit 0 on this laptop.
+   A check that needs a CI secret stops without it (exit 2 on a missing token): swap it for its
+   offline proxy, the test file that runs the same validator, and say so in PLAN.md. One night's
+   gate named `check:production-specs`, which needs a repository secret, so the gate was red on
+   all three building sessions and each found the vitest proxy on its own.
    **`CONVENTIONS`** carries the repo's commit, naming and file rules only. Leave out every rule
    on when to run tests or a typecheck: the prompt templates own that, and a second rule beside
    them contradicts them (one night's implementer prompt said both "run other tests locally by
