@@ -60,9 +60,9 @@ into the workspace. So:
        TOTAL=<n>
        PERMISSION_MODE=auto
        CONTEXT_WINDOW=<200000, or 1000000 on a 1M model>
-       WARN_AT_USED=20
-       RELAY_AT_USED=30
-       CEILING_USED=60
+       WARN_AT_USED=70
+       RELAY_AT_USED=80
+       CEILING_USED=90
 
 4. **Bootstrap**, exactly as SKILL.md says. With `MODE=research` it checks the research fact
    set, creates `<WS>/work` as a local repo on `<BRANCH>`, marks it trusted in Claude Code's

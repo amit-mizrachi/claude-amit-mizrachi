@@ -189,9 +189,11 @@ Decide that deliberately rather than discovering it in the morning.
    **`CONTEXT_WINDOW`** is `200000` normally and `1000000` on a 1M model. It cannot be inferred
    later - a 1M model records the same name in the transcript as the 200k one - and getting it
    wrong fires every rung at the wrong moment. Then the three thresholds, **all percent USED**,
-   counting up from 0 exactly as `/context` reports it: **`WARN_AT_USED`** (`20`) the session
-   starts nothing new; **`RELAY_AT_USED`** (`30`) the session hands its tag on; **`CEILING_USED`**
-   (`60`) it hands off even with nothing to show. Defaults unless the user says otherwise.
+   counting up from 0 exactly as `/context` reports it: **`WARN_AT_USED`** (`70`) the session
+   starts nothing new; **`RELAY_AT_USED`** (`80`) the session hands its tag on; **`CEILING_USED`**
+   (`90`) it hands off even with nothing to show. Defaults unless the user says otherwise. A fresh
+   session already reads 45-65% used (system prompt, tool schemas, repository instructions), so
+   lower rungs relay a session before it writes any code.
 4. **Decide the review cadence and settle the reviewer roster** (both below) and state them. By
    default every review is one `deep-review` run. Look for a reviewer line in the invocation and in
    the AGENTS.md / CLAUDE.md files BEFORE you bootstrap, and write `<WS>/REVIEWERS.md` when you find
