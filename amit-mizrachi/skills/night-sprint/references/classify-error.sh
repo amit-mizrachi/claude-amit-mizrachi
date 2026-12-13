@@ -6,6 +6,8 @@
 # Prints ONE line: `<class> [detail]`. Exit 0 always - "none" is a real answer.
 #
 #   transient <kind>       dropped connection, stalled stream, 529/500, DNS, timeout.
+#                          `transient host-sleep` is the laptop sleeping mid-call: the
+#                          watcher gives it its own cause, which never spends the ladder.
 #                          Infrastructure. Resume it, that is what the ladder is for.
 #   quota-session <epoch>  the rolling session limit, WITH the reset time it names.
 #                          Nothing to fix and nothing to retry until <epoch>. Wait.
@@ -141,6 +143,9 @@ if "session limit" in low or "usage limit" in low or "rate limit" in low:
 
 # --- everything else the API does to a session is infrastructure. Resume it.
 for needle, kind in (
+    # "API Error: Your computer went to sleep mid-response." (2026-12-13: four T03 deaths read
+    # as permission prompts while the laptop slept on battery; the ladder abandoned it twice).
+    ("went to sleep", "host-sleep"),
     ("connection closed", "connection-closed"),
     ("connection lost", "connection-lost"),
     ("stalled mid-stream", "stalled"),

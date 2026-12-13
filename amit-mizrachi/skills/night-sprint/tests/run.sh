@@ -50,6 +50,7 @@ check "dropped connection"            "transient connection-closed" "$(c connect
 # The exact line that killed the shapes-platform build conductor on 2026-10-02.
 check "lost connection"               "transient connection-lost"   "$(c connection-lost.jsonl)"
 check "529 overloaded"                "transient overloaded"        "$(c overloaded.jsonl)"
+check "laptop slept mid-call"         "transient host-sleep"        "$(c host-sleep.jsonl)"
 check "no error at all"               "none"                        "$(c clean.jsonl)"
 # The REVIEW-01 shape. Reporting the old error here would send the reviver after a session
 # that is alive and working, which is precisely how two agents end up in one worktree.
@@ -1042,6 +1043,22 @@ grep -q "STUCK BUILD api-error class=transient dns $DNS" "$P/state/EVENTS.log" \
   || no "a blocked session that died of ENOTFOUND is classed api-error, not permission-prompt" \
      "$(grep "BUILD" "$P/state/EVENTS.log" | tail -2)"
 check "and it is resumed" "ns-pslug-BUILD-r1 $DNS" "$(lastl | cut -d' ' -f1-2)"
+
+# --- `blocked` after the laptop slept is its own cause, with its own resume key. On 2026-12-13
+#     four sleeps on battery read as permission prompts and abandoned T03 twice.
+SLP=f0f0f0f0-0000-4000-8000-000000000003
+cp "$FIX/host-sleep.jsonl" "$PROJ/$SLP.jsonl"
+printf '%s\n' "$SLP" > "$P/state/BUILD.session"
+rm -f "$P/state/BUILD.revivals" "$P/state/.acted-BUILD"; : > "$P/state/.watch-seen"
+agent_s "$SLP" ns-pslug-BUILD blocked idle
+pw
+grep -q "STUCK BUILD host-sleep class=transient host-sleep $SLP" "$P/state/EVENTS.log" \
+  && ok "a blocked session that died of a laptop sleep is classed host-sleep" \
+  || no "a blocked session that died of a laptop sleep is classed host-sleep" \
+     "$(grep "BUILD" "$P/state/EVENTS.log" | tail -2)"
+grep -q "^resume-sleep host-sleep $SLP" "$P/state/BUILD.revivals" \
+  && ok "and its resume is booked on resume-sleep, not on the ladder" \
+  || no "and its resume is booked on resume-sleep, not on the ladder" "$(cat "$P/state/BUILD.revivals" 2>/dev/null)"
 printf '%s\n' "$WAIT" > "$P/state/BUILD.session"
 
 # --- busy, silent for 30 minutes, no error, turn never closed: a call that hung. That one IS dead.

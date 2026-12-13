@@ -437,6 +437,7 @@ for r in rows:
         # AND restart rungs. So classify first; only an error-free `blocked` is a prompt.
         cls="$(classify "$sid")"
         case "$cls" in
+          "transient host-sleep"*) cause=host-sleep ;;
           transient*) cause=api-error ;;
           quota*|auth*) cause="${cls%% *}" ;;
           *) cause=permission-prompt ;;
@@ -480,6 +481,7 @@ for r in rows:
           if [ "$idle" -ge "$STALL_MIN" ]; then
             cls="$(classify "$sid")"
             case "$cls" in
+              "transient host-sleep"*) cause=host-sleep ;;
               transient*) cause=api-error ;;
               quota*|auth*) cause="${cls%% *}" ;;
               *) cause=idle ;;
@@ -507,6 +509,7 @@ for r in rows:
         if grep -qxF "$tag:maybe-died" "$SEEN" 2>/dev/null; then
           cls="$(classify "$sid")"
           case "$cls" in
+            "transient host-sleep"*) cause=host-sleep ;;
             transient*) cause=api-error ;;
             quota*|auth*) cause="${cls%% *}" ;;
             *) cause=ended-without-signal ;;
