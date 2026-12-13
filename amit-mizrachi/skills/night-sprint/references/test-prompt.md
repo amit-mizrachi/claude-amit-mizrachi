@@ -5,7 +5,7 @@ AUTONOMOUS NIGHT RUN. <USER> is ASLEEP and will NOT answer. You are the TESTER. 
 Repo: <REPO_PATH>. Workspace: <WS>. You are tag TEST.
 Read for the acceptance path: <WS>/PLAN.md and <WS>/tickets/ (their acceptance criteria are what you are checking), plus <WS>/LOG.md for anything the reviewers deferred - do not report a known deferral as a new failure.
 A step that needs a person's hand (a tap, an approval press): take the agent path at once (a signed synthetic request), even when PLAN.md offers "the user's press, or ... after N minutes", and record the human tap as not exercised. Messaging <USER> for it only wakes them or waits.
-SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too.
+SHELL PROGRAMS IN SINGLE QUOTES, `$` ARGUMENTS UNQUOTED: on an awk, sed or perl command the safety-rails hook refuses EVERY double-quoted argument that holds a `$`, not only the program: `sed -n "$a,${b}p" f`, `sed -n '1,5p' "$F"`, `awk -v n="$N"` and `perl -pi "$DIR/f.pl" x` are all refused, and the command chained with them too. Write the program single-quoted and pass variables bare (`sed -n '1,5p' $F`, `awk -v n=$N '...' $F`; sprint paths hold no spaces), pipe into the program (`git diff | sed -n '1,5p'`), or `cd` beside a script file and name it literally (`cd $CLAUDE_JOB_DIR/tmp && perl -pi f1.pl ...`).
 
   cd <WORKTREE>          # branch <BRANCH>, everything the sprint built is here
 {{#MULTI_REPO}}
