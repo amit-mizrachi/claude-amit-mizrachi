@@ -184,7 +184,11 @@ Decide that deliberately rather than discovering it in the morning.
    **`VERIFY` is what PR CI runs, recorded for the `CI` ticket - never run it locally**, not even to
    check it resolves: the full suite runs only on the PR. **`FORMAT_CHECK` is the formatter or
    lint gate CI runs that the static checks would otherwise miss**; find it now, because local
-   green that is not CI green is how a sprint reports 21 finished stages over a red PR.
+   green that is not CI green is how a sprint reports 21 finished stages over a red PR. Pin the
+   repo's own affected command (`pnpm lint:affected --base=origin/<BASE>`, `nx affected -t
+   lint,typecheck`) over a hand-picked project list, and add the repo's fast structural validators
+   CI gates on (an inventory or registry check that runs in seconds): a hand list names the
+   projects the plan expects, not the ones a ticket ends up touching.
 
    **`CONTEXT_WINDOW`** is `200000` normally and `1000000` on a 1M model. It cannot be inferred
    later - a 1M model records the same name in the transcript as the 200k one - and getting it
