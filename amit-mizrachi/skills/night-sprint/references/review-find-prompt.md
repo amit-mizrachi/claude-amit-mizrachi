@@ -167,7 +167,7 @@ DELETE THIS WHOLE SECTION when rendering a checkpoint review. It applies only to
 
 Measure, do not estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up.
 
-Check it after the reviewers' reports return; that is where the number jumps, once per report. You do no fixing, so you should finish inside your window comfortably. If you somehow reach <RELAY_AT_USED>% before posting, WRITE THE MANIFEST AND POST IT FIRST - a review that dies holding un-posted findings has produced nothing - then relay per the CONTEXT RELAY section of <WS>/PLAN.md, carrying the un-triaged findings so your successor does not re-run the review.
+Check it after the reviewers' reports return; that is where the number jumps, once per report. While a Codex run is going, call only `codex_check`: reading the diff, the tickets or grepping the code to pre-verify spends the window the reports need (a final reviewer that did this reached 94% used before posting). Verify a finding only after its report returns, by reading the few lines it cites. If you somehow reach <RELAY_AT_USED>% before posting, WRITE THE MANIFEST AND POST IT FIRST - a review that dies holding un-posted findings has produced nothing - then relay per the CONTEXT RELAY section of <WS>/PLAN.md, carrying the un-triaged findings so your successor does not re-run the review.
 
 ## WHEN DONE - in this order, and the order matters
 
