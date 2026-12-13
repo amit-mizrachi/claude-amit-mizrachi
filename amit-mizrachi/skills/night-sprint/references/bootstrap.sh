@@ -238,6 +238,17 @@ if [ "$DEV_ENV" != "none" ] && [ -z "${NIGHT_SPRINT_SKIP_AWS_CHECK:-}" ] && comm
   if [ -n "$AWS_WARN" ]; then echo "bootstrap: WARNING - $AWS_WARN" >&2; fi
 fi
 
+# --- power. The plugin's caffeinate hook runs `caffeinate -i -s`, and `-s` holds only on AC: on
+#     battery a closed lid or a low charge still sleeps the Mac, and every session, the runner and
+#     the CI wait stop with it (2026-12-12, CI ticket: asleep on battery at 22% from 01:31 to 07:07,
+#     misread as a permission prompt). Same rule as AWS: a warning for the kickoff message.
+POWER_WARN=""
+if [ "$(uname)" = "Darwin" ] && command -v pmset >/dev/null 2>&1 \
+   && pmset -g batt 2>/dev/null | head -1 | grep -q "Battery Power"; then
+  POWER_WARN="the Mac runs on battery: plug it in to AC and leave the lid open, or it sleeps mid-night and the sprint stops with it"
+  echo "bootstrap: WARNING - $POWER_WARN" >&2
+fi
+
 # Resolve the {{#BLITZ}} / {{^BLITZ}} blocks in every copied template once, now that facts.env
 # says which mode this is. A session that fills a template by hand (a continuation) then never
 # sees a marker, and render.sh finds nothing left to decide.
@@ -286,4 +297,5 @@ fi
 : > "$WS/state/EVENTS.log"
 printf '%s bootstrap workspace ready\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$WS/state/EVENTS.log"
 if [ -n "$AWS_WARN" ]; then printf '%s bootstrap WARNING %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$AWS_WARN" >> "$WS/state/EVENTS.log"; fi
+if [ -n "$POWER_WARN" ]; then printf '%s bootstrap WARNING %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$POWER_WARN" >> "$WS/state/EVENTS.log"; fi
 echo "bootstrap: $WS ready - $(printf '%s\n' $SCRIPTS | wc -l | tr -d ' ') scripts, $(printf '%s\n' $TEMPLATES | wc -l | tr -d ' ') templates"
