@@ -135,6 +135,10 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     *)   sleep 30 ;;
   esac
 done
+# The deadline can fall on a red lane that is still waiting for an open run: the draft run's red
+# ci-complete while the ready run is still going. That is pending, not red (2026-12-13,
+# remove-old-mcp-apps CI: FAIL on ci-complete at e49f0ac50, PASS two minutes later).
+if [ "$rc" = 1 ] && runs_open; then rc=8; fi
 
 # Whatever happened, record which lanes are not green - a verdict nobody can act on is half a
 # verdict. Names only; the logs stay on GitHub where they cost no context.

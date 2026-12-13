@@ -475,6 +475,9 @@ if printf '%s' "$code" | grep -q 'headRefOid' && ! printf '%s' "$code" | grep -q
 else
   no "F6 acceptance compares against the PR head, not a local tracking ref" "still reading a local ref"
 fi
+printf '%s' "$code" | grep -q 'if \[ "\$rc" = 1 \] && runs_open; then rc=8; fi' \
+  && ok "F6 a deadline on a red lane with a run still open is UNKNOWN, not FAIL" \
+  || no "F6 a deadline on a red lane with a run still open is UNKNOWN, not FAIL" "a stale draft-run red reads as a final FAIL"
 grep -q 'AFTER="\$(pr_head)"' "$REF/accept.sh" \
   && ok "F6 the head is re-read after the wait" \
   || no "F6 the head is re-read after the wait" "a PASS could name a commit the checks never ran on"
