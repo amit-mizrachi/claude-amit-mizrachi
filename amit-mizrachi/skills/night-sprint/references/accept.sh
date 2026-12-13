@@ -143,7 +143,14 @@ failing="$(printf '%s\n' "${out:-}" | awk '$2=="fail"||$2=="failure"{printf "%s 
 # The PR can advance WHILE we wait - a bot push, another checkout, a rebase. Re-read the head
 # before writing PASS, because a pass is a statement about one specific commit and this is the
 # only moment we can still check that the commit is the one the checks ran against.
+# An empty read is GitHub out of reach (network down, laptop asleep), not a moved head: retry it
+# before saying so (2026-12-12, CI ticket: "head moved to unknown" on a network blip, no push).
 AFTER="$(pr_head)"
+for _ in 1 2 3 4 5; do [ -n "$AFTER" ] && break; sleep 20; AFTER="$(pr_head)"; done
+if [ -z "$AFTER" ]; then
+  verdict "UNKNOWN $LOCAL cannot read the PR head from GitHub after the checks (network) - re-run accept.sh"
+  exit 2
+fi
 if [ "$AFTER" != "$REMOTE" ]; then
   verdict "UNKNOWN $LOCAL the PR head moved to ${AFTER:-unknown} while the checks were running - re-run accept.sh on the new head"
   exit 2
