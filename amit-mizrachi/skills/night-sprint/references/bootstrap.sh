@@ -248,6 +248,20 @@ if [ "$(tr -d '[:space:]' < "$WS/MODE")" = "research" ]; then
   : > "$WS/state/.pr-asked"
 fi
 
+# --- code mode: the sprint's own worktree in each repo (`<repo>/.claude/worktrees/<slug>`) is a
+#     folder this run made, so `claude --bg` refuses it until it is trusted. T01 of
+#     threaded-alerts-relay died "Workspace not trusted" this way and waited for the conductor
+#     to run trust.sh by hand. Only a tree under `.claude/worktrees/` is marked: the user's own
+#     checkout is never trusted here, they opened it in Claude Code themselves.
+if [ "$(tr -d '[:space:]' < "$WS/MODE" 2>/dev/null)" != "research" ]; then
+  for wt in $(cat "$WS/WORKTREE" 2>/dev/null; sed -n 's/^WORKTREE=//p' "$WS"/repos/*.env 2>/dev/null); do
+    case "$wt" in
+      */.claude/worktrees/*)
+        bash "$WS/trust.sh" "$wt" || echo "bootstrap: WARNING - could not mark $wt trusted; T01 may fail with 'Workspace not trusted'" >&2 ;;
+    esac
+  done
+fi
+
 # --- the reviewer roster every FIND step runs. The conductor writes REVIEWERS.md before this
 #     script when the invocation or an AGENTS.md line names reviewers (SKILL.md, "The reviewer
 #     roster"). With none, every review runs the one default reviewer, so a sprint that names no
