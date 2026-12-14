@@ -208,6 +208,11 @@ Decide that deliberately rather than discovering it in the morning.
    its checks: one night's gate named 2 of its 6 node checks "e.g.", a ticket deleted a Worker,
    and the 6th (`coralogix-registry`) failed in review and would have failed CI.
    Run `FORMAT_CHECK` once on the base before the first ticket: it must exit 0 on this laptop.
+   Run it on zero files too, and on one file of each type the tickets will touch, also when
+   you copy an earlier sprint's gate. macOS ships bash 3.2, where `set -u` calls an empty array
+   unbound: guard every array loop with `[ ${#a[@]} -gt 0 ]`. One night's gate was copied from
+   the night before with an unguarded `.hcl` loop and `tofu fmt` on `.hcl`; FIX-FINAL repaired
+   it mid-sprint, through two hook-refused edits.
    A check that needs a CI secret stops without it (exit 2 on a missing token): swap it for its
    offline proxy, the test file that runs the same validator, and say so in PLAN.md. One night's
    gate named `check:production-specs`, which needs a repository secret, so the gate was red on
