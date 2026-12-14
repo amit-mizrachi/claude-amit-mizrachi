@@ -30,6 +30,14 @@
 # session is nearly full. Sidechain rows are subagents running in their OWN windows; counting
 # them reports the parent as full while it is not, so they are skipped.
 #
+# 0 IS A FRESH SESSION, so the session's first turn is the baseline. A session is born holding
+# the system prompt, tool schemas, skill list and its own prompt: about 80K tokens on the
+# shapes-platform machine, 40% of a 200K window before it does anything. Counted raw, that put
+# every session of threaded-alerts-relay past RELAY_AT_USED (30) at birth: T05 relayed three
+# times in twelve minutes, each successor re-reading PLAN.md, and the runner flagged every tag
+# OVERDUE within two minutes of launch. The gauge reports the share of the window LEFT AT
+# BIRTH that the session has since spent: (now - first) / (window - first).
+#
 #   CONTEXT_WINDOW defaults to 200000. A 1M-context model needs it passed - the transcript
 #   records the model as `claude-opus-5` whether or not it is the 1M variant, so the window
 #   cannot be inferred from the file. The sprint pins it in <WS>/CONTEXT_WINDOW at kickoff.
@@ -45,9 +53,11 @@ WINDOW="${2:-200000}"
 f="$(ls -t "$HOME"/.claude/projects/*/"$SID".jsonl 2>/dev/null | head -1)"
 [ -n "$f" ] || exit 1
 
-# Only the tail is needed - the last main-thread turn is what counts - and a whole night's
-# transcript is large. A partial first line from `tail` just fails to parse and is skipped.
-tail -n 1500 "$f" 2>/dev/null | python3 -c '
+# The head holds the baseline turn and the tail the current one; a whole night's transcript is
+# large, so neither reads the middle. A partial first line from `tail` fails to parse and is
+# skipped. On a short transcript the two overlap, which changes nothing: the first main-thread
+# turn seen is the baseline and the last is the current size.
+{ head -n 300 "$f"; tail -n 1500 "$f"; } 2>/dev/null | python3 -c '
 import json, sys
 
 try:
@@ -58,6 +68,7 @@ if win <= 0:
     win = 200000.0   # a missing or malformed CONTEXT_WINDOW must not silently disable the relay
 
 used = None
+base = None
 for line in sys.stdin:
     line = line.strip()
     if not line:
@@ -76,8 +87,14 @@ for line in sys.stdin:
             + (usage.get("cache_creation_input_tokens") or 0)
             + (usage.get("cache_read_input_tokens") or 0)
             + (usage.get("output_tokens") or 0))
+    if base is None:
+        base = used
 
 if used is None:
     sys.exit(1)
-print(max(0, min(100, int(round(100.0 * used / win)))))
+# A window no larger than the baseline (a wrong CONTEXT_WINDOW) falls back to the raw share,
+# so the relay still fires instead of dividing by zero or going negative.
+room = win - (base or 0)
+pct = 100.0 * (used - base) / room if room > 0 else 100.0 * used / win
+print(max(0, min(100, int(round(pct)))))
 ' "$WINDOW"
