@@ -15,7 +15,7 @@
 //   ["wait", "1500" | selector]   wait some ms, or for a selector to be visible
 //   ["scroll", "600"]             scroll down by px
 //   ["shot", "people list", "what the step proves"]   a screenshot with a caption
-// A failing step takes error-<n>.png and ends the walk; the video and gallery are still written.
+// A failing step takes error-<n>.jpg and ends the walk; the video and gallery are still written.
 import { chromium } from "playwright";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, existsSync } from "node:fs";
@@ -65,6 +65,8 @@ page.on("pageerror", (e) => consoleErrors.push(String(e).slice(0, 300)));
 
 const log = [];
 const shots = [];
+// JPEG, not PNG: 20 full-page PNGs came to 11 MB and the Artifact upload timed out (408) four times.
+const SHOT = { type: "jpeg", quality: 70 };
 const settle = async () => {
   await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
 };
@@ -103,9 +105,9 @@ async function run(step, n) {
       await page.mouse.wheel(0, Number(a ?? 500));
       return page.waitForTimeout(400);
     case "shot": {
-      const file = `shots/${String(n).padStart(2, "0")}-${(a ?? "shot").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`;
+      const file = `shots/${String(n).padStart(2, "0")}-${(a ?? "shot").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.jpg`;
       await settle();
-      await page.screenshot({ path: join(out, file) });
+      await page.screenshot({ path: join(out, file), ...SHOT });
       shots.push({ file, title: a ?? `step ${n}`, note: b ?? "" });
       return;
     }
@@ -123,8 +125,8 @@ for (const [i, step] of steps.entries()) {
     log.push({ n, step, result: "PASS", ms: Date.now() - started, url: page.url() });
     console.log(`PASS ${n} ${JSON.stringify(step)}`);
   } catch (error) {
-    const file = `shots/error-${String(n).padStart(2, "0")}.png`;
-    await page.screenshot({ path: join(out, file) }).catch(() => {});
+    const file = `shots/error-${String(n).padStart(2, "0")}.jpg`;
+    await page.screenshot({ path: join(out, file), ...SHOT }).catch(() => {});
     shots.push({ file, title: `FAILED at step ${n}`, note: `${JSON.stringify(step)}: ${String(error.message).split("\n")[0]}` });
     log.push({ n, step, result: "FAIL", error: String(error.message).slice(0, 500), url: page.url() });
     console.log(`FAIL ${n} ${JSON.stringify(step)} ${String(error.message).split("\n")[0]}`);
