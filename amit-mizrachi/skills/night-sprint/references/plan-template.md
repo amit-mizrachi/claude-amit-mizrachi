@@ -175,6 +175,13 @@ call <USER> may want to reverse. Anything an agent could simply have done - addi
 found it either does it, or writes one line to `state/FOLLOWUPS.md` for the morning report to
 turn into a ticket.
 
+**An apply the shipped code needs is planned as an ORDER, not a step.** Before you write "apply
+unit X before merge" into a ticket, read the repo's apply rules (who applies, and from which
+ref) and its deploy-order note. A repo that applies only from fresh `main` cannot apply a
+resource that exists only on the sprint branch. A service that reads config once at boot breaks
+until a restart when the resource arrives later. Then the infra is its own PR, merged and applied
+first: name it here, and keep the sprint PR's merge blocked on it.
+
 Known from kickoff, before a single session runs:
 
 - <anything the conductor already knows will need the user - a key, an apply, a flag>
