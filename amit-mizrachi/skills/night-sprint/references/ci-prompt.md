@@ -29,7 +29,7 @@ Read <WS>/facts.env for FORMAT_CHECK and VERIFY, and the repo's AGENTS.md / CLAU
 
 1. **Sync to the pushed head.** `git fetch origin <BRANCH>`. If your tree has uncommitted changes or local commits that are not on `origin/<BRANCH>`, a CI session before you died mid-fix: read them, and either finish that fix (step 4) or discard it. Then `git checkout -q --detach origin/<BRANCH>`. The head can move under you - FIX-TEST pushes too - so sync every time round the loop.
 
-2. **Read CI without blocking for long.** Run, with a 10-minute tool timeout:
+2. **Read CI without blocking for long.** Run it in the foreground, as a Bash call of its own with `timeout: 600000`, then run it again in the next call while it says pending. The foreground call is your wait: it keeps the session visibly working. A background run or a shell loop around it leaves the session silent for half an hour, the watcher reads that as a stall and spends a revive on it (CI-genui, 2026-12-14: two such revives, then abandoned):
 
 {{^MULTI_REPO}}
        bash <WS>/accept.sh <WS> 540 "$PWD"

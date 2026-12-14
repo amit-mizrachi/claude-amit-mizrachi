@@ -1604,6 +1604,8 @@ grep -q 'accept\.sh' "$REF/review-find-prompt.md" \
 grep -q 'bash <WS>/accept.sh <WS> 540 "[$]PWD"$' "$REF/ci-prompt.md" \
   && ok "the CI ticket reads CI in short waits, from its own tree" \
   || no "the CI ticket reads CI in short waits, from its own tree" "no accept.sh call on \$PWD"
+grep -q 'Run it in the foreground, as a Bash call of its own with `timeout: 600000`' "$REF/ci-prompt.md" \
+  && ok "the CI ticket waits for CI in the foreground" || no "the CI ticket waits for CI in the foreground" "no foreground rule"
 grep -q 'Never `cd <WORKTREE>`' "$REF/ci-prompt.md" \
   && ok "the CI ticket stays out of the shared tree" || no "the CI ticket stays out of the shared tree" "no rule"
 grep -q 'YOU ARE ASYNC. NOTHING WAITS FOR YOU' "$REF/ci-prompt.md" \
