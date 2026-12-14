@@ -63,6 +63,18 @@ on their Boxes page in Machina Studio.
    image snapshot. `failed`: read `cloud_box_logs`, record the error, and go to "When it will not
    come up".
 
+### Gen UI on a `machina_branch` box
+
+A box started with `machina_branch` has no `mcp-apps/policy` key in its local Machina CONFIG KV, so
+every Gen UI form is refused (box log `agent.genui.refused` -> `agent.genui.review_unavailable`; the
+chat says the review "isn't available right now"). When the golden path draws a Gen UI form, seed
+the key from the branch before the first step, in the box:
+
+    cd /workspace/shapes-machina && C=.wrangler/dev-api/dev-api/shapes-general-agent/wrangler.json && npx wrangler kv key put --local --persist-to .wrangler/dev-api -c $C --binding CONFIG "mcp-apps/policy" --path infra/seed/mcp-apps-policy.json && touch $C
+
+The trap and its cause: shapes-machina `docs/shapes-knowledge/agents-context/framework-genui.md`.
+Record the seed under "What the walk wrote to the box"; it is box setup, never a code finding.
+
 ## The app
 
 - URL: `https://<id>-dev.shapes.services`. Cloudflare Access guards it; `walk-capture.sh` loads the box
