@@ -133,6 +133,13 @@ if [ ! -f "$STATE/$TAG.cwd" ] && { [ -f "$STATE/$TAG.isolate" ] || [ -f "$STATE/
   note "worktree $OWN ($out)"
   WT="$OWN"
 fi
+# An isolated or snapshot tag's tree at <sprint tree>-<TAG> is one this script made (now or on
+# an earlier launch), so the trust step below owns it too, wherever the user's repo lives. A
+# plain <TAG>.cwd is not enough: it also points a tag at the user's own repo.
+OWN_TREE=0
+if { [ -f "$STATE/$TAG.isolate" ] || [ -f "$STATE/$TAG.snapshot" ]; }; then
+  case "$WT" in *-"$TAG") OWN_TREE=1 ;; esac
+fi
 
 # Record the branch tip as this tag starts. The watcher diffs against it to tell whether the
 # session has produced any work yet, and holds the context relay until it has - a session
@@ -143,13 +150,18 @@ git -C "$WT" rev-parse HEAD > "$STATE/$TAG.headsha" 2>/dev/null || true
 # and the tag never starts - every product-research run stalled on T01 this way. That is the
 # workspace itself, anything under it (a research sprint's <WS>/work and its own trees), and its
 # direct parent (a night-marathon conductor runs in <WS>, its phase chain lives in <WS>/phases).
-# The user's repo is never one of these: they opened it in Claude Code themselves.
+# So is a tag's own tree (a review snapshot, a blitz ticket, CI, RETRO) that this script added
+# beside the sprint tree: on a fresh clone the user never opened, REVIEW-C1 of
+# dodly-alert-access-and-verdict-emoji died "Workspace not trusted" and its checkpoint never ran.
+# The user's repo itself is never trusted here: they opened it in Claude Code themselves.
 # A folder already trusted costs one read. If marking fails, say so and launch anyway: the CLI
 # then decides exactly as it did before this step existed, and a refusal takes the failure path.
 ws_real="$(cd "$WS" && pwd -P)"
 wt_real="$(cd "$WT" 2>/dev/null && pwd -P)"
-case "$wt_real" in
-  "$ws_real"|"$ws_real"/*|"$(dirname "$ws_real")")
+trust_it=$OWN_TREE
+case "$wt_real" in "$ws_real"|"$ws_real"/*|"$(dirname "$ws_real")") trust_it=1 ;; esac
+case "$trust_it" in
+  1)
     if [ -f "$WS/trust.sh" ] && ! out="$(bash "$WS/trust.sh" "$WT" 2>&1)"; then
       echo "launch: warning - could not mark $WT trusted, launching anyway: $out" >&2
       note "warning: could not mark $WT trusted"
