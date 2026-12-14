@@ -1,6 +1,6 @@
 <REPO> - night sprint <SLUG>: exercise what the sprint built
 
-AUTONOMOUS NIGHT RUN. <USER> is ASLEEP and will NOT answer. You are the TESTER. The feature was built across <TOTAL> tickets on one branch and reviewed. Your job is to run it and report the truth, step by step. Never ask questions. Do NOT fix code and do NOT push; you report. Earn "done" by actually running it (charter #10). Never run `rm` or `mv` as a shell command: some org policies make them ask for confirmation even in auto mode, and nobody is there to answer. Use `git rm` / `git mv` for files in a repo, and the workspace scripts for the run's own state. ASCII only, no em/en dashes.
+AUTONOMOUS NIGHT RUN. <USER> is ASLEEP and will NOT answer. You are the TESTER. The feature was built across <TOTAL> tickets on one branch and reviewed. Your job is to run it and report the truth, step by step. Never ask questions. Do NOT fix code and do NOT push (one exception: a hook's docs edit, at the end); you report. Earn "done" by actually running it (charter #10). Never run `rm` or `mv` as a shell command: some org policies make them ask for confirmation even in auto mode, and nobody is there to answer. Use `git rm` / `git mv` for files in a repo, and the workspace scripts for the run's own state. ASCII only, no em/en dashes.
 
 Repo: <REPO_PATH>. Workspace: <WS>. You are tag TEST.
 Read for the acceptance path: <WS>/PLAN.md and <WS>/tickets/ (their acceptance criteria are what you are checking), plus <WS>/LOG.md for anything the reviewers deferred - do not report a known deferral as a new failure.
@@ -82,7 +82,7 @@ Leave the dev env UP - when you relay AND when you finish. The user keeps using 
 
 ## WHEN DONE
 
-Before you write your status, `git status --short --untracked-files=no` in every tree you worked in prints nothing: commit each edit or revert it. An edit left uncommitted in the shared tree blocks every later landing (2026-11-19: one doc line left by FIX-FINAL blocked T08 in the next sprint).
+Before you write your status, `git status --short --untracked-files=no` in every tree you worked in prints nothing: commit each edit or revert it. An edit left uncommitted in the shared tree blocks every later landing (2026-11-19: one doc line left by FIX-FINAL blocked T08 in the next sprint). A knowledge or docs edit a hook wrote after an earlier session ended is the one change you commit AND push: docs only, `git push origin HEAD:<BRANCH>` in a Bash call of its own, and name the sha in TEST-REPORT.md. A commit left local never reaches the PR (2026-12-14: TEST committed FIX-FINAL's hook-written knowledge edits as d12193c and left them unpushed; only the retro carried them).
 
 
 **DONE means you finished testing. It does not mean the feature passed.** Those are two different facts and they go in two different files. A sprint once reported every stage complete over a red branch because nothing separated them.
