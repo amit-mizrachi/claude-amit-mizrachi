@@ -54,8 +54,11 @@ on their Boxes page in Machina Studio.
    it up to date with "After a push" before the first step.
 2. Else `cloud_box_start` with `branch: <the platform sprint branch, or main>`, `machina_branch: <the
    machina sprint branch>` when the sprint has one, `if_exists: "use"`, `name: "night-sprint <slug>"`
-   and `sleep_after_hours: 6` (the maximum). Nobody can answer the "you already have a box" question
-   tonight, so `if_exists: "use"` is the answer. Write the id at once: `echo <id> > <WS>/state/ENV.id`.
+   and `sleep_after_hours: 6` (the maximum). Add `features: ["slack"]` when a PLAN.md golden-path
+   step sends, previews or receives on Slack: without it the box holds no Slack app, the account has
+   no Slack connection, and every Slack step ends NOT RUN (notifications-genui-test: steps 5, 9 and
+   10). PLAN.md's safety rule still decides who a Slack send may reach. Nobody can answer the "you
+   already have a box" question tonight, so `if_exists: "use"` is the answer. Write the id at once: `echo <id> > <WS>/state/ENV.id`.
 3. Poll `cloud_box_status` every 60 seconds until `ready`: about 4 to 6 minutes, up to 25 on a fresh
    image snapshot. `failed`: read `cloud_box_logs`, record the error, and go to "When it will not
    come up".
