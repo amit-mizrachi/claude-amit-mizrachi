@@ -277,7 +277,8 @@ research citation check.
 ### `codex-bridge` (MCP server)
 
 A local stdio MCP server that drives the OpenAI Codex CLI, so you can ask Codex questions from
-Claude Code: `codex_ask` blocks for an answer, `codex_start` runs longer work in the background,
+Claude Code: `codex_advise` takes no arguments and gets advice on the current conversation,
+`codex_ask` blocks for an answer, `codex_start` runs longer work in the background,
 `codex_check` / `codex_reply` / `codex_list` / `codex_cancel` poll, continue, list and stop
 runs, and `codex_status` checks that `codex` is installed and logged in. Every run is a normal Codex session, so `codex resume <session_id>` takes it over in a
 terminal. It registers itself from the plugin's `.mcp.json` as

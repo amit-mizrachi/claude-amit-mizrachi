@@ -28,12 +28,13 @@ override. Without `codex`, the server still starts: `codex_status` says `ready: 
 install line, and every other call fails at once with the same line.
 
 Registered it by hand before (`claude mcp add codex-bridge ...`)? Remove that copy, or you get
-the same six tools twice: `claude mcp remove codex-bridge --scope user`.
+the same tools twice: `claude mcp remove codex-bridge --scope user`.
 
 ## Tools
 
 | Tool | What it does |
 |---|---|
+| `codex_advise` | Get advice on the work in progress. No arguments: it sends the current conversation. |
 | `codex_ask` | Ask a question and wait for the answer. Read-only by default. |
 | `codex_start` | Launch a background session, return a session id at once. Workspace-write by default. |
 | `codex_check` | Status, transcript, latest answer, token usage. Can block until done. |
@@ -58,6 +59,26 @@ the same six tools twice: `claude mcp remove codex-bridge --scope user`.
 - `cwd` - the workspace root. Always pass the repo you mean.
 - `config` - any other `config.toml` override, for example
   `{"model_verbosity": "low"}`.
+
+## Advice on the current conversation
+
+`codex_advise` works like Claude Code's built-in advisor, with Codex as the reviewer. Claude calls
+it on its own before committing to an approach, when stuck, and before declaring work done. You can
+also just say "get Codex's advice on this".
+
+- **It sends your conversation to OpenAI**: your messages, Claude's replies, and tool calls with
+  their output, which can include database rows, mail or chat that Claude read. Known secret formats
+  (AWS, GitHub, Slack, OpenAI and Anthropic keys, JWTs, private keys) are redacted. Personal data is
+  not. Codex keeps its own copy in `~/.codex/sessions/`; the bridge keeps none. To turn the tool
+  off, deny `mcp__plugin_amit-mizrachi_codex-bridge__codex_advise` in your permissions.
+- **What Codex sees**: everything since the last compaction, up to about 400,000 characters
+  (85-100K tokens). Long tool output is cut first, then the oldest middle part. Thinking, images and
+  the built-in advisor's answers are left out.
+- **How it finds the conversation**: Claude Code sends each call's tool-use id to the server, and
+  only the transcript containing that id is used. No match means an error, and nothing is sent.
+  This id is not in Claude Code's public docs, so an update could remove it.
+- It always runs read-only, with the model and effort from `~/.codex/config.toml`.
+- Turns you undid with rewind may still be included.
 
 ## Talking to it
 
