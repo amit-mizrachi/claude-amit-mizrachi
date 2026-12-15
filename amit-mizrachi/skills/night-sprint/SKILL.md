@@ -188,7 +188,10 @@ Decide that deliberately rather than discovering it in the morning.
    repo's own affected command (`pnpm lint:affected --base=origin/<BASE>`, `nx affected -t
    lint,typecheck`) over a hand-picked project list, and add the repo's fast structural validators
    CI gates on (an inventory or registry check that runs in seconds): a hand list names the
-   projects the plan expects, not the ones a ticket ends up touching. Then read the nested
+   projects the plan expects, not the ones a ticket ends up touching. Take every step of the CI job
+   a validator comes from, its fast tests included: one night's gate ran `validate-root.mjs`, green,
+   but not the same job's `nx run shapes-platform:test`, whose release-set test failed CI on the
+   ticket that added a project. Then read the nested
    AGENTS.md of every tree the tickets touch and add each "before you push, run" command it names:
    an affected run can skip a parent project's lint for a child project's files (one night's gate
    missed `nx run shapes-vibe:lint`, the Biome check that tree's AGENTS.md names, and a ticket hit
