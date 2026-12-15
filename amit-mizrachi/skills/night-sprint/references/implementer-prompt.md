@@ -125,6 +125,8 @@ Do not fix it and do not leave it unsaid. One line:
 
 The morning report turns that file into tickets. This is the pressure valve for "while I'm here".
 
+Read <WS>/state/FOLLOWUPS.md before you append, and before your first local gate run. A line an earlier ticket already wrote about the same file or target stays one line: add nothing. A gate part an earlier line records as broken on this machine (an out-of-memory typecheck, a test runner that cannot start) is skipped, not re-run: name it in your summary as "left to CI, see FOLLOWUPS". On 2026-12-14 five tickets each re-ran an io-server typecheck that ran out of memory every time, and four logged the same pre-existing io-client type error.
+
 ## WHEN YOU ARE DONE - in this order, and the order matters
 
 {{^BLITZ}}
