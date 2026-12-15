@@ -43,7 +43,7 @@ Case 1 - the sprint branch. Your tree is already detached on it. Bring it to the
     ... commits ...
     git push origin HEAD:<branch>
 
-Run each push alone in a Bash call of its own (a safety hook refuses a chained or piped push). If the push is refused because the branch moved, `git fetch origin <branch> && git rebase origin/<branch>` (your own unpushed commits only) and push again. Never force. A push starts CI on the sprint PR again: keep case-1 commits to docs and config that the repo's format/lint gate passes.
+Run each push alone in a Bash call of its own, as `git -C <tree> push ...` (a safety hook refuses a chained or piped push, and any Bash call whose text holds a `cd` or a heredoc beside the push). If the push is refused because the branch moved, `git fetch origin <branch> && git rebase origin/<branch>` (your own unpushed commits only) and push again. Never force. A push starts CI on the sprint PR again: keep case-1 commits to docs and config that the repo's format/lint gate passes.
 
 Case 2 - an open retro PR: `git fetch origin <its branch> && git switch --detach origin/<its branch>`, commit, `git push origin HEAD:<its branch>`.
 
