@@ -76,6 +76,16 @@ At `<RELAY_AT_USED>`% used, the session:
 
 A review or SYNTH session relays the same way, carrying its manifest or its draft page.
 
+The conductor holds itself to the same two rungs, measured at every event it receives (the session
+the user invoked the skill in measures against its own model's window, as SKILL.md says; every
+conductor after it uses `<CONTEXT_WINDOW>`). At `<RELAY_AT_USED>`% used it flushes `LOG.md`, runs
+`bash <WS>/retire.sh <WS> --self`, and `/next-prompt`s a fresh conductor, passing `--settings` the
+JSON `bash <WS>/agents.sh settings` prints and `--permission-mode` the mode in
+`<WS>/PERMISSION_MODE`, so the successor runs on the sprint's model, compaction line and
+permission mode. The successor's prompt says to read this PLAN.md, LOG.md and state/, run
+`bash <WS>/retire.sh <WS> --wait 60` right after its first step, arm its Monitor on
+`bash <WS>/runner.sh follow <WS>`, and relay the same way when its own turn comes.
+
 ## 6. Acceptance
 
 `DONE` means one session finished. The sprint delivered only if `state/ACCEPTANCE.verdict`

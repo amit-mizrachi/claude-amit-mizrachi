@@ -105,8 +105,10 @@ The parts that make it survive an unattended night:
   strictly one session at a time. The handoff line is early on purpose: a session with 75% of
   its window left writes a successor prompt worth reading. A floor holds the handoff back until
   the session has actually changed a file, so an early relay never buys a pure re-read; a 28%
-  ceiling expires that floor. Every session runs on `opus[1m]` and Claude Code compacts it at
-  30%, so all three lines fire before compaction can throw away what a handoff should carry.
+  ceiling expires that floor. Every session the sprint launches runs on its configured model and
+  compaction line, `opus[1m]` and 30% by default, so all three lines fire before compaction can
+  throw away what a handoff should carry. The session you invoke the skill in keeps its own
+  settings and measures its own window.
 - **A permission mode that cannot stall.** `acceptEdits` still prompts on shell commands, and
   a background session cannot answer a prompt - it just sits there. `bypassPermissions` needs
   a one-time interactive disclaimer nobody is awake to accept. So the default is `auto`: risky

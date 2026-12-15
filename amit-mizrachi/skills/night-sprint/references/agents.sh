@@ -305,8 +305,12 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
       # on, would otherwise print Remote Control off and nothing else, and the launch would run
       # on the user's default model. (A legacy workspace runs its own older copy of this file.)
       [ -d "$WS" ] || { echo "agents.sh settings: no workspace at $WS" >&2; exit 1; }
+      # Checked on the value the JSON is built from (whitespace stripped), not the file size: a
+      # file holding only a newline would otherwise pass and drop the pin from the JSON.
       for f in MODEL AUTOCOMPACT_PCT; do
-        [ -s "$WS/$f" ] || { echo "agents.sh settings: no $WS/$f - run session-facts.py --derive or bootstrap.sh first" >&2; exit 1; }
+        v=""
+        if [ -f "$WS/$f" ]; then v="$(tr -d '[:space:]' < "$WS/$f")" || v=""; fi
+        [ -n "$v" ] || { echo "agents.sh settings: no value in $WS/$f - run session-facts.py --derive or bootstrap.sh first" >&2; exit 1; }
       done
       printf '%s\n' "$SESSION_SETTINGS" ;;
     *) echo "usage: bash agents.sh settings [WS]   (or source it: . \"\$WS/agents.sh\")" >&2; exit 1 ;;

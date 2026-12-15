@@ -59,11 +59,15 @@ background agent** so it shows up in the Claude Code Agents screen (not the clip
    <JSON>
    SETTINGS
    m='<the --permission-mode value, or empty>'
+   cd "<repo absolute path>"
+   ```
+   then the checked launch, the same lines for a launch now and for one saved for later:
+   ```bash
    S="$(cat "$s")" && P="$(cat "$f")" && [ -n "$S" ] && [ -n "$P" ] \
      && printf '%s' "$S" | python3 -c 'import json,sys; json.load(sys.stdin)' \
      && case "$m" in ""|default|acceptEdits|auto|plan|dontAsk|bypassPermissions) true ;; *) false ;; esac \
      && if [ -n "$m" ]; then set -- --permission-mode "$m"; else set --; fi \
-     && cd "<repo absolute path>" && claude --bg --settings "$S" "$@" "$P"
+     && claude --bg --settings "$S" "$@" "$P"
    ```
    If that launches nothing, do not launch without the settings: report which check failed, so
    the caller can pass valid values and run this step again.
@@ -98,13 +102,11 @@ one checkout, make each prompt tell its session to use an isolated git worktree.
 - For any prompt you do NOT launch, write it to its own temp file
   (`mktemp -t next-prompt-phaseN`) and list the path so the user can launch it later with
   `claude --bg "$(cat <path>)"`. When the arguments carried `--settings`, the saved prompt needs
-  them too: keep the settings file from step 2 (or write one the same way) and give a launch
-  line that reads and checks both files before it starts anything, since a temp file can be
-  gone by the time it runs (drop `--permission-mode <mode>` when none was given):
+  them too: keep the settings file from step 2 (or write one the same way) and give the user
+  these values followed by step 2's checked launch, unchanged, so the saved launch reads and
+  checks both files and the mode before it starts anything (a temp file can be gone by then):
   ```bash
-  S="$(cat <settings path>)" && P="$(cat <path>)" && [ -n "$S" ] && [ -n "$P" ] \
-    && printf '%s' "$S" | python3 -c 'import json,sys; json.load(sys.stdin)' \
-    && claude --bg --settings "$S" --permission-mode <mode> "$P"
+  s='<settings path>'; f='<path>'; m='<the --permission-mode value, or empty>'
   ```
   A deferred phase then starts on the same model, compaction line and mode as one launched now.
 - Close with one line naming what was launched vs saved, e.g. "Launched Phase 1 as a

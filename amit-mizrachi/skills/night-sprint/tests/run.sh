@@ -801,6 +801,9 @@ check "agents.sh settings prints the same JSON for launches no script makes" "$W
 check "agents.sh settings ignores an inherited WS that names another workspace" "$WANT" \
   "$(WS="$SF" bash "$W/agents.sh" settings)"
 check "agents.sh settings takes the workspace as its argument" "$WANT" "$(bash "$REF/agents.sh" settings "$W")"
+WB="$SF/ws-blank"; mkdir -p "$WB"; printf '\n' > "$WB/MODEL"; printf '30\n' > "$WB/AUTOCOMPACT_PCT"
+check "agents.sh settings refuses a MODEL file that holds only whitespace" "1" \
+  "$(bash "$REF/agents.sh" settings "$WB" >/dev/null 2>&1; echo $?)"
 check "agents.sh settings refuses a workspace that does not exist" "1" \
   "$(bash "$REF/agents.sh" settings "$SF/no-such-ws" >/dev/null 2>&1; echo $?)"
 printf '[]' > "$M/agents.json"; printf 'OLD-SID\n' > "$W/state/T01.session"
@@ -1083,6 +1086,19 @@ check "a missing section: FAIL" "1" "$(rc_of)"
 good; edit "- [S1] Acme pricing - https://acme.example/pricing - accessed 2026-10-01
 - [S2] #sales thread - connector:Slack #sales 2026-09-30 p1727700000 - accessed 2026-10-01" ""
 check "an empty source list: FAIL" "1" "$(rc_of)"
+good
+B="$QWS/work/findings/02-blocked.md"
+printf '# 02: Blocked\n\n## Answer\nNone.\n\n## Findings\n- Nothing could be opened\n\n## Gaps\n- All of it.\n\n## Sources\n' > "$B"
+check "a blocked ticket's empty draft left in findings/ fails the next ticket's VERIFY" "1" "$(rc_of)"
+python3 -c 'import os,sys; os.replace(sys.argv[1], sys.argv[2])' "$B" "$QWS/state/T02.draft.md"
+check "moved out of findings/ as the prompt says, the next ticket passes" "0" "$(rc_of)"
+grep -q 'Before that, there is no findings file' "$REF/research-ticket-prompt.md" \
+  && grep -q 'state/<TAG>.draft.md' "$REF/research-ticket-prompt.md" \
+  && grep -q 'state/<CONT_TAG>.draft.md' "$REF/research-continuation-prompt.md" \
+  && grep -q 'BLOCKED may have no findings file' "$REF/research-review-find-prompt.md" \
+  && grep -q 'A BLOCKED ticket may have no findings file' "$REF/research-synth-prompt.md" \
+  && ok "no findings file without evidence; a blocked draft leaves findings/; review and synth read its summary" \
+  || no "no findings file without evidence; a blocked draft leaves findings/; review and synth read its summary" "absent"
 grep -q 'no usable evidence' "$REF/research-continuation-prompt.md" \
   && grep -q 'pursue the first open lead now' "$REF/research-continuation-prompt.md" \
   && grep -q 'BLOCKED: no allowed source could be opened' "$REF/research-continuation-prompt.md" \
@@ -1774,7 +1790,7 @@ for k in MODEL CONTEXT_WINDOW AUTOCOMPACT_PCT WARN_AT_USED RELAY_AT_USED CEILING
 done
 # A conductor relays through /next-prompt, which launched a bare `claude --bg`: every relay doc now
 # hands it the workspace's settings, and next-prompt passes them through.
-for f in "$HERE/../SKILL.md" "$REF/plan-template.md" "$NMD/references/conductor-prompt.md" \
+for f in "$HERE/../SKILL.md" "$REF/plan-template.md" "$REF/research-plan-template.md" "$NMD/references/conductor-prompt.md" \
          "$NMD/references/build-prompt.md" "$HERE/../../product-research/references/conductor-prompt.md"; do
   label="$(basename "$(cd "$(dirname "$f")" && pwd)")/$(basename "$f")"
   grep -q 'agents.sh settings' "$f" && grep -q -- '--settings' "$f" \
@@ -1827,7 +1843,7 @@ if grep -q 'Hand the conductor role' "$HERE/../SKILL.md" "$REF/research-mode.md"
   no "kickoff no longer hands the conductor role off" "a hand-off step is still there"
 else ok "kickoff no longer hands the conductor role off"; fi
 # Every conductor relay carries the sprint's permission mode beside its settings.
-for f in "$HERE/../SKILL.md" "$REF/plan-template.md" "$HERE/../../night-marathon/references/conductor-prompt.md" \
+for f in "$HERE/../SKILL.md" "$REF/plan-template.md" "$REF/research-plan-template.md" "$HERE/../../night-marathon/references/conductor-prompt.md" \
          "$HERE/../../night-marathon/references/build-prompt.md" "$HERE/../../product-research/references/conductor-prompt.md"; do
   label="$(basename "$(cd "$(dirname "$f")" && pwd)")/$(basename "$f")"
   grep -q -- '--permission-mode' "$f" && grep -q 'PERMISSION_MODE' "$f" \
@@ -1846,6 +1862,7 @@ npblock() {   # npblock <now|later> <json> <mode> <settings file> -> the documen
 import re, sys, textwrap
 src, which, js, mode, sfile, np = sys.argv[1:7]
 blocks = re.findall(r"```bash\n(.*?)```", open(src).read(), re.S)
+checked = textwrap.dedent(next(x for x in blocks if 'case "$m"' in x))
 if which == "now":
     b = textwrap.dedent(next(x for x in blocks if "<<'SETTINGS'" in x))
     b = b.replace("<JSON>", js).replace("'<the --permission-mode value, or empty>'", "'%s'" % mode)
@@ -1853,8 +1870,9 @@ if which == "now":
     b = 'f="%s/prompt.txt"\n' % np + b
 else:
     b = textwrap.dedent(next(x for x in blocks if "<settings path>" in x))
-    b = b.replace("<settings path>", sfile).replace("<path>", np + "/prompt.txt").replace("<mode>", mode)
-print(b)
+    b = b.replace("<settings path>", sfile).replace("<path>", np + "/prompt.txt")
+    b = b.replace("'<the --permission-mode value, or empty>'", "'%s'" % mode)
+print(b + checked)
 PY
 }
 for sh in bash zsh; do
@@ -1877,6 +1895,12 @@ for sh in bash zsh; do
   run_np "$(npblock later - auto "$NP/s.json")"
   check "next-prompt ($sh): a deferred launch reads both saved files" "--bg|--settings|{\"model\":\"opus[1m]\"}|--permission-mode|auto|carry on" \
     "$(tr '\n' '|' < "$NP/log" 2>/dev/null | sed 's/|$//')"
+  run_np "$(npblock later - '' "$NP/s.json")"
+  check "next-prompt ($sh): a deferred launch with no mode adds none" "--bg|--settings|{\"model\":\"opus[1m]\"}|carry on" \
+    "$(tr '\n' '|' < "$NP/log" 2>/dev/null | sed 's/|$//')"
+  run_np "$(npblock later - yolo "$NP/s.json")"
+  [ -f "$NP/log" ] && no "next-prompt ($sh): a deferred launch with an unknown mode launches nothing" "claude ran" \
+    || ok "next-prompt ($sh): a deferred launch with an unknown mode launches nothing"
   run_np "$(npblock later - auto "$NP/gone.json")"
   [ -f "$NP/log" ] && no "next-prompt ($sh): a deferred launch whose settings file is gone launches nothing" "claude ran" \
     || ok "next-prompt ($sh): a deferred launch whose settings file is gone launches nothing"

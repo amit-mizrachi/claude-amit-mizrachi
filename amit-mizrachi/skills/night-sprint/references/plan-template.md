@@ -19,7 +19,7 @@
 | Verify | `<VERIFY>` - the full check, tests included, as CI runs it. It is NEVER run locally, by any session: PR CI runs it, and the async `CI` ticket fixes what is red while nothing waits for it. Recorded so the `CI` ticket knows which lanes CI runs |
 | Format / CI parity | `<FORMAT_CHECK>` - the formatter or lint gate CI runs that `Verify` does not. Every session runs this (plus a typecheck or compile if the repo has one) instead of the test suite; FIX-FINAL and FIX-TEST may add a few targeted test files. Local green is not CI green, and that gap has turned a green report into a red PR |
 | Permission mode | `<auto - the default; only something else if the user asked for it>` |
-| Model / context window | `<MODEL, e.g. opus[1m]>` / `<1000000 | 200000>` - every session starts on this model (`--settings`), and the window is pinned because it cannot be read off a transcript. Compaction at `<AUTOCOMPACT_PCT>`% |
+| Model / context window | `<MODEL, e.g. opus[1m]>` / `<1000000 | 200000>` - every session the sprint launches starts on this model (`--settings`), and the window is pinned because it cannot be read off a transcript. Compaction at `<AUTOCOMPACT_PCT>`%. The session the user invoked the skill in keeps its own settings and measures its own window |
 | Warn at | `<20>`% of the window USED - the session is nudged to start nothing new |
 | Relay at | `<25>`% of the window USED - the session hands its tag to a fresh one, below the compaction line so it still holds what the handoff writes down |
 | Ceiling | `<28>`% used - the relay is held until a session has produced work, but never past this; it sits below `<AUTOCOMPACT_PCT>`%, where compaction is only the backstop |
@@ -231,7 +231,7 @@ commit, so that relay skips step 1 below, carries its reading (files read, the a
 first file to change) in the continuation prompt instead, and starts its summary with
 `CEILING RELAY, nothing committed:`.
 
-Claude Code compacts every sprint session at `<AUTOCOMPACT_PCT>`% used. Both rungs and the ceiling
+Claude Code compacts every session the sprint launches at `<AUTOCOMPACT_PCT>`% used. Both rungs and the ceiling
 sit below that line on purpose: compaction is only the backstop for a session that missed its
 check, and a session that compacts before it hands off has lost the reasoning its continuation
 prompt was meant to carry.
