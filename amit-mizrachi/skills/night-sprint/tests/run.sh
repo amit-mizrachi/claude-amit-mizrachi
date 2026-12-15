@@ -1995,6 +1995,12 @@ check "the last phase (DONE, no next) keeps its row" "0" "$(rmd f6f6f6f6)"
 check "a BLOCKED phase keeps its row" "0" "$(rmd a1a1a1a1)"
 rm -rf "$RT"
 
+# A sprint branch cut with `git switch -c <b> origin/main` tracks `main`, so an argument-less
+# `gh pr view` looks up main's PR: a false NEEDS-PR (agentic-guardrails-n2). Every lookup
+# names the branch.
+bare="$(grep -n 'gh pr view --json\|gh pr view -q' "$REF"/*.sh | head -1)"
+check "every gh pr view names the branch" "" "$bare"
+
 echo
 echo "== $pass passed, $fail failed =="
 [ "$fail" -eq 0 ]

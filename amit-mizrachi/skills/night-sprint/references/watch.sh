@@ -89,6 +89,11 @@ mkdir -p "$STATE"
 
 WT=""
 [ -f "$WS/WORKTREE" ] && WT="$(tr -d '[:space:]' < "$WS/WORKTREE")"
+# The branch is named on every `gh pr view`: with no argument gh resolves the CURRENT branch's
+# upstream merge ref, and a sprint branch cut with `git switch -c <b> origin/main` tracks
+# `main`, so gh looked up main's PR and raised a false NEEDS-PR (agentic-guardrails-n2).
+BRANCH=""
+[ -f "$WS/BRANCH" ] && BRANCH="$(tr -d '[:space:]' < "$WS/BRANCH")"
 SLUG=""
 [ -f "$WS/SLUG" ] && SLUG="$(tr -d '[:space:]' < "$WS/SLUG")"
 PHASE=0
@@ -555,7 +560,7 @@ for r in rows:
       fi
     done
   elif [ "$any_done" -eq 1 ] && [ -n "$WT" ] && [ ! -f "$STATE/.pr-asked" ]; then
-    if [ -z "$(cd "$WT" 2>/dev/null && gh pr view --json number -q .number 2>/dev/null)" ]; then
+    if [ -z "$(cd "$WT" 2>/dev/null && gh pr view ${BRANCH:+"$BRANCH"} --json number -q .number 2>/dev/null)" ]; then
       : > "$STATE/.pr-asked"
       emit_once "sprint:needs-pr" "NEEDS-PR - a ticket has landed and the branch has no PR yet; open the draft"
     else
@@ -580,7 +585,7 @@ for r in rows:
       fi
     done
   elif [ -f "$STATE/.pr-asked" ] && [ ! -f "$STATE/.pr-merged" ] && [ -n "$WT" ]; then
-    if [ "$(cd "$WT" 2>/dev/null && gh pr view --json state -q .state 2>/dev/null)" = "MERGED" ]; then
+    if [ "$(cd "$WT" 2>/dev/null && gh pr view ${BRANCH:+"$BRANCH"} --json state -q .state 2>/dev/null)" = "MERGED" ]; then
       : > "$STATE/.pr-merged"
       emit_once "sprint:pr-merged" "PR-MERGED - the sprint PR is merged; what lands from now on needs a follow-up PR off the base"
     fi
