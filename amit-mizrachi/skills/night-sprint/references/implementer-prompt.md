@@ -84,6 +84,8 @@ MEASURE AT EVERY ONE OF THESE: after each commit; after any subagent or fan-out 
 
 Two exceptions, only these two. **One command from green: FINISH IT** - a split that saves nothing costs a whole session of re-reading. **Not one file changed yet: do NOT hand off** - your successor would start where you did, minus your reading, which is how a ticket loops all night without being built. Keep going until you have something real to pass on. Still reading at <CEILING_USED>% used? Hand off anyway, and say plainly in the continuation prompt that this ticket is bigger than the plan thought.
 
+**Relay state lives in the workspace, never in a committed file.** Context percentages, hand-offs and what is left for your successor go in the continuation prompt, `<WS>/state/` and `LOG.md`. A doc or note you commit carries only evidence, decisions with their reason, and open gaps: a reviewer once spent a fix session stripping relay mechanics and "Why: (not recorded)" placeholders out of a vault bug record.
+
 THE HANDOFF, in this order:
 {{^BLITZ}}
   1. Commit and push what you have. Not green? Commit as WIP whose body says `SIGNAL: <TAG>-RELAYED` and names the failing checks. Never stash, never revert.
