@@ -226,7 +226,10 @@ session **one command from green finishes instead of handing off**. And a sessio
 changed a single file does not hand off at all** - its successor would start exactly where it did,
 minus the reading, which is how a ticket loops all night without being built. Past
 `<CEILING_USED>`% used that second guard expires: hand off anyway and say in the continuation
-prompt that the ticket was bigger than the plan thought.
+prompt that the ticket was bigger than the plan thought. With no file changed there is nothing to
+commit, so that relay skips step 1 below, carries its reading (files read, the approach chosen, the
+first file to change) in the continuation prompt instead, and starts its summary with
+`CEILING RELAY, nothing committed:`.
 
 Claude Code compacts every sprint session at `<AUTOCOMPACT_PCT>`% used. Both rungs and the ceiling
 sit below that line on purpose: compaction is only the backstop for a session that missed its

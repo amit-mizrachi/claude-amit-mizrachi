@@ -5,7 +5,9 @@
 #                                            KEY is MODEL, AUTOCOMPACT_PCT, CONTEXT_WINDOW,
 #                                            WARN_AT_USED, RELAY_AT_USED or CEILING_USED; each
 #                                            left out takes the sprint default (session-facts.py).
-#                                            A bare number is the legacy CONTEXT_WINDOW argument
+#                                            A bare number is the legacy CONTEXT_WINDOW argument.
+#                                            Quote each one: "MODEL=opus[1m]" unquoted is a glob,
+#                                            and zsh fails it with `no matches found`
 #   phase-chain.sh add    <PWS> <PHASE> <CWD> [NEXT_PHASE]
 #   phase-chain.sh start  <PWS> <PHASE>      launch the first phase, then start the runner
 #   phase-chain.sh runner <PWS>              start the detached runner unless one is running

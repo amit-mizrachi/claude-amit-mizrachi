@@ -134,6 +134,13 @@ bash "$W/render.sh" "$W" "$W/implementer-prompt.md" "$W/prompt-T02.txt" "$W/repo
 check "a ticket prompt renders with the window left out" "0" "$?"
 grep -q 'context-used.sh --self 1000000' "$W/prompt-T02.txt" && ok "and measures against the resolved window" \
   || no "and measures against the resolved window" "$(grep -n 'context-used' "$W/prompt-T02.txt" | head -2)"
+# A repo file edited after bootstrap is refused at render time too, naming the file and the key.
+cp "$W/repos/beta.env" "$W/beta.bak"; echo 'CONTEXT_WINDOW=200000' >> "$W/repos/beta.env"
+out="$(bash "$W/render.sh" "$W" "$W/implementer-prompt.md" "$W/prompt-T02b.txt" "$W/repos/beta.env" "$W/vars-T02.env" 2>&1)"; rc=$?
+if [ "$rc" -ne 0 ] && [[ "$out" == *"repos/beta.env sets CONTEXT_WINDOW"* ]] && [ ! -f "$W/prompt-T02b.txt" ]; then
+  ok "render.sh refuses a repo file that sets a session fact"
+else no "render.sh refuses a repo file that sets a session fact" "rc=$rc: $out"; fi
+cp "$W/beta.bak" "$W/repos/beta.env"
 
 echo "== bootstrap.sh refuses a half-described multi-repo sprint =="
 refuse() {   # refuse <name> <word in the error> <edit command run in the ws>
@@ -150,6 +157,10 @@ refuse "MULTI_REPO with one repo" "at least two" "sed -i.bak 's/^REPOS=.*/REPOS=
 refuse "a key with a hyphen" "letters and digits" "sed -i.bak 's/^REPOS=.*/REPOS=alpha be-ta/' facts.env; cp repos/beta.env repos/be-ta.env"
 refuse "two repos in one worktree" "share a worktree" "sed -i.bak 's#^WORKTREE=.*#WORKTREE=$T/alpha-wt#' repos/beta.env"
 refuse "multi-repo research" "research" "echo MODE=research >> facts.env"
+# The six session facts are sprint-wide. render.sh reads a repo file after facts.env, so a stray
+# RELAY_AT_USED there would hand that repo's tickets a relay line the resolver never checked.
+refuse "a repo file that sets a session fact" "beta.env sets RELAY_AT_USED" "echo RELAY_AT_USED=30 >> repos/beta.env"
+refuse "a repo file that sets the window" "alpha.env sets CONTEXT_WINDOW" "echo CONTEXT_WINDOW=200000 >> repos/alpha.env"
 
 echo "== a single-repo workspace is unchanged =="
 S="$T/single"; mkdir -p "$S"
@@ -191,9 +202,13 @@ for t in T01 T02 REVIEW-C1-beta; do printf 'do %s\n' "$t" > "$W/prompt-$t.txt"; 
 echo alpha > "$W/state/T01.repo"
 echo beta > "$W/state/T02.repo"; : > "$W/state/T02.isolate"
 echo beta > "$W/state/REVIEW-C1-beta.repo"; : > "$W/state/REVIEW-C1-beta.snapshot"
-bash "$W/launch.sh" "$W" T01 >/dev/null 2>&1
+bash "$W/launch.sh" "$W" T01 >/dev/null 2>&1; check "a serial ticket launches" "0" "$?"
 grep -q "^ns-mr-T01 .* $T/alpha-wt\$" "$MOCK_STATE/launches" && ok "a serial ticket runs in its repo's tree" \
   || no "a serial ticket runs in its repo's tree" "$(cat "$MOCK_STATE/launches")"
+# facts.env pins only the 200k window, which resolves to the 200k model; compaction takes the default.
+check "a multi-repo ticket starts on the sprint's settings" \
+  '{"remoteControlAtStartup":false,"model":"opus","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"30"}}' \
+  "$(sed -n 's/^ns-mr-T01 //p' "$MOCK_STATE/settings" 2>/dev/null | tail -1)"
 bash "$W/launch.sh" "$W" T02 >/dev/null 2>&1
 check "a blitz ticket's tree sits beside its repo's" "$T/beta-wt-T02" "$(cat "$W/state/T02.cwd" 2>/dev/null)"
 check "on a branch cut from its repo's sprint branch" "feat/x--T02" \

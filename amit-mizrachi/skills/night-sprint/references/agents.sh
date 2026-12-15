@@ -9,9 +9,10 @@
 #                    stop_session SID         -> stop it, and return 0 only once it is gone
 #                    remove_session SID       -> stop it and take it off the agent list
 #                    SESSION_SETTINGS         -> the --settings every sprint session starts with
-# Run, not sourced:  bash <WS>/agents.sh settings -> prints SESSION_SETTINGS, for a launch no script
-#                    makes (a conductor relaying through /next-prompt, a research kickoff). WS is
-#                    the environment's $WS if set, else the folder this file sits in.
+# Run, not sourced:  bash <WS>/agents.sh settings [WS] -> prints SESSION_SETTINGS, for a launch no
+#                    script makes (a conductor relaying through /next-prompt, a research kickoff).
+#                    The workspace is the argument if given, else the folder this file sits in -
+#                    never an inherited $WS, which can name another sprint's workspace.
 #
 # WHY THIS EXISTS. Three scripts need the same list, and they used to each call
 # `claude agents --json --all --cwd "$WT"` their own way. That filter has been observed to
@@ -36,7 +37,7 @@
 # when every session runs the window CONTEXT_WINDOW names. A workspace bootstrapped before these
 # files existed keeps the old settings. Each read is an `if`, so sourcing a legacy workspace
 # succeeds under `set -e` too.
-if [ "${BASH_SOURCE[0]}" = "$0" ]; then WS="${WS:-$(cd "$(dirname "$0")" && pwd)}"; fi
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then WS="${2:-$(cd "$(dirname "$0")" && pwd)}"; fi
 SESSION_SETTINGS='{"remoteControlAtStartup":false'
 _ns_model=""
 _ns_compact=""
@@ -297,7 +298,12 @@ remove_session() {
 # /next-prompt relay, a research kickoff) starts on exactly what launch.sh would pass.
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   case "${1:-}" in
-    settings) printf '%s\n' "$SESSION_SETTINGS" ;;
-    *) echo "usage: bash agents.sh settings   (or source it: . \"\$WS/agents.sh\")" >&2; exit 1 ;;
+    settings)
+      # A workspace with neither file is a legacy one only if it exists: a mistyped path would
+      # otherwise print Remote Control off and nothing else, and the launch would run on the
+      # user's default model.
+      [ -d "$WS" ] || { echo "agents.sh settings: no workspace at $WS" >&2; exit 1; }
+      printf '%s\n' "$SESSION_SETTINGS" ;;
+    *) echo "usage: bash agents.sh settings [WS]   (or source it: . \"\$WS/agents.sh\")" >&2; exit 1 ;;
   esac
 fi

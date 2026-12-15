@@ -241,8 +241,10 @@ Decide that deliberately rather than discovering it in the morning.
    the user gives win if `WARN_AT_USED <= RELAY_AT_USED <= CEILING_USED < AUTOCOMPACT_PCT`.
    `bootstrap.sh` resolves all six through `references/session-facts.py`, refuses a set that breaks
    that order, a window that disagrees with the model or a percent that is not plain digits from 1
-   to 100, and appends every value `facts.env` left out back into it, so `render.sh` fills
-   `<CONTEXT_WINDOW>` and the rungs with the numbers the scripts use.
+   to 100, and writes every value `facts.env` left out into a generated block at its end
+   (regenerated on every run, so edit the lines above it), so `render.sh` fills `<CONTEXT_WINDOW>`
+   and the rungs with the numbers the scripts use. The six are sprint-wide: a `repos/<key>.env` or
+   a per-tag vars file that sets one is refused by `bootstrap.sh` and `render.sh`.
 4. **Decide the review cadence and settle the reviewer roster** (both below) and state them. By
    default every review is one `deep-review` run. Look for a reviewer line in the invocation and in
    the AGENTS.md / CLAUDE.md files BEFORE you bootstrap, and write `<WS>/REVIEWERS.md` when you find

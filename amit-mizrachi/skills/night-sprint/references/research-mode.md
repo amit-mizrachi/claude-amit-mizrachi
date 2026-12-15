@@ -68,7 +68,7 @@ into the workspace. So:
 
        python3 <night-sprint skill dir>/references/session-facts.py <WS>/facts.env --derive <WS>
 
-   which appends the window that matches `MODEL` (`1000000`), `AUTOCOMPACT_PCT=30` and the rungs
+   which adds the window that matches `MODEL` (`1000000`), `AUTOCOMPACT_PCT=30` and the rungs
    `WARN_AT_USED=20`, `RELAY_AT_USED=25`, `CEILING_USED=28`, refuses a set that cannot work (every
    rung below the compaction line), and writes the one-value files `agents.sh settings` reads for
    a conductor launched before bootstrap. Bootstrap runs the same resolver again and changes

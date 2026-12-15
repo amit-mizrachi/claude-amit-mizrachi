@@ -705,9 +705,15 @@ check "a ticket prompt renders with the window left out of facts.env" "0" "$?"
 grep -q 'context-used.sh --self 1000000' "$W/prompt-T01.txt" && grep -q '25% used' "$W/prompt-T01.txt" \
   && ok "and carries the resolved window and relay line" \
   || no "and carries the resolved window and relay line" "$(grep -n 'context-used\|% used' "$W/prompt-T01.txt" | head -5)"
-lines="$(wc -l < "$W/facts.env" | tr -d ' ')"
-bs "$W" >/dev/null
-check "a second bootstrap appends nothing" "$lines" "$(wc -l < "$W/facts.env" | tr -d ' ')"
+before="$(cat "$W/facts.env")"
+check "a second bootstrap succeeds" "0" "$(bs "$W")"
+check "and leaves facts.env exactly as it was" "$before" "$(cat "$W/facts.env")"
+# A vars file read after facts.env may not move a session fact: it would win over the checked one.
+printf 'TAG=T02\nNN=02\nTICKET_TITLE=t\nGOTCHAS=none\nNEXT_TAG=T03\nCONVENTIONS=AGENTS.md\nTOTAL=2\nCONTEXT_WINDOW=200000\n' > "$W/vars-T02.env"
+out="$(bash "$W/render.sh" "$W" "$W/implementer-prompt.md" "$W/prompt-T02.txt" "$W/vars-T02.env" 2>&1)"; rc=$?
+if [ "$rc" -ne 0 ] && [[ "$out" == *"vars-T02.env sets CONTEXT_WINDOW"* ]] && [ ! -f "$W/prompt-T02.txt" ]; then
+  ok "render.sh refuses a per-tag vars file that sets a session fact, naming file and key"
+else no "render.sh refuses a per-tag vars file that sets a session fact, naming file and key" "rc=$rc: $out"; fi
 
 W="$(research_ws)"
 check "defaults: a research sprint bootstraps" "0" "$(bs "$W")"
@@ -727,8 +733,23 @@ W="$(code_ws AUTOCOMPACT_PCT=030)"
 check "a zero-padded percent is accepted" "0" "$(bs "$W")"
 check "and passed on normalized" "30" "$(val "$W" AUTOCOMPACT_PCT)"
 grep -q '^AUTOCOMPACT_PCT=030$' "$W/facts.env" && [ "$(sed -n 's/^AUTOCOMPACT_PCT=//p' "$W/facts.env" | tail -1)" = "30" ] \
-  && ok "the user's line is kept and the normalized value appended after it" \
-  || no "the user's line is kept and the normalized value appended after it" "$(grep AUTOCOMPACT "$W/facts.env")"
+  && ok "the user's line is kept and the normalized value written after it" \
+  || no "the user's line is kept and the normalized value written after it" "$(grep AUTOCOMPACT "$W/facts.env")"
+# The generated block is regenerated, never read back as input: an edit to the user's line wins
+# on the next run, and a window derived for the old model does not linger.
+python3 - "$W/facts.env" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read().replace("AUTOCOMPACT_PCT=030\n", "AUTOCOMPACT_PCT=040\nMODEL=sonnet\n")
+open(p, "w").write(s)
+PY
+check "after an edit, the resolver runs again" "0" \
+  "$(python3 "$REF/session-facts.py" "$W/facts.env" --derive "$W" >/dev/null 2>&1; echo $?)"
+check "and takes the edited percent and the new model's window" "40 sonnet 200000" \
+  "$(val "$W" AUTOCOMPACT_PCT) $(val "$W" MODEL) $(val "$W" CONTEXT_WINDOW)"
+check "with one generated block, at the end" "1 1" \
+  "$(grep -c '^# >>> resolved' "$W/facts.env") $(tail -1 "$W/facts.env" | grep -c '^# <<< resolved')"
+check "whose window is the new one" "200000" "$(sed -n 's/^CONTEXT_WINDOW=//p' "$W/facts.env" | tail -1)"
 for bad in "MODEL=opus CONTEXT_WINDOW=1000000|a window that disagrees with MODEL" \
            "AUTOCOMPACT_PCT=3_0|a percent that is not plain digits" \
            "RELAY_AT_USED=-1|a negative percent" \
@@ -742,68 +763,125 @@ for bad in "MODEL=opus CONTEXT_WINDOW=1000000|a window that disagrees with MODEL
   # shellcheck disable=SC2086
   W="$(code_ws $facts)"
   check "refused: $label" "1" "$(bs "$W")"
-  if grep -q '^# resolved' "$W/facts.env" || [ -f "$W/MODEL" ]; then
+  if grep -q 'resolved by session-facts' "$W/facts.env" || [ -f "$W/MODEL" ]; then
     no "refused: $label leaves facts.env and the workspace untouched" "$(cat "$W/facts.env")"
   else ok "refused: $label leaves facts.env and the workspace untouched"; fi
 done
 
-# What every session is actually started with: the --settings the mock claude received.
-W="$(code_ws MODEL=sonnet[1m] AUTOCOMPACT_PCT=40)"
+# What every session is actually started with: the --settings the mock claude received. Each
+# scenario has its own mock state, every launch's exit status is asserted, and a settings check
+# reads the newest record for THAT session name. A launch that failed before reaching claude used
+# to pass on the previous scenario's identical record.
+sfc() { local m="$1"; shift; mkdir -p "$m"; MOCK_STATE="$m" PATH="$SFBIN:$PATH" "$@"; }
+settings_of() { awk -v n="$2" '$1 == n { sub(/^[^ ]+ /, ""); s = $0 } END { print s }' "$1/settings" 2>/dev/null; }
+launches_of() { awk -v n="$2" '$1 == n' "$1/launches" 2>/dev/null | wc -l | tr -d ' '; }
+DEFWANT='{"remoteControlAtStartup":false,"model":"opus[1m]","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"30"}}'
+
+W="$(code_ws 'MODEL=sonnet[1m]' AUTOCOMPACT_PCT=40)"
 check "a non-default model and percent bootstrap" "0" "$(bs "$W")"
 WANT='{"remoteControlAtStartup":false,"model":"sonnet[1m]","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"40"}}'
+M="$SF/mock-sprint"
 printf 'go\n' > "$W/prompt-T01.txt"
-sfc() { MOCK_STATE="$SF/mock" PATH="$SFBIN:$PATH" "$@"; }
-last_settings() { tail -1 "$SF/mock/settings" 2>/dev/null | cut -d' ' -f2-; }
-sfc bash "$W/launch.sh" "$W" T01 >/dev/null 2>&1
-check "launch: the session starts on the pinned model and compaction line" "$WANT" "$(last_settings)"
+sfc "$M" bash "$W/launch.sh" "$W" T01 >/dev/null 2>&1; check "launch: exits 0" "0" "$?"
+check "launch: one new session named ns-sf-T01" "1" "$(launches_of "$M" ns-sf-T01)"
+check "launch: the session starts on the pinned model and compaction line" "$WANT" "$(settings_of "$M" ns-sf-T01)"
 check "agents.sh settings prints the same JSON for launches no script makes" "$WANT" "$(bash "$W/agents.sh" settings)"
-printf '[]' > "$SF/mock/agents.json"; printf 'OLD-SID\n' > "$W/state/T01.session"
-sfc bash "$W/revive.sh" "$W" T01 api-error >/dev/null 2>&1
-case "$(tail -1 "$SF/mock/launches" 2>/dev/null)" in
-  *" OLD-SID "*) check "resume: the resumed session keeps the pinned settings" "$WANT" "$(last_settings)" ;;
-  *) no "resume: the resumed session keeps the pinned settings" "no resume launch: $(tail -1 "$SF/mock/launches" 2>/dev/null)" ;;
+check "agents.sh settings ignores an inherited WS that names another workspace" "$WANT" \
+  "$(WS="$SF" bash "$W/agents.sh" settings)"
+check "agents.sh settings takes the workspace as its argument" "$WANT" "$(bash "$REF/agents.sh" settings "$W")"
+check "agents.sh settings refuses a workspace that does not exist" "1" \
+  "$(bash "$REF/agents.sh" settings "$SF/no-such-ws" >/dev/null 2>&1; echo $?)"
+printf '[]' > "$M/agents.json"; printf 'OLD-SID\n' > "$W/state/T01.session"
+sfc "$M" bash "$W/revive.sh" "$W" T01 api-error >/dev/null 2>&1
+case "$(tail -1 "$M/launches" 2>/dev/null)" in
+  *" OLD-SID "*) check "resume: the resumed session keeps the pinned settings" "ns-sf-T01-r1 $WANT" "$(tail -1 "$M/settings")" ;;
+  *) no "resume: the resumed session keeps the pinned settings" "no resume launch: $(tail -1 "$M/launches" 2>/dev/null)" ;;
 esac
-printf '[]' > "$SF/mock/agents.json"
+printf '[]' > "$M/agents.json"
 printf 'resume api-error OLD-SID X - at=%s\nresume api-error OLD-SID Y - at=%s\n' "$(date +%s)" "$(date +%s)" >> "$W/state/T01.revivals"
-printf 'GONE-SID\n' > "$W/state/T01.session"; n0="$(wc -l < "$SF/mock/launches" | tr -d ' ')"
-sfc bash "$W/revive.sh" "$W" T01 api-error >/dev/null 2>&1
-case "$(tail -1 "$SF/mock/launches" 2>/dev/null)" in
-  *" none "*) [ "$(wc -l < "$SF/mock/launches" | tr -d ' ')" -gt "$n0" ] \
-                && check "restart: the fresh session keeps the pinned settings" "$WANT" "$(last_settings)" \
-                || no "restart: the fresh session keeps the pinned settings" "no new launch" ;;
-  *) no "restart: the fresh session keeps the pinned settings" "no restart launch: $(tail -1 "$SF/mock/launches" 2>/dev/null)" ;;
-esac
+printf 'GONE-SID\n' > "$W/state/T01.session"
+sfc "$M" bash "$W/revive.sh" "$W" T01 api-error >/dev/null 2>&1
+check "restart: a second fresh session named ns-sf-T01" "2" "$(launches_of "$M" ns-sf-T01)"
+check "restart: the fresh session keeps the pinned settings" "$WANT" "$(settings_of "$M" ns-sf-T01)"
 
-P="$SF/phases"
+# A research sprint's ticket, on the defaults.
+W="$(research_ws)"
+check "a research sprint bootstraps for a launch" "0" "$(bs "$W")"
+M="$SF/mock-research"
+printf 'go\n' > "$W/prompt-T01.txt"
+sfc "$M" bash "$W/launch.sh" "$W" T01 >/dev/null 2>&1; check "research launch: exits 0" "0" "$?"
+check "research launch: one new session named ns-sfr-T01" "1" "$(launches_of "$M" ns-sfr-T01)"
+check "research launch: the ticket starts on the default model and compaction line" "$DEFWANT" \
+  "$(settings_of "$M" ns-sfr-T01)"
+
+# The phase chain gets settings no other scenario uses, and its own mock, so its assertions can
+# only pass on its own launch.
+P="$SF/phases"; M="$SF/mock-phases"
+PWANT='{"remoteControlAtStartup":false,"model":"haiku","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"35"}}'
 check "phase chain: init takes the model and compaction line" "0" \
-  "$(sfc bash "$REF/phase-chain.sh" init "$P" "$REF" sfp MODEL=sonnet[1m] AUTOCOMPACT_PCT=40 >/dev/null 2>&1; echo $?)"
-check "phase chain: the window follows the model" "1000000" "$(val "$P" CONTEXT_WINDOW)"
-sfc bash "$P/phase-chain.sh" add "$P" CONDUCTOR "$SF/wt" >/dev/null 2>&1
+  "$(sfc "$M" bash "$REF/phase-chain.sh" init "$P" "$REF" sfp "MODEL=haiku" "AUTOCOMPACT_PCT=35" >/dev/null 2>&1; echo $?)"
+check "phase chain: the window follows the model" "200000" "$(val "$P" CONTEXT_WINDOW)"
+check "phase chain: add exits 0" "0" "$(sfc "$M" bash "$P/phase-chain.sh" add "$P" CONDUCTOR "$SF/wt" >/dev/null 2>&1; echo $?)"
 printf 'conduct\n' > "$P/prompt-CONDUCTOR.txt"
-sfc bash "$P/launch.sh" "$P" CONDUCTOR >/dev/null 2>&1
-check "phase chain: a conductor starts on the pinned settings" "$WANT" "$(last_settings)"
-check "phase chain: its relay prints the same settings" "$WANT" "$(bash "$P/agents.sh" settings)"
-P2="$SF/phases-default"; sfc bash "$REF/phase-chain.sh" init "$P2" "$REF" sfp >/dev/null 2>&1
+sfc "$M" bash "$P/launch.sh" "$P" CONDUCTOR >/dev/null 2>&1; check "phase chain: the conductor launch exits 0" "0" "$?"
+check "phase chain: one new session named ns-sfp-CONDUCTOR" "1" "$(launches_of "$M" ns-sfp-CONDUCTOR)"
+check "phase chain: a conductor starts on the pinned settings" "$PWANT" "$(settings_of "$M" ns-sfp-CONDUCTOR)"
+check "phase chain: its relay prints the same settings" "$PWANT" "$(bash "$P/agents.sh" settings)"
+P2="$SF/phases-default"; sfc "$M" bash "$REF/phase-chain.sh" init "$P2" "$REF" sfp >/dev/null 2>&1
 check "phase chain: no arguments pins the sprint defaults" "opus[1m] 1000000 30" \
   "$(val "$P2" MODEL) $(val "$P2" CONTEXT_WINDOW) $(val "$P2" AUTOCOMPACT_PCT)"
-P3="$SF/phases-legacy"; sfc bash "$REF/phase-chain.sh" init "$P3" "$REF" sfp 200000 >/dev/null 2>&1
+P3="$SF/phases-legacy"; sfc "$M" bash "$REF/phase-chain.sh" init "$P3" "$REF" sfp 200000 >/dev/null 2>&1
 check "phase chain: the legacy bare window still works and means the 200k model" "opus 200000" \
   "$(val "$P3" MODEL) $(val "$P3" CONTEXT_WINDOW)"
 check "phase chain: a malformed percent is refused" "1" \
-  "$(sfc bash "$REF/phase-chain.sh" init "$SF/phases-bad" "$REF" sfp AUTOCOMPACT_PCT=x >/dev/null 2>&1; echo $?)"
+  "$(sfc "$M" bash "$REF/phase-chain.sh" init "$SF/phases-bad" "$REF" sfp AUTOCOMPACT_PCT=x >/dev/null 2>&1; echo $?)"
 check "phase chain: an unknown argument is refused" "1" \
-  "$(sfc bash "$REF/phase-chain.sh" init "$SF/phases-bad2" "$REF" sfp bogus >/dev/null 2>&1; echo $?)"
+  "$(sfc "$M" bash "$REF/phase-chain.sh" init "$SF/phases-bad2" "$REF" sfp bogus >/dev/null 2>&1; echo $?)"
+
+# The kickoff line night-marathon documents, run as written under zsh, the user's shell. Unquoted,
+# `MODEL=opus[1m]` is a glob there and zsh stops with "no matches found" before bash ever runs.
+NMS="$HERE/../../night-marathon/SKILL.md"
+if command -v zsh >/dev/null 2>&1; then
+  PZ="$SF/phases-zsh"
+  cmd="$(python3 - "$NMS" "$REF" "$PZ" <<'PY'
+import sys
+src, ref, pz = sys.argv[1:4]
+lines = open(src).read().splitlines()
+i = next(n for n, l in enumerate(lines) if "phase-chain.sh init <WS>/phases" in l)
+cmd = ""
+while True:
+    part = lines[i].strip()
+    cont = part.endswith("\\")
+    cmd += part.rstrip("\\").strip() + " "
+    i += 1
+    if not cont:
+        break
+for k, v in {"<NS>/references": ref, "<WS>/phases": pz, "<SLUG>": "sfz", "<MODEL>": "opus[1m]",
+             "<CONTEXT_WINDOW>": "1000000", "<AUTOCOMPACT_PCT>": "30", "<WARN_AT_USED>": "20",
+             "<RELAY_AT_USED>": "25", "<CEILING_USED>": "28"}.items():
+    cmd = cmd.replace(k, v)
+print(cmd.strip())
+PY
+)"
+  check "zsh: the documented phase-chain init runs as written" "0" "$(zsh -f -c "$cmd" >/dev/null 2>&1; echo $?)"
+  check "zsh: and pins the documented model and window" "opus[1m] 1000000" "$(val "$PZ" MODEL) $(val "$PZ" CONTEXT_WINDOW)"
+  check "zsh: the unquoted form this guards against does fail" "1" \
+    "$(zsh -f -c 'echo MODEL=opus[1m]' >/dev/null 2>&1; echo $?)"
+else
+  echo "  skip zsh smoke test - zsh is not installed"
+fi
 
 # A workspace bootstrapped before MODEL existed keeps the settings it was built with, and sourcing
 # its agents.sh succeeds under `set -e`, which a bare failing `cat` used to break.
-L="$SF/legacy"; mkdir -p "$L/state"
+L="$SF/legacy"; mkdir -p "$L/state"; M="$SF/mock-legacy"
 cp "$REF/agents.sh" "$REF/repos.sh" "$REF/launch.sh" "$L/"
 printf '%s\n' "$SF/wt" > "$L/WORKTREE"; printf 'sfl\n' > "$L/SLUG"; printf 'auto\n' > "$L/PERMISSION_MODE"
 printf 'go\n' > "$L/prompt-T01.txt"
 check "legacy workspace: agents.sh sources under bash -eu" "0" \
   "$(WS="$L" bash -euc '. "$WS/agents.sh"' >/dev/null 2>&1; echo $?)"
-sfc bash "$L/launch.sh" "$L" T01 >/dev/null 2>&1
-check "legacy workspace: a launch keeps Remote Control off and nothing else" '{"remoteControlAtStartup":false}' "$(last_settings)"
+sfc "$M" bash "$L/launch.sh" "$L" T01 >/dev/null 2>&1; check "legacy workspace: the launch exits 0" "0" "$?"
+check "legacy workspace: a launch keeps Remote Control off and nothing else" '{"remoteControlAtStartup":false}' \
+  "$(settings_of "$M" ns-sfl-T01)"
 rm -rf "$SF"
 
 echo
@@ -1091,6 +1169,9 @@ printf 'e2e2e2e2-0000-4000-8000-000000000001\n' > "$MOCK_STATE/next-sid"
 pw
 check "a conductor dead on a lost connection is RESUMED, not restarted" "ns-pslug-BUILD-r1 $DEAD" \
       "$(lastl | cut -d' ' -f1-2)"
+check "the resumed conductor keeps the phase chain's settings" \
+      'ns-pslug-BUILD-r1 {"remoteControlAtStartup":false,"model":"opus[1m]","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"30"}}' \
+      "$(tail -1 "$MOCK_STATE/settings")"
 check "the resume runs in the conductor's own cwd, where its transcript lives" "$PCW/repo-a" \
       "$(lastl | cut -d' ' -f4)"
 check "the session file is repointed at the resumed session" "e2e2e2e2-0000-4000-8000-000000000001" \
@@ -1600,9 +1681,16 @@ for f in "$SK" "$REF/research-mode.md" "$NMD/references/build-prompt.md" \
   label="$(basename "$(cd "$(dirname "$f")" && pwd)")/$(basename "$f")"
   grep -q 'runner.sh follow' "$f" && ok "$label arms the follower" || no "$label arms the follower" "no runner.sh follow"
 done
-grep -q 'phase-chain.sh init <WS>/phases <NS>/references <SLUG> MODEL=<MODEL> AUTOCOMPACT_PCT=<AUTOCOMPACT_PCT>' "$NMD/SKILL.md" \
-  && ok "night-marathon passes the model and compaction line to the phase chain" \
-  || no "night-marathon passes the model and compaction line to the phase chain" "init has no MODEL"
+# Quoted: the zsh smoke test above runs this line as written.
+for k in MODEL CONTEXT_WINDOW AUTOCOMPACT_PCT WARN_AT_USED RELAY_AT_USED CEILING_USED; do
+  grep -q "\"$k=<$k>\"" "$NMD/SKILL.md" \
+    && ok "night-marathon passes $k to the phase chain, quoted" \
+    || no "night-marathon passes $k to the phase chain, quoted" "no \"$k=<$k>\" in the kickoff"
+  # The build conductor starts its own sprint; it carries the run's facts into that facts.env.
+  grep -q "$k=<$k>" "$NMD/references/build-prompt.md" \
+    && ok "the build conductor writes $k into the build sprint's facts.env" \
+    || no "the build conductor writes $k into the build sprint's facts.env" "absent from build-prompt.md"
+done
 # A conductor relays through /next-prompt, which launched a bare `claude --bg`: every relay doc now
 # hands it the workspace's settings, and next-prompt passes them through.
 for f in "$HERE/../SKILL.md" "$REF/plan-template.md" "$NMD/references/conductor-prompt.md" \
@@ -1614,6 +1702,39 @@ for f in "$HERE/../SKILL.md" "$REF/plan-template.md" "$NMD/references/conductor-
 done
 grep -q -- "--settings '<JSON>'" "$HERE/../../next-prompt/SKILL.md" \
   && ok "next-prompt passes a --settings JSON through" || no "next-prompt passes a --settings JSON through" "absent"
+grep -q "<<'SETTINGS'" "$HERE/../../next-prompt/SKILL.md" \
+  && ok "next-prompt takes the JSON through a quoted heredoc, so a quote in it cannot end a shell string" \
+  || no "next-prompt takes the JSON through a quoted heredoc, so a quote in it cannot end a shell string" "absent"
+# Every skill's frontmatter is YAML a loader can read. An unquoted `[a] [b]` argument-hint is two
+# flow sequences, which a strict loader rejects, and a grep for the text never notices.
+if python3 -c 'import yaml' 2>/dev/null; then YAMLP=python
+elif command -v ruby >/dev/null 2>&1 && ruby -ryaml -e '' 2>/dev/null; then YAMLP=ruby
+else YAMLP=""; fi
+if [ -z "$YAMLP" ]; then echo "  skip frontmatter YAML test - neither python yaml nor ruby yaml is available"
+else
+  for f in "$HERE"/../../*/SKILL.md; do
+    label="$(basename "$(dirname "$f")")/SKILL.md"
+    fm="$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1 { print }' "$f")"
+    if [ "$YAMLP" = python ]; then
+      out="$(printf '%s\n' "$fm" | python3 -c 'import sys, yaml
+d = yaml.safe_load(sys.stdin)
+assert isinstance(d, dict) and d.get("name") and d.get("description"), "no name or description"' 2>&1)"
+    else
+      out="$(printf '%s\n' "$fm" | ruby -ryaml -e 'd = YAML.safe_load(STDIN.read)
+raise "no name or description" unless d.is_a?(Hash) && d["name"] && d["description"]' 2>&1)"
+    fi
+    [ $? -eq 0 ] && ok "$label frontmatter parses as YAML" || no "$label frontmatter parses as YAML" "$out"
+  done
+fi
+# A session that reaches the no-progress ceiling has nothing to commit; the handoff says what then.
+for f in "$REF/implementer-prompt.md" "$REF/research-ticket-prompt.md" "$REF/plan-template.md" "$REF/research-plan-template.md"; do
+  grep -q 'CEILING RELAY, nothing committed:' "$f" \
+    && ok "$(basename "$f") has a handoff for a relay with nothing to commit" \
+    || no "$(basename "$f") has a handoff for a relay with nothing to commit" "absent"
+done
+grep -q 'pct >= 30' "$HERE/../../../bin/night-watch" \
+  && no "night-watch colours the gauge by the sprint's own rungs" "still hard-codes 30" \
+  || ok "night-watch colours the gauge by the sprint's own rungs"
 grep -q 'agents.sh settings' "$HERE/../../product-research/SKILL.md" \
   && ok "product-research launches its first conductor with the workspace settings" \
   || no "product-research launches its first conductor with the workspace settings" "absent"

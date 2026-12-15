@@ -100,12 +100,13 @@ The parts that make it survive an unattended night:
   watcher following only one. Both scripts are deleted. The failure was removed rather than
   guarded.
 - **So every session manages its own window.** It measures itself with `context-used.sh --self`
-  at named checkpoints, narrows its scope at 20% USED, and at 30% writes its own continuation
+  at named checkpoints, narrows its scope at 20% USED, and at 25% writes its own continuation
   prompt and launches its own successor - one ticket becoming `T03 -> T03c2 -> T03c3`, still
-  strictly one session at a time. The handoff line is early on purpose: a session with 70% of
+  strictly one session at a time. The handoff line is early on purpose: a session with 75% of
   its window left writes a successor prompt worth reading. A floor holds the handoff back until
-  the session has actually changed a file, so an early relay never buys a pure re-read; a 60%
-  ceiling expires that floor.
+  the session has actually changed a file, so an early relay never buys a pure re-read; a 28%
+  ceiling expires that floor. Every session runs on `opus[1m]` and Claude Code compacts it at
+  30%, so all three lines fire before compaction can throw away what a handoff should carry.
 - **A permission mode that cannot stall.** `acceptEdits` still prompts on shell commands, and
   a background session cannot answer a prompt - it just sits there. `bypassPermissions` needs
   a one-time interactive disclaimer nobody is awake to accept. So the default is `auto`: risky

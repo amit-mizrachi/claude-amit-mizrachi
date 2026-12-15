@@ -84,6 +84,8 @@ The number counts UP: 0 is fresh, 100 is full. MEASURE: after each commit; after
 
 **<RELAY_AT_USED>% used - HAND THE TICKET ON.** Two exceptions only. **One step from done: FINISH IT.** **Findings file not started yet: do NOT hand off** - write what you have first, so your successor inherits evidence and not a reading list. Still without a findings file at <CEILING_USED>% used? Hand off anyway, and say plainly that the question is bigger than the plan thought.
 
+**No findings file to commit (the ceiling fired first)?** Skip step 1 below: there is nothing to commit. Step 2 carries the work instead: every source you read, with its link and what it said, the leads you ranked and why. Start the summary in step 3 with `CEILING RELAY, nothing committed:` so the morning report shows the question outgrew its plan. Then steps 2 to 6 as written.
+
 THE HANDOFF, in this order:
   1. Commit the findings file as it stands, with `SIGNAL: <TAG>-RELAYED` in the body. Never stash, never revert.
   2. Fill <WS>/research-continuation-prompt.md into <WS>/prompt-<TAG>c2.txt: what is answered, which acceptance criteria are met and which are not, which sources you already checked and what they said, the leads still open, every dead end. Your successor starts empty and cannot read this conversation.

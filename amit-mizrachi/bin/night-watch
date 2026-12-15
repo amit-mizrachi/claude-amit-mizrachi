@@ -247,6 +247,10 @@ class Sprint(object):
             self.window = int(read1(os.path.join(ws, "CONTEXT_WINDOW")) or self.facts.get("CONTEXT_WINDOW") or 200000)
         except ValueError:
             self.window = 200000
+        # The colours below mean "past its narrow line" and "past its relay line", so they come
+        # from the sprint's own rungs; a workspace from before these files keeps the old 20 / 30.
+        self.warn_at = self._pct("WARN_AT_USED", 20)
+        self.relay_at = self._pct("RELAY_AT_USED", 30)
         self.stages = self._stages()
         self.runner = world.runner_alive(self.state)
         self.paused = read1(os.path.join(self.state, "PAUSED"))
@@ -255,6 +259,13 @@ class Sprint(object):
         self.golden = read1(os.path.join(self.state, "GOLDEN.verdict")).split(" ")[0]
         self.events = os.path.join(self.state, "EVENTS.log")
         self.last_event = mtime(self.events)
+
+
+    def _pct(self, key, default):
+        try:
+            return int(read1(os.path.join(self.ws, key)) or self.facts.get(key) or default)
+        except ValueError:
+            return default
 
     def _stages(self):
         order, by_name = [], {}
@@ -423,7 +434,8 @@ def running_line(sprint, stage, sty, now, indent):
     if path:
         pct = context_used(path, sprint.window)
         if pct is not None:
-            bits.append(sty("31" if pct >= 30 else ("33" if pct >= 20 else "0"), "ctx %d%%" % pct))
+            bits.append(sty("31" if pct >= sprint.relay_at else ("33" if pct >= sprint.warn_at else "0"),
+                            "ctx %d%%" % pct))
         quiet = now - mtime(path)
         bits.append(sty("33" if quiet > QUIET_SECONDS else "2", "active " + ago(mtime(path), now)))
     if sid:

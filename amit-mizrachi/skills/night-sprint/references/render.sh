@@ -5,7 +5,7 @@
 #   render.sh <WORKSPACE> --check <FILE>        # just report unfilled slots, fill nothing
 #
 # Reads KEY=VALUE lines from <WS>/facts.env, then from each EXTRA_VARS_FILE in order (later
-# wins), and replaces every `<KEY>` token in the template. Then it looks for any remaining
+# wins; an extra file may not set the six sprint-wide session facts), and replaces every `<KEY>` token in the template. Then it looks for any remaining
 # `<UPPER_CASE>` token and FAILS if it finds one.
 #
 # WHY A SCRIPT DOES THIS. Kickoff used to author every prompt by hand, and one night that
@@ -74,6 +74,15 @@ for extra in "$@"; do
   [ -f "$extra" ] || { echo "render: no vars file at $extra" >&2; exit 1; }
   VARS="$VARS $extra"
 done
+
+# A vars file is read after facts.env and wins, so one that sets the model, its window or a
+# context line would hand this prompt numbers the resolver never checked. session-facts.py owns
+# that list; it sits next to this script in the skill and in every workspace bootstrap.sh builds.
+# A workspace from before it was copied has no resolver and skips the check.
+RESOLVER="$(cd "$(dirname "$0")" && pwd)/session-facts.py"
+if [ "$#" -gt 0 ] && [ -f "$RESOLVER" ]; then
+  python3 "$RESOLVER" --reserved "$@" || { echo "render: FAILED - refused $TEMPLATE, see above" >&2; exit 1; }
+fi
 
 # shellcheck disable=SC2086
 python3 - "$BLOCKS_ONLY" "$TEMPLATE" "$OUT" $VARS <<'PY'

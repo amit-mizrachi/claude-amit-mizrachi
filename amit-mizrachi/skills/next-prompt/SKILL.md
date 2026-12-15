@@ -1,7 +1,7 @@
 ---
 name: next-prompt
 description: Generate a continuation prompt for the next task and launch it as a new background agent (visible in the Claude Code Agents screen). Use when the user wants to hand off work to a fresh session, is running low on context, or wants to capture what to do next.
-argument-hint: [optional task description] [--settings '<JSON>']
+argument-hint: "[optional task description] [--settings '<JSON>']"
 allowed-tools: Read, Grep, Glob, Bash
 ---
 
@@ -49,10 +49,18 @@ background agent** so it shows up in the Claude Code Agents screen (not the clip
    `--settings '<JSON>'` (a night-sprint, night-marathon or product-research conductor relaying
    itself passes its workspace's settings: the pinned model and compaction line), pass that JSON
    through unchanged, as one argument, so the successor runs on what the session it replaces ran
-   on:
+   on. Write it to a file through a quoted heredoc, the same way as the prompt, so a quote inside
+   the JSON cannot end a shell string, and check it parses before launching:
    ```bash
-   cd "<repo absolute path>" && claude --bg --settings '<JSON>' "$(cat "$f")"
+   s="$(mktemp -t next-prompt-settings)"
+   cat > "$s" <<'SETTINGS'
+   <JSON>
+   SETTINGS
+   python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$s" \
+     && cd "<repo absolute path>" && claude --bg --settings "$(cat "$s")" "$(cat "$f")"
    ```
+   If the JSON does not parse, do not launch without it: report the parse error, so the caller
+   can pass valid JSON and run this step again.
    With no `--settings` in the arguments, launch exactly as above and add nothing.
 3. Confirm: "Launched in a new background agent — open the Agents screen (or run
    `claude agents`) to jump into it."

@@ -2,15 +2,23 @@
 """night-sprint session facts - the model, its window and the context lines, resolved once.
 
   session-facts.py <FACTS_ENV> [--derive <DIR>]
+  session-facts.py --reserved <VARS_FILE> ...
 
 Reads <FACTS_ENV>, resolves MODEL, CONTEXT_WINDOW, AUTOCOMPACT_PCT, WARN_AT_USED, RELAY_AT_USED
-and CEILING_USED, refuses a set that cannot work, and APPENDS every resolved value the file did
-not already hold verbatim, so render.sh (which reads facts.env, never the one-value files) fills
-<CONTEXT_WINDOW> and the rest from the same numbers the scripts use. A line the user wrote is
-never rewritten: when its value normalizes differently (`030`), the normalized one is appended
-below it, and every reader of facts.env takes the last line for a key. Running it twice appends
-nothing the second time. With --derive it also writes each key as a one-value file into <DIR>.
-Prints the resolved KEY=VALUE lines. Exit 1 with one line on stderr when the set is refused.
+and CEILING_USED, refuses a set that cannot work, and writes every resolved value the user's
+lines did not already hold verbatim into one generated block at the end of the file, so render.sh
+(which reads facts.env, never the one-value files) fills <CONTEXT_WINDOW> and the rest from the
+same numbers the scripts use. A line the user wrote is never rewritten: when its value normalizes
+differently (`030`), the normalized one goes in the block, and every reader of facts.env takes
+the last line for a key. The block is ignored on input and regenerated on every run, so editing a
+user line and running again takes the edit, and running twice on the same input changes nothing.
+With --derive it also writes each key as a one-value file into <DIR>. Prints the resolved
+KEY=VALUE lines. Exit 1 with one line on stderr when the set is refused.
+
+--reserved refuses every vars file that sets one of the six keys (repos/<key>.env, a per-tag
+vars-<TAG>.env). They are sprint-wide: every session runs one model, and the gauge and the rungs
+only mean anything against that model's window. A vars file is read after facts.env and wins, so
+one stray line would hand a ticket a window or a relay line the resolver never checked.
 
 WHY ONE RESOLVER. bootstrap.sh (every sprint), phase-chain.sh init (a marathon's conductors) and
 the research kickoffs (which render a conductor prompt before any bootstrap) all need the same
@@ -31,24 +39,37 @@ DEFAULT_MODEL = "opus[1m]"
 DEFAULTS = {"AUTOCOMPACT_PCT": "30", "WARN_AT_USED": "20", "RELAY_AT_USED": "25", "CEILING_USED": "28"}
 KEYS = ["MODEL", "CONTEXT_WINDOW", "AUTOCOMPACT_PCT", "WARN_AT_USED", "RELAY_AT_USED", "CEILING_USED"]
 PERCENTS = ["AUTOCOMPACT_PCT", "WARN_AT_USED", "RELAY_AT_USED", "CEILING_USED"]
+BEGIN = "# >>> resolved by session-facts.py - regenerated on every run, edit the lines above it"
+END = "# <<< resolved by session-facts.py"
 
 
 class Refused(Exception):
     pass
 
 
-def read_env(path):
+def user_lines(text):
+    """The file without the generated block: what the user (or a kickoff) wrote."""
+    out, inside = [], False
+    for line in text.splitlines():
+        if line == BEGIN:
+            inside = True
+        elif line == END and inside:
+            inside = False
+        elif not inside:
+            out.append(line)
+    return out
+
+
+def parse(lines):
     """KEY=VALUE lines, the last line for a key winning - the rule render.sh and bootstrap share."""
     out = {}
-    with open(path) as fh:
-        for raw in fh:
-            line = raw.rstrip("\n")
-            if not line.strip() or line.lstrip().startswith("#") or "=" not in line:
-                continue
-            k, _, v = line.partition("=")
-            k = k.strip()
-            if re.fullmatch(r"[A-Z][A-Z0-9_]*", k):
-                out[k] = v.strip()
+    for line in lines:
+        if not line.strip() or line.lstrip().startswith("#") or "=" not in line:
+            continue
+        k, _, v = line.partition("=")
+        k = k.strip()
+        if re.fullmatch(r"[A-Z][A-Z0-9_]*", k):
+            out[k] = v.strip()
     return out
 
 
@@ -100,30 +121,50 @@ def resolve(vals):
     return out
 
 
+def reserved(paths):
+    bad = []
+    for path in paths:
+        if not os.path.isfile(path):
+            sys.stderr.write("session-facts: FAILED - no %s\n" % path)
+            return 1
+        with open(path) as fh:
+            held = parse(fh.read().splitlines())
+        bad += ["%s sets %s" % (path, k) for k in KEYS if k in held]
+    if bad:
+        sys.stderr.write("session-facts: FAILED - %s; the model, its window and the context lines are "
+                         "sprint-wide, set them in facts.env only\n" % "; ".join(bad))
+        return 1
+    return 0
+
+
 def main(argv):
+    if len(argv) >= 3 and argv[1] == "--reserved":
+        return reserved(argv[2:])
     if len(argv) not in (2, 4) or (len(argv) == 4 and argv[2] != "--derive"):
-        sys.stderr.write("usage: session-facts.py <FACTS_ENV> [--derive <DIR>]\n")
+        sys.stderr.write("usage: session-facts.py <FACTS_ENV> [--derive <DIR>]\n"
+                         "       session-facts.py --reserved <VARS_FILE> ...\n")
         return 2
     path = argv[1]
     if not os.path.isfile(path):
         sys.stderr.write("session-facts: FAILED - no %s\n" % path)
         return 1
-    vals = read_env(path)
+    with open(path) as fh:
+        text = fh.read()
+    mine = user_lines(text)
+    vals = parse(mine)
     try:
         out = resolve(vals)
     except Refused as e:
         sys.stderr.write("session-facts: FAILED - %s\n" % e)
         return 1
     add = [k for k in KEYS if vals.get(k) != out[k]]
-    if add:
-        with open(path) as fh:
-            text = fh.read()
-        with open(path, "a") as fh:
-            if text and not text.endswith("\n"):
-                fh.write("\n")
-            fh.write("# resolved by session-facts.py\n")
-            for k in add:
-                fh.write("%s=%s\n" % (k, out[k]))
+    lines = mine + ([BEGIN] + ["%s=%s" % (k, out[k]) for k in add] + [END] if add else [])
+    new = "\n".join(lines) + "\n" if lines else ""
+    if new != text:
+        tmp = path + ".tmp"
+        with open(tmp, "w") as fh:
+            fh.write(new)
+        os.replace(tmp, path)
     if len(argv) == 4:
         for k in KEYS:
             with open(os.path.join(argv[3], k), "w") as fh:

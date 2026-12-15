@@ -125,12 +125,16 @@ Do not show it for approval. Go straight to step 4; the brief goes into the repo
 
        python3 <NS>/references/session-facts.py <WS>/facts.env
 
-   It appends the window that matches `MODEL`, compaction at 30% and the rungs `WARN_AT_USED=20`, `RELAY_AT_USED=25`, `CEILING_USED=28` to `facts.env`, and refuses a set that cannot work. Read `MODEL` and `AUTOCOMPACT_PCT` back from its output for the next step.
+   It adds the window that matches `MODEL`, compaction at 30% and the rungs `WARN_AT_USED=20`, `RELAY_AT_USED=25`, `CEILING_USED=28` to `facts.env`, and refuses a set that cannot work. Its output is the six resolved `KEY=VALUE` lines; the phase chain takes all six, so every conductor of the run runs on the same model, window and context lines as its tickets.
 3. **Set up the phase chain** - one runner over the whole run. Each conductor of the run is a phase: the research conductor, then the build. The runner launches each phase when the one before it writes `DONE`, and it classifies and resumes any conductor that dies, the way night-sprint's runner does for tickets. It lives in `<WS>/phases/`, **not** `<WS>/state/`, where the research sprint's runner treats every `.session` file as a ticket.
 
-       bash <NS>/references/phase-chain.sh init <WS>/phases <NS>/references <SLUG> MODEL=<MODEL> AUTOCOMPACT_PCT=<AUTOCOMPACT_PCT>
+       bash <NS>/references/phase-chain.sh init <WS>/phases <NS>/references <SLUG> \
+         "MODEL=<MODEL>" "CONTEXT_WINDOW=<CONTEXT_WINDOW>" "AUTOCOMPACT_PCT=<AUTOCOMPACT_PCT>" \
+         "WARN_AT_USED=<WARN_AT_USED>" "RELAY_AT_USED=<RELAY_AT_USED>" "CEILING_USED=<CEILING_USED>"
        bash <NS>/references/phase-chain.sh add  <WS>/phases CONDUCTOR <WS> BUILD
        bash <NS>/references/phase-chain.sh add  <WS>/phases BUILD <REPO_PATH>
+
+   Quote every `KEY=VALUE` as shown: the default model `opus[1m]` is a filename pattern to the shell, and zsh refuses an unquoted one with `no matches found`.
 
    A run that ends in more than one PR gets one build phase per PR, in merge order, each in its own repo: `add ... CONDUCTOR <WS> BUILD-A`, `add ... BUILD-A <repo A> BUILD-B`, `add ... BUILD-B <repo B>`. Render each build phase's prompt here, at kickoff, from `build-prompt.md` with that phase's facts, to `<WS>/phases/prompt-<PHASE>.txt`, then point its session and status files at its own phase:
 

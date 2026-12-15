@@ -97,7 +97,7 @@ does either.
 
        python3 <NS>/references/session-facts.py <WS>/facts.env --derive <WS>
 
-   It appends the matching window, compaction at 30% and the rungs 20 / 25 / 28 to `facts.env`,
+   It adds the matching window, compaction at 30% and the rungs 20 / 25 / 28 to `facts.env`,
    and writes the one-value files the launch below reads its settings from. A non-zero exit names
    the fact it refused; fix that line and run it again.
 2. Write `<WS>/vars-CONDUCTOR.env` with one line: `NS_DIR=<NS>`.
@@ -107,7 +107,7 @@ does either.
 
 4. Launch it from the workspace:
 
-       cd <WS> && claude --bg --settings "$(WS=<WS> bash <NS>/references/agents.sh settings)" -n "ns-<SLUG>-CONDUCTOR" --permission-mode auto "$(cat <WS>/prompt-CONDUCTOR.txt)"
+       cd <WS> && claude --bg --settings "$(bash <NS>/references/agents.sh settings <WS>)" -n "ns-<SLUG>-CONDUCTOR" --permission-mode auto "$(cat <WS>/prompt-CONDUCTOR.txt)"
 
    The settings are the ones every sprint session gets: Remote Control off, the sprint's model and
    its compaction line.
