@@ -1,7 +1,7 @@
 ---
 name: next-prompt
 description: Generate a continuation prompt for the next task and launch it as a new background agent (visible in the Claude Code Agents screen). Use when the user wants to hand off work to a fresh session, is running low on context, or wants to capture what to do next.
-argument-hint: [optional task description]
+argument-hint: "[optional task description] [--settings '<JSON>'] [--permission-mode <mode>]"
 allowed-tools: Read, Grep, Glob, Bash
 ---
 
@@ -44,6 +44,34 @@ background agent** so it shows up in the Claude Code Agents screen (not the clip
    ```
    `--bg` starts the session as a background agent and returns immediately; it appears in
    the Agents screen (manage/list with `claude agents`).
+
+   **Session settings, only when the arguments carry them.** When the arguments include
+   `--settings '<JSON>'` (a night-sprint, night-marathon or product-research conductor relaying
+   itself passes its workspace's settings: the pinned model and compaction line), usually with
+   `--permission-mode <mode>` (the sprint's own mode), pass both through unchanged, so the
+   successor runs on what the session it replaces ran on. Write the JSON to a file through a
+   quoted heredoc, the same way as the prompt, so a quote inside it cannot end a shell string.
+   Every value is read and checked BEFORE `claude` runs, so a missing file, empty settings, JSON
+   that does not parse or an unknown mode launches nothing:
+   ```bash
+   s="$(mktemp -t next-prompt-settings)"
+   cat > "$s" <<'SETTINGS'
+   <JSON>
+   SETTINGS
+   m='<the --permission-mode value, or empty>'
+   cd "<repo absolute path>"
+   ```
+   then the checked launch, the same lines for a launch now and for one saved for later:
+   ```bash
+   S="$(cat "$s")" && P="$(cat "$f")" && [ -n "$S" ] && [ -n "$P" ] \
+     && printf '%s' "$S" | python3 -c 'import json,sys; json.load(sys.stdin)' \
+     && case "$m" in ""|default|acceptEdits|auto|plan|dontAsk|bypassPermissions) true ;; *) false ;; esac \
+     && if [ -n "$m" ]; then set -- --permission-mode "$m"; else set --; fi \
+     && claude --bg --settings "$S" "$@" "$P"
+   ```
+   If that launches nothing, do not launch without the settings: report which check failed, so
+   the caller can pass valid values and run this step again.
+   With no `--settings` in the arguments, launch exactly as above and add nothing.
 3. Confirm: "Launched in a new background agent — open the Agents screen (or run
    `claude agents`) to jump into it."
 
@@ -73,7 +101,14 @@ one checkout, make each prompt tell its session to use an isolated git worktree.
   independent or when the user said to launch all), using the Emit steps for each.
 - For any prompt you do NOT launch, write it to its own temp file
   (`mktemp -t next-prompt-phaseN`) and list the path so the user can launch it later with
-  `claude --bg "$(cat <path>)"`.
+  `claude --bg "$(cat <path>)"`. When the arguments carried `--settings`, the saved prompt needs
+  them too: keep the settings file from step 2 (or write one the same way) and give the user
+  these values followed by step 2's checked launch, unchanged, so the saved launch reads and
+  checks both files and the mode before it starts anything (a temp file can be gone by then):
+  ```bash
+  s='<settings path>'; f='<path>'; m='<the --permission-mode value, or empty>'
+  ```
+  A deferred phase then starts on the same model, compaction line and mode as one launched now.
 - Close with one line naming what was launched vs saved, e.g. "Launched Phase 1 as a
   background agent; Phases 2-N saved to <paths>" OR "Launched all N prompts as background
   agents: <session ids>."

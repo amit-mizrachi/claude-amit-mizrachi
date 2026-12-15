@@ -102,9 +102,9 @@ Do not show it for approval. Go straight to step 4; the brief goes into the repo
    | `DECISION` | `Which plan to build for <feature>` |
    | `AUDIENCE` | `<user's first name>, who picks the plan` |
    | `SOURCES` | `The repo snapshot at <WS>/repo (read only; cite as repo:<path>:<line> @<REPO_SHA>); Web (WebSearch, WebFetch); <each extra connector>` |
-   | `CONTEXT_WINDOW` | `1000000` if your model id ends in `[1m]`, else `200000` |
+   | `MODEL` | `opus[1m]`, whatever model you run on yourself, unless the invocation names another |
 
-   plus `PERMISSION_MODE=auto`, `WARN_AT_USED=20`, `RELAY_AT_USED=30`, `CEILING_USED=60`, `SLUG`, `USER`, `WS` - and these night-marathon keys:
+   plus `PERMISSION_MODE=auto`, `SLUG`, `USER`, `WS` - and these night-marathon keys:
 
        FEATURE=<one-line feature description>
        MARATHON_MODE=<autonomous|review>
@@ -121,12 +121,20 @@ Do not show it for approval. Go straight to step 4; the brief goes into the repo
        NS_DIR=<NS>
        NM_DIR=<NM>
 
-   Leave out `TOTAL`; the conductor adds it once the tickets exist.
+   Leave out `TOTAL`; the conductor adds it once the tickets exist. Write `CONTEXT_WINDOW`, `AUTOCOMPACT_PCT`, `WARN_AT_USED`, `RELAY_AT_USED` and `CEILING_USED` only when the invocation sets them, exactly as given, and leave out the rest. Then resolve them before rendering anything:
+
+       python3 <NS>/references/session-facts.py <WS>/facts.env
+
+   It adds whatever you left out (the window that matches `MODEL`, compaction at 30%, the rungs `WARN_AT_USED=20`, `RELAY_AT_USED=25`, `CEILING_USED=28`) to `facts.env`, keeps every value the invocation set, and refuses a set that cannot work. Its output is the six resolved `KEY=VALUE` lines; the phase chain takes all six, so every conductor of the run runs on the same model, window and context lines as its tickets.
 3. **Set up the phase chain** - one runner over the whole run. Each conductor of the run is a phase: the research conductor, then the build. The runner launches each phase when the one before it writes `DONE`, and it classifies and resumes any conductor that dies, the way night-sprint's runner does for tickets. It lives in `<WS>/phases/`, **not** `<WS>/state/`, where the research sprint's runner treats every `.session` file as a ticket.
 
-       bash <NS>/references/phase-chain.sh init <WS>/phases <NS>/references <SLUG> <CONTEXT_WINDOW>
+       bash <NS>/references/phase-chain.sh init <WS>/phases <NS>/references <SLUG> \
+         "MODEL=<MODEL>" "CONTEXT_WINDOW=<CONTEXT_WINDOW>" "AUTOCOMPACT_PCT=<AUTOCOMPACT_PCT>" \
+         "WARN_AT_USED=<WARN_AT_USED>" "RELAY_AT_USED=<RELAY_AT_USED>" "CEILING_USED=<CEILING_USED>"
        bash <NS>/references/phase-chain.sh add  <WS>/phases CONDUCTOR <WS> BUILD
        bash <NS>/references/phase-chain.sh add  <WS>/phases BUILD <REPO_PATH>
+
+   Quote every `KEY=VALUE` as shown: the default model `opus[1m]` is a filename pattern to the shell, and zsh refuses an unquoted one with `no matches found`.
 
    A run that ends in more than one PR gets one build phase per PR, in merge order, each in its own repo: `add ... CONDUCTOR <WS> BUILD-A`, `add ... BUILD-A <repo A> BUILD-B`, `add ... BUILD-B <repo B>`. Render each build phase's prompt here, at kickoff, from `build-prompt.md` with that phase's facts, to `<WS>/phases/prompt-<PHASE>.txt`, then point its session and status files at its own phase:
 

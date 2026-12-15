@@ -9,6 +9,11 @@
 #                    stop_session SID         -> stop it, and return 0 only once it is gone
 #                    remove_session SID       -> stop it and take it off the agent list
 #                    SESSION_SETTINGS         -> the --settings every sprint session starts with
+# Run, not sourced:  bash <WS>/agents.sh settings [WS] -> prints SESSION_SETTINGS, for a launch no
+#                    script makes (a conductor relaying through /next-prompt, a research kickoff).
+#                    The workspace is the argument if given, else the folder this file sits in -
+#                    never an inherited $WS, which can name another sprint's workspace. Exits 1,
+#                    printing nothing, unless that workspace holds MODEL and AUTOCOMPACT_PCT.
 #
 # WHY THIS EXISTS. Three scripts need the same list, and they used to each call
 # `claude agents --json --all --cwd "$WT"` their own way. That filter has been observed to
@@ -28,14 +33,21 @@
 # own sessions. Otherwise each ticket, review and revive lands on the user's phone list.
 #
 # The model and the compaction line are pinned here too, from <WS>/MODEL and <WS>/AUTOCOMPACT_PCT
-# (bootstrap.sh derives both): a session started without a model takes the user's default, and
-# the context gauge is only right when every session runs the window CONTEXT_WINDOW names. A
-# workspace bootstrapped before these files existed keeps the old settings.
+# (session-facts.py resolves both, and validates them, so either is safe to put in JSON as is): a
+# session started without a model takes the user's default, and the context gauge is only right
+# when every session runs the window CONTEXT_WINDOW names. A workspace bootstrapped before these
+# files existed keeps the old settings. Each read is an `if`, so sourcing a legacy workspace
+# succeeds under `set -e` too.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then WS="${2:-$(cd "$(dirname "$0")" && pwd)}"; fi
 SESSION_SETTINGS='{"remoteControlAtStartup":false'
-_ns_model="$(cat "$WS/MODEL" 2>/dev/null)"
-_ns_compact="$(cat "$WS/AUTOCOMPACT_PCT" 2>/dev/null)"
-[ -n "$_ns_model" ] && SESSION_SETTINGS="$SESSION_SETTINGS"',"model":"'"$_ns_model"'"'
-[ -n "$_ns_compact" ] && SESSION_SETTINGS="$SESSION_SETTINGS"',"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"'"$_ns_compact"'"}'
+_ns_model=""
+_ns_compact=""
+if [ -n "${WS:-}" ] && [ -f "$WS/MODEL" ]; then _ns_model="$(tr -d '[:space:]' < "$WS/MODEL")"; fi
+if [ -n "${WS:-}" ] && [ -f "$WS/AUTOCOMPACT_PCT" ]; then _ns_compact="$(tr -d '[:space:]' < "$WS/AUTOCOMPACT_PCT")"; fi
+if [ -n "$_ns_model" ]; then SESSION_SETTINGS="$SESSION_SETTINGS"',"model":"'"$_ns_model"'"'; fi
+if [ -n "$_ns_compact" ]; then
+  SESSION_SETTINGS="$SESSION_SETTINGS"',"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"'"$_ns_compact"'"}'
+fi
 SESSION_SETTINGS="$SESSION_SETTINGS}"
 unset _ns_model _ns_compact
 
@@ -282,3 +294,25 @@ remove_session() {
   echo "remove_session: $short is still listed after 'claude rm'" >&2
   return 1
 }
+
+# Run rather than sourced: print the settings, so a launch outside the scripts (a conductor's
+# /next-prompt relay, a research kickoff) starts on exactly what launch.sh would pass.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  case "${1:-}" in
+    settings)
+      # Every caller of this command launches a session by hand and has no other source for the
+      # pin, so both values must be there: a mistyped path, or a workspace the resolver never ran
+      # on, would otherwise print Remote Control off and nothing else, and the launch would run
+      # on the user's default model. (A legacy workspace runs its own older copy of this file.)
+      [ -d "$WS" ] || { echo "agents.sh settings: no workspace at $WS" >&2; exit 1; }
+      # Checked on the value the JSON is built from (whitespace stripped), not the file size: a
+      # file holding only a newline would otherwise pass and drop the pin from the JSON.
+      for f in MODEL AUTOCOMPACT_PCT; do
+        v=""
+        if [ -f "$WS/$f" ]; then v="$(tr -d '[:space:]' < "$WS/$f")" || v=""; fi
+        [ -n "$v" ] || { echo "agents.sh settings: no value in $WS/$f - run session-facts.py --derive or bootstrap.sh first" >&2; exit 1; }
+      done
+      printf '%s\n' "$SESSION_SETTINGS" ;;
+    *) echo "usage: bash agents.sh settings [WS]   (or source it: . \"\$WS/agents.sh\")" >&2; exit 1 ;;
+  esac
+fi

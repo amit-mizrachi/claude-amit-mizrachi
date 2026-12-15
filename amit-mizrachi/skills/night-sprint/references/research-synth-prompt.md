@@ -12,7 +12,7 @@ WORK HERE:
   cd <WORKTREE>
 Local repo, branch <BRANCH>, no remote. You are the ONLY session touching it.
 
-READ FIRST: <WS>/spec.md, every file in findings/ (already evidence-checked by REVIEW-FINAL), and <WS>/state/FOLLOWUPS.md.
+READ FIRST: <WS>/spec.md, every file in findings/ (already evidence-checked by REVIEW-FINAL), and <WS>/state/FOLLOWUPS.md. A BLOCKED ticket may have no findings file: read its `state/<ticket tag>.summary` for what was tried, and name its question as a gap.
 
 YOU DO NO NEW RESEARCH. You write up what the findings files say. A claim that is not in a findings file does not go in the artifact; a gap stays a gap. Connectors stay READ ONLY.
 

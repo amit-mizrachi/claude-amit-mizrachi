@@ -8,6 +8,8 @@
 #   agents.json   the array `claude agents --json` returns. Tests write this.
 #   launches      one line per `--bg` invocation: `<name> <resumed-sid> <new-sid> <cwd>`.
 #   last-prompt   the prompt the last `--bg` invocation was given (its final argument).
+#   settings      one line per `--bg` invocation: `<name> <--settings JSON, or none>`, so a test
+#                 can assert the model and compaction line a launch, resume or restart passed.
 #   next-sid      the sessionId the NEXT --bg launch should register (default: a fresh uuid-ish)
 #   register      if 1, a --bg launch appends its new session to agents.json. Default 1.
 #   stops         one line per `stop`: `stop <id>`. Tests read this. `stop` also kills the row's
@@ -80,14 +82,16 @@ PY
     ;;
 esac
 
-# A --bg launch. Pull out -n <name> and --resume <sid>; ignore the rest.
+# A --bg launch. Pull out -n <name>, --resume <sid> and --settings <json>; ignore the rest.
 name=""
 resumed=""
+settings=""
 prev=""
 for a in "$@"; do
   case "$prev" in
     -n|--name) name="$a" ;;
     --resume)  resumed="$a" ;;
+    --settings) settings="$a" ;;
   esac
   prev="$a"
 done
@@ -105,6 +109,7 @@ rm -f "$S/next-sid"
 
 printf '%s %s %s %s\n' "$name" "${resumed:-none}" "$new_sid" "$PWD" >> "$S/launches"
 printf '%s\n' "${@: -1}" > "$S/last-prompt"
+printf '%s %s\n' "$name" "${settings:-none}" >> "$S/settings"
 
 if [ "$(cat "$S/register" 2>/dev/null || echo 1)" = "1" ]; then
   python3 - "$S/agents.json" "$name" "$new_sid" <<'PY'

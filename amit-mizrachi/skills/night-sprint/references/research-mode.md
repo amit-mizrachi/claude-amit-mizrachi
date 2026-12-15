@@ -59,10 +59,21 @@ into the workspace. So:
        SOURCES=<allowed sources, e.g. Web (WebSearch, WebFetch); Slack; Google Drive>
        TOTAL=<n>
        PERMISSION_MODE=auto
-       CONTEXT_WINDOW=<200000, or 1000000 on a 1M model>
-       WARN_AT_USED=20
-       RELAY_AT_USED=30
-       CEILING_USED=60
+       MODEL=opus[1m]
+
+   `MODEL` is the sprint's model, `opus[1m]` whatever model the launching session runs on; set
+   another only when the user names one. Leave out `CONTEXT_WINDOW`, `AUTOCOMPACT_PCT` and the
+   three rungs unless the user set them: resolve them right after writing the file, before
+   rendering anything from it, with
+
+       python3 <night-sprint skill dir>/references/session-facts.py <WS>/facts.env --derive <WS>
+
+   which adds each one you left out (the window that matches `MODEL`, `1000000`;
+   `AUTOCOMPACT_PCT=30`; the rungs `WARN_AT_USED=20`, `RELAY_AT_USED=25`, `CEILING_USED=28`),
+   keeps every value the user set, refuses a set that cannot work (every
+   rung below the compaction line), and writes the one-value files `agents.sh settings` reads for
+   a conductor launched before bootstrap. Bootstrap runs the same resolver again and changes
+   nothing.
 
 4. **Bootstrap**, exactly as SKILL.md says. With `MODE=research` it checks the research fact
    set, creates `<WS>/work` as a local repo on `<BRANCH>`, marks it trusted in Claude Code's

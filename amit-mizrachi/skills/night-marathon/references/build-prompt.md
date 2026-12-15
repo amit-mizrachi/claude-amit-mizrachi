@@ -48,6 +48,7 @@ Read <NS_DIR>/SKILL.md and follow it as the conductor, with these settings alrea
 - **approval: delegated.** night-marathon asks <USER> nothing, and neither do you. Kickoff step 1 is answered (below) and step 2's tickets exist in <WS>/build/tickets/. Do not ask.
 - **permission: auto.**
 - **speed: <SPEED>, parallel: <MAX_PARALLEL>.** Write `BLITZ=<BLITZ>` and `MAX_PARALLEL=<MAX_PARALLEL>` into the build sprint's facts.env. With `BLITZ=1` this is a blitz sprint: follow the skill's blitz wiring (every ticket queued with its real blockers) and its "Blitz mode" section.
+- **Session facts: the run's, not the skill defaults.** Write `MODEL=<MODEL>`, `CONTEXT_WINDOW=<CONTEXT_WINDOW>`, `AUTOCOMPACT_PCT=<AUTOCOMPACT_PCT>`, `WARN_AT_USED=<WARN_AT_USED>`, `RELAY_AT_USED=<RELAY_AT_USED>` and `CEILING_USED=<CEILING_USED>` into the build sprint's facts.env, so its tickets run on the model and context lines the research tickets and you run on. Left out, a run started on another model would build every ticket on the default one.
 - **test: <BUILD_TEST>, env: <BUILD_ENV>.** `default` means night-sprint picks the dev env its usual way (an instruction-file line, else `cloud-box`). Follow its dev env step at kickoff.
 - **Plan artifact.** Right after the build sprint's bootstrap, copy the plan link: `cp <WS>/state/ARTIFACT.url <WS>/build/state/PLAN.artifact`. The tester publishes its recording next to it and adds a "Build result" link on the plan page.
 - **Workspace: <WS>/build**, not `~/.claude/night-sprint/<SLUG>/`. Claude Code guards writes under `~/.claude`, and this conductor is a background session that cannot answer that prompt.
@@ -58,7 +59,7 @@ Then kickoff steps 3-9, the monitor loop, acceptance and the PR, exactly as the 
 
 ## CONTEXT
 
-Hold yourself to the skill's conductor rungs. At <RELAY_AT_USED>% used, first run `bash <WS>/phases/retire.sh <WS>/phases --self <WS>/phases/state/BUILD.session`, then relay with `next-prompt`. This replaces the skill's own `retire.sh --self` line. Your successor's prompt says: "Read <WS>/phases/prompt-BUILD.txt in full - it is your role - then <WS>/build/LOG.md, and resume where LOG.md says. Right after the FIRST step of that prompt, run `bash <WS>/phases/retire.sh <WS>/phases --wait 60`: it takes the conductor you replace off the agent list." The context window is <CONTEXT_WINDOW>.
+Hold yourself to the skill's conductor rungs. At <RELAY_AT_USED>% used, first run `bash <WS>/phases/retire.sh <WS>/phases --self <WS>/phases/state/BUILD.session`, then print the phase chain's session settings with `bash <WS>/phases/agents.sh settings` and relay with `next-prompt --settings '<the JSON it printed>' --permission-mode <the mode in <WS>/phases/PERMISSION_MODE>`. This replaces the skill's own `retire.sh --self` and settings lines. Your successor's prompt says: "Read <WS>/phases/prompt-BUILD.txt in full - it is your role - then <WS>/build/LOG.md, and resume where LOG.md says. Right after the FIRST step of that prompt, run `bash <WS>/phases/retire.sh <WS>/phases --wait 60`: it takes the conductor you replace off the agent list." The context window is <CONTEXT_WINDOW>.
 
 ## THE END
 

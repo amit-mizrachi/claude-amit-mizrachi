@@ -222,19 +222,33 @@ Decide that deliberately rather than discovering it in the morning.
    them contradicts them (one night's implementer prompt said both "run other tests locally by
    file path" and "not one test file").
 
-   **`MODEL`** is the model every sprint session runs on, **`opus[1m]` by default**: `launch.sh`
-   and `revive.sh` pass it in `--settings`, so a session never falls back to the user's default
-   model. On the 200k model a fresh session with a full tool and skill list starts about 40% full,
-   past the relay line, and the ticket goes on handoffs all night. **`AUTOCOMPACT_PCT`** (`30`) is
-   where Claude Code compacts a session (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, passed the same way);
-   it is the backstop for a session that missed its relay, so `RELAY_AT_USED` may not exceed it.
-   **`CONTEXT_WINDOW`** follows `MODEL` (`1000000` for an `[1m]` model, else `200000`); leave it
-   out and `bootstrap.sh` derives it, set it and it must agree. It cannot be inferred later - a 1M
-   model records the same name in the transcript as the 200k one - and getting it wrong fires
-   every rung at the wrong moment. Then the three thresholds, **all percent USED**,
-   counting up from 0 exactly as `/context` reports it: **`WARN_AT_USED`** (`20`) the session
-   starts nothing new; **`RELAY_AT_USED`** (`30`) the session hands its tag on; **`CEILING_USED`**
-   (`60`) it hands off even with nothing to show. Defaults unless the user says otherwise.
+   **`MODEL`** is the model every sprint session runs on, **`opus[1m]` by default**, whatever
+   model you yourself run on: `launch.sh` and `revive.sh` pass it in `--settings`, so a session
+   never falls back to the user's default model. **The one exception is you, when the user invoked
+   this skill in their own session**: nothing can change the model or compaction line of a
+   session already running, so you stay on whatever the user started, and you measure yourself
+   against your own window (see "The conductor holds itself to the same two rungs"). Every
+   session a script or a relay starts, your successors included, runs on these settings. On the 200k model a fresh session with a full tool
+   and skill list starts about 40% full, past the relay line, and the ticket goes on handoffs all
+   night. **`AUTOCOMPACT_PCT`** (`30`) is where Claude Code compacts a session
+   (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, passed the same way). **`CONTEXT_WINDOW`** follows `MODEL`
+   (`1000000` for an `[1m]` model, else `200000`); leave it out and it is derived, set it and it
+   must agree. It cannot be inferred later - a 1M model records the same name in the transcript as
+   the 200k one - and getting it wrong fires every rung at the wrong moment. One legacy rule: a
+   `facts.env` that sets `CONTEXT_WINDOW=200000` and no `MODEL` gets `MODEL=opus`, the 200k model
+   it always meant. Then the three rungs, **all percent USED**, counting up from 0 exactly as
+   `/context` reports it: **`WARN_AT_USED`** (`20`) the session starts nothing new;
+   **`RELAY_AT_USED`** (`25`) the session hands its tag on; **`CEILING_USED`** (`28`) it hands off
+   even with nothing to show. **Every rung sits below `AUTOCOMPACT_PCT`**: compaction is only the
+   backstop for a session that missed its line, and a session that compacts first loses the
+   reasoning its handoff was meant to write down. Defaults unless the user says otherwise; values
+   the user gives win if `WARN_AT_USED <= RELAY_AT_USED <= CEILING_USED < AUTOCOMPACT_PCT`.
+   `bootstrap.sh` resolves all six through `references/session-facts.py`, refuses a set that breaks
+   that order, a window that disagrees with the model or a percent that is not plain digits from 1
+   to 100, and writes every value `facts.env` left out into a generated block at its end
+   (regenerated on every run, so edit the lines above it), so `render.sh` fills `<CONTEXT_WINDOW>`
+   and the rungs with the numbers the scripts use. The six are sprint-wide: a `repos/<key>.env` or
+   a per-tag vars file that sets one is refused by `bootstrap.sh` and `render.sh`.
 4. **Decide the review cadence and settle the reviewer roster** (both below) and state them. By
    default every review is one `deep-review` run. Look for a reviewer line in the invocation and in
    the AGENTS.md / CLAUDE.md files BEFORE you bootstrap, and write `<WS>/REVIEWERS.md` when you find
@@ -364,7 +378,7 @@ holds the sprint (and the user) for a run CI does anyway, on the commit that act
 | Thing | Convention |
 |---|---|
 | Workspace | `~/.claude/night-sprint/<slug>/` - `facts.env`, `PLAN.md`, `tickets/`, `prompt-<TAG>.txt`, `vars-<TAG>.env`, `state/`, `LOG.md` |
-| Pinned facts | `facts.env`, plus one-value files the scripts read: `WORKTREE`, `SLUG`, `PERMISSION_MODE`, `BRANCH`, `VERIFY`, `CONTEXT_WINDOW`, `WARN_AT_USED`, `RELAY_AT_USED`, `CEILING_USED` |
+| Pinned facts | `facts.env`, plus one-value files the scripts read: `WORKTREE`, `SLUG`, `PERMISSION_MODE`, `BRANCH`, `VERIFY`, `MODEL`, `AUTOCOMPACT_PCT`, `CONTEXT_WINDOW`, `WARN_AT_USED`, `RELAY_AT_USED`, `CEILING_USED` |
 | Tags | `T01`..`TNN`, async finders `REVIEW-C1`.., then `REVIEW-FINAL` + `FIX-FINAL`, then `TEST` and `FIX-TEST` if the tester finds an in-scope failure, plus continuations `<TAG>c2`, `<TAG>c3`. Off the chain, async: `CI`, and `CI2` if FIX-TEST pushed, then `RETRO` last. Multi-repo: the review, fix and CI tags take a repo suffix, `REVIEW-FINAL-<key>` |
 | Repo of a tag | multi-repo only: `state/<TAG>.repo` = its key; a continuation inherits its ticket's. `repos.sh` resolves it for `launch.sh`, `revive.sh`, `land.sh`, `accept.sh` and the runner |
 | Successors | `state/<TAG>.next`, written at setup, rewritable by the session **before** its status |
@@ -609,7 +623,14 @@ for debugging a sprint by hand; never what a night run wants.
 **The conductor holds itself to the same two rungs.** You are the longest-lived session with the
 most events to absorb, so your death costs the most. Measure, do not estimate:
 
-    bash <WS>/context-used.sh --self <CONTEXT_WINDOW>
+    bash <WS>/context-used.sh --self <YOUR_WINDOW>
+
+`<YOUR_WINDOW>` is the window of the model YOU run on, which is not always `CONTEXT_WINDOW`. A
+conductor a script, a skill or a relay launched runs on the sprint's settings: use
+`CONTEXT_WINDOW`. The session the user invoked the skill in runs on whatever they started, and
+the gauge cannot read the window off a transcript: use `1000000` only if your own model is a 1M
+one (its id ends in `[1m]`, or `/context` shows a 1M window), else `200000`. When unsure, use
+`200000`: it reads high, so you relay early rather than compact.
 
 Run it **at every event you receive**. At **`WARN_AT_USED`% used**, narrow yourself: no reading
 the PR diff to understand a finding, no opening a ticket file out of curiosity, no investigating
@@ -622,7 +643,11 @@ through:
    what you were about to do.
 2. `/next-prompt` a fresh conductor whose prompt points at the workspace and says: read
    `PLAN.md` + `LOG.md` + `state/`, check `runner.sh status`, arm its Monitor on
-   `runner.sh follow`, resume the monitor loop, hold itself to the same two rungs.
+   `runner.sh follow`, resume the monitor loop, hold itself to the same two rungs. Print the
+   workspace's session settings first with `bash <WS>/agents.sh settings` and pass the JSON it
+   prints, with the mode in `<WS>/PERMISSION_MODE`, as `/next-prompt --settings '<JSON>'
+   --permission-mode <mode>`, so your successor runs on the sprint's model, compaction line and
+   permission mode rather than the user's defaults.
 3. Record the relay as its own ledger row, stop your own Monitor, then stop. Do **not** stop the
    running sessions or the runner - the new conductor adopts them.
 
@@ -658,7 +683,12 @@ sessions on a ticket than one exhausted one.
 | Rung | Reading | The session does | You do |
 |---|---|---|---|
 | **Narrow** | `WARN_AT_USED`, 20 | Starts nothing new: no new subsystem, no refactor past the ticket, no wide reading. Drives what it is on to a committed state | nothing |
-| **Hand off** | `RELAY_AT_USED`, 30 | Consolidates, writes a filled continuation prompt, launches its own successor | nothing |
+| **Hand off** | `RELAY_AT_USED`, 25 | Consolidates, writes a filled continuation prompt, launches its own successor | nothing |
+
+Claude Code compacts the session at `AUTOCOMPACT_PCT` (30), above every rung and above
+`CEILING_USED` (28). Compaction is the backstop, not a rung: the relay sits below it so the
+session writes its handoff while it still holds the reasoning, and the ceiling sits below it so
+even a session with nothing to show hands off before compaction throws that reasoning away.
 
 **Both rungs belong to the session and only to the session.** You have no command for either and
 there must not be one. The whole mechanism lives in the prompt: every template carries the gauge,
@@ -733,8 +763,9 @@ conductors - `night-marathon` runs a research conductor, then one build conducto
 conductors and the hops between them get a runner of their own: `phase-chain.sh` sets up a
 workspace whose tags are PHASES (a `PHASE_CHAIN` marker, a `state/<PHASE>.cwd` each, `.next`
 wiring) and starts ONE `watch.sh` over it, detached through `runner.sh` like every runner. Pass
-the run's `CONTEXT_WINDOW` to `phase-chain.sh init`, or the runner measures every conductor
-against 200k. A conductor writes `DONE` to its phase status as its last action and the runner
+the run's `MODEL` and `AUTOCOMPACT_PCT` to `phase-chain.sh init` as `KEY=VALUE` arguments: it
+resolves them through the same `session-facts.py` bootstrap uses, so every conductor starts on
+that model and compaction line and the runner measures it against the matching window. A conductor writes `DONE` to its phase status as its last action and the runner
 launches the next phase. A conductor that dies is classified and resumed in its own cwd, and the
 session file is repointed.
 
@@ -937,8 +968,8 @@ relay**:
 
 A ticket that took three sessions and two relays is exactly what the user wants to see. Read it
 carefully though: **relays are the normal shape, not a signal.** A ticket that relayed twice is
-ordinary; one whose relay came from `CEILING_USED` - a session that burned 60% of a window
-without producing anything - says the breakdown was wrong. Say which kind each was. **Name every
+ordinary; one whose relay came from `CEILING_USED` - a session that burned 28% of a window
+(the default) without producing anything - says the breakdown was wrong. Say which kind each was. **Name every
 budget wait with its duration**: that is usually the largest single line item in the night's
 wall-clock, and it is not a failure of the work.
 
@@ -1048,7 +1079,7 @@ never bypass hooks with `--no-verify`.
 | "T05 relayed, so T05 is finished - launch T06." | `RELAYED` is not `DONE`. The ticket is still being built under `T05c2`. `advance.sh` knows; nothing else gets to decide. |
 | "I'll launch the next tag myself off this DONE event." | `advance.sh` is the only transition owner. Two things deciding off two files is what once launched a fixer before its finder had decided there was anything to fix. |
 | "I'm at `RELAY_AT_USED` but I'll see this event through first." | Relay now. A conductor that dies mid-night strands every session it was watching. |
-| "30% used is barely anything, the session is fine." | The threshold is not a health check, it is a handoff point chosen so the handoff is GOOD. A session with 70% of its window left writes a successor prompt worth reading; one at 90% writes a shrug. |
+| "25% used is barely anything, the session is fine." | The threshold is not a health check, it is a handoff point chosen so the handoff is GOOD, and it sits below the 30% compaction line on purpose. A session that hands off before compacting writes a successor prompt worth reading; one that compacted first writes a shrug. |
 | "A session is past its line and has not handed off - I'll do it for it." | You cannot. There is no way to message a running session, and the scripts that faked it forked sessions into duplicates. It is a log line, not a lever. |
 | "The window is 1M, close enough to leave `CONTEXT_WINDOW` at the default." | Then every session relays after its first big read and the night goes on handoffs. It cannot be inferred from a transcript. Set `MODEL` and let `bootstrap.sh` derive the window. |
 | "`acceptEdits` is the safe default for an unattended run." | It is the mode that stalls: it still prompts on shell commands, and a background session cannot answer. Use `auto`. |

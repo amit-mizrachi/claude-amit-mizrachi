@@ -92,7 +92,7 @@ src = open(sys.argv[1]).read()
 defined = set(re.findall(r'(?<![$\w{])([A-Za-z_][A-Za-z0-9_]*)=', src))
 defined |= {w for line in re.findall(r'\blocal\s+([^=\n]+)', src) for w in line.split()}
 defined |= {w for line in re.findall(r'\bfor\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\b', src) for w in line.split()}
-env = {"HOME", "TMPDIR", "PATH", "USER", "SHELL", "PWD", "RANDOM", "TZ", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "NIGHT_SPRINT_SKIP_AWS_CHECK"}
+env = {"HOME", "TMPDIR", "PATH", "USER", "SHELL", "PWD", "RANDOM", "TZ", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "NIGHT_SPRINT_SKIP_AWS_CHECK", "BASH_SOURCE"}
 used = set(re.findall(r'\$\{([A-Za-z_][A-Za-z0-9_]*)[:}\[]', src))
 print(" ".join(sorted(used - defined - env)))
 PY
@@ -312,8 +312,8 @@ VERIFY=pnpm nx affected -t typecheck test lint
 FORMAT_CHECK=pnpm format:check
 CONTEXT_WINDOW=1000000
 WARN_AT_USED=20
-RELAY_AT_USED=30
-CEILING_USED=60
+RELAY_AT_USED=25
+CEILING_USED=28
 ENV
 out="$(bash "$REF/bootstrap.sh" "$BWS" "$REF" 2>&1)"; rc=$?
 check "with facts.env: bootstrap succeeds" "0" "$rc"
@@ -401,24 +401,6 @@ else
   ok "revive does not tell a resumed session to run the suite"
 fi
 [ -x "$BWS/launch.sh" ] && ok "scripts are executable" || no "scripts are executable" "launch.sh not +x"
-
-# MODEL and CONTEXT_WINDOW are one fact: the window follows the model, and a mismatch stops kickoff.
-cp "$BWS/facts.env" "$BWS/facts.env.keep"
-grep -v '^CONTEXT_WINDOW=' "$BWS/facts.env.keep" > "$BWS/facts.env"
-bash "$REF/bootstrap.sh" "$BWS" "$REF" >/dev/null 2>&1
-check "no MODEL and no window: the 1M model" "opus[1m]" "$(cat "$BWS/MODEL")"
-check "no MODEL and no window: a 1M window" "1000000" "$(cat "$BWS/CONTEXT_WINDOW")"
-echo "MODEL=opus" >> "$BWS/facts.env"
-bash "$REF/bootstrap.sh" "$BWS" "$REF" >/dev/null 2>&1
-check "MODEL=opus derives a 200k window" "200000" "$(cat "$BWS/CONTEXT_WINDOW")"
-{ cat "$BWS/facts.env.keep"; echo "MODEL=opus"; } > "$BWS/facts.env"
-out="$(bash "$REF/bootstrap.sh" "$BWS" "$REF" 2>&1)"; rc=$?
-check "a window that disagrees with MODEL fails bootstrap" "1" "$rc"
-{ cat "$BWS/facts.env.keep"; echo "AUTOCOMPACT_PCT=25"; } > "$BWS/facts.env"
-out="$(bash "$REF/bootstrap.sh" "$BWS" "$REF" 2>&1)"; rc=$?
-check "a relay line above the compaction line fails bootstrap" "1" "$rc"
-cp "$BWS/facts.env.keep" "$BWS/facts.env"
-bash "$REF/bootstrap.sh" "$BWS" "$REF" >/dev/null 2>&1
 
 # A missing required fact must stop kickoff, not surface at 3am.
 sed '/^FORMAT_CHECK=/d' "$BWS/facts.env" > "$BWS/facts.env.tmp" && mv "$BWS/facts.env.tmp" "$BWS/facts.env"
@@ -684,6 +666,298 @@ unset MOCK_STATE
 rm -rf "$MWS" "$RWS" "$BWS"
 
 echo
+echo "== model, window and compaction: resolved once, written where every reader looks =="
+# 2026-12-15 review of the 1M pin: bootstrap derived CONTEXT_WINDOW into a one-value file but not
+# into facts.env, so render.sh refused every ticket prompt; the phase chain never pinned a model;
+# and relay 30 / ceiling 60 sat on and above the 30% compaction line. One resolver now answers all
+# of it. Every configuration gets a FRESH workspace, so a stale file from an earlier run cannot
+# make an assertion pass.
+SF="$(mktemp -d)"; SFBIN="$SF/bin"; mkdir -p "$SFBIN" "$SF/wt" "$SF/mock"
+cp "$HERE/mock-claude.sh" "$SFBIN/claude"; chmod +x "$SFBIN/claude"
+code_ws() {   # code_ws [extra facts lines...] -> prints a fresh workspace with a code facts.env
+  local w; w="$(mktemp -d "$SF/ws.XXXXXX")"
+  printf 'REPO=r\nREPO_PATH=%s\nREPO_SLUG=o/r\nSLUG=sf\nUSER=u\nWS=%s\nWORKTREE=%s\nBRANCH=feat/x\nBASE=main\nTOOLCHAIN=none\nVERIFY=true\nFORMAT_CHECK=true\n' \
+    "$SF/wt" "$w" "$SF/wt" > "$w/facts.env"
+  local l; for l in "$@"; do printf '%s\n' "$l" >> "$w/facts.env"; done
+  printf '%s' "$w"
+}
+research_ws() {
+  local w; w="$(mktemp -d "$SF/ws.XXXXXX")"
+  printf 'MODE=research\nSLUG=sfr\nUSER=u\nWS=%s\nWORKTREE=%s/work\nBRANCH=research/sfr\nVERIFY=bash %s/research-check.sh %s\nRESEARCH_TITLE=t\nQUESTION=q\nDECISION=d\nAUDIENCE=a\nSOURCES=Web\nTOTAL=1\n' \
+    "$w" "$w" "$w" "$w" > "$w/facts.env"
+  printf '%s' "$w"
+}
+bs() { bash "$REF/bootstrap.sh" "$1" "$REF" >/dev/null 2>&1; echo $?; }
+val() { tr -d '[:space:]' < "$1/$2" 2>/dev/null; }
+
+W="$(code_ws)"
+check "defaults: a code sprint with no model, window or rungs bootstraps" "0" "$(bs "$W")"
+check "defaults: MODEL" "opus[1m]" "$(val "$W" MODEL)"
+check "defaults: CONTEXT_WINDOW follows the model" "1000000" "$(val "$W" CONTEXT_WINDOW)"
+check "defaults: compaction at 30" "30" "$(val "$W" AUTOCOMPACT_PCT)"
+check "defaults: the rungs 20 / 25 / 28, all below compaction" "20 25 28" \
+  "$(val "$W" WARN_AT_USED) $(val "$W" RELAY_AT_USED) $(val "$W" CEILING_USED)"
+grep -q '^CONTEXT_WINDOW=1000000$' "$W/facts.env" && ok "the derived window is appended to facts.env, where render.sh reads" \
+  || no "the derived window is appended to facts.env, where render.sh reads" "$(cat "$W/facts.env")"
+printf 'TAG=T01\nNN=01\nTICKET_TITLE=t\nGOTCHAS=none\nNEXT_TAG=T02\nCONVENTIONS=AGENTS.md\nTOTAL=2\n' > "$W/vars-T01.env"
+bash "$W/render.sh" "$W" "$W/implementer-prompt.md" "$W/prompt-T01.txt" "$W/vars-T01.env" >/dev/null 2>&1
+check "a ticket prompt renders with the window left out of facts.env" "0" "$?"
+grep -q 'context-used.sh --self 1000000' "$W/prompt-T01.txt" && grep -q '25% used' "$W/prompt-T01.txt" \
+  && ok "and carries the resolved window and relay line" \
+  || no "and carries the resolved window and relay line" "$(grep -n 'context-used\|% used' "$W/prompt-T01.txt" | head -5)"
+before="$(cat "$W/facts.env")"
+check "a second bootstrap succeeds" "0" "$(bs "$W")"
+check "and leaves facts.env exactly as it was" "$before" "$(cat "$W/facts.env")"
+# A vars file read after facts.env may not move a session fact: it would win over the checked one.
+printf 'TAG=T02\nNN=02\nTICKET_TITLE=t\nGOTCHAS=none\nNEXT_TAG=T03\nCONVENTIONS=AGENTS.md\nTOTAL=2\nCONTEXT_WINDOW=200000\n' > "$W/vars-T02.env"
+out="$(bash "$W/render.sh" "$W" "$W/implementer-prompt.md" "$W/prompt-T02.txt" "$W/vars-T02.env" 2>&1)"; rc=$?
+if [ "$rc" -ne 0 ] && [[ "$out" == *"vars-T02.env sets CONTEXT_WINDOW"* ]] && [ ! -f "$W/prompt-T02.txt" ]; then
+  ok "render.sh refuses a per-tag vars file that sets a session fact, naming file and key"
+else no "render.sh refuses a per-tag vars file that sets a session fact, naming file and key" "rc=$rc: $out"; fi
+
+W="$(research_ws)"
+check "defaults: a research sprint bootstraps" "0" "$(bs "$W")"
+printf 'TAG=T01\nNN=01\nTICKET_TITLE=t\nGOTCHAS=none\nNEXT_TAG=REVIEW-FINAL\nTOTAL=1\n' > "$W/vars-T01.env"
+bash "$W/render.sh" "$W" "$W/research-ticket-prompt.md" "$W/prompt-T01.txt" "$W/vars-T01.env" >/dev/null 2>&1
+check "a research ticket prompt renders with the window left out" "0" "$?"
+
+W="$(code_ws CONTEXT_WINDOW=200000)"
+check "legacy: only CONTEXT_WINDOW=200000 bootstraps" "0" "$(bs "$W")"
+check "legacy: and means the 200k model" "opus" "$(val "$W" MODEL)"
+W="$(code_ws MODEL=sonnet AUTOCOMPACT_PCT=50 WARN_AT_USED=30 RELAY_AT_USED=40 CEILING_USED=45)"
+check "explicit values that keep the order win" "0" "$(bs "$W")"
+check "explicit: the window follows a 200k model" "200000" "$(val "$W" CONTEXT_WINDOW)"
+check "explicit: every value as given" "sonnet 50 30 40 45" \
+  "$(val "$W" MODEL) $(val "$W" AUTOCOMPACT_PCT) $(val "$W" WARN_AT_USED) $(val "$W" RELAY_AT_USED) $(val "$W" CEILING_USED)"
+W="$(code_ws AUTOCOMPACT_PCT=030)"
+check "a zero-padded percent is accepted" "0" "$(bs "$W")"
+check "and passed on normalized" "30" "$(val "$W" AUTOCOMPACT_PCT)"
+grep -q '^AUTOCOMPACT_PCT=030$' "$W/facts.env" && [ "$(sed -n 's/^AUTOCOMPACT_PCT=//p' "$W/facts.env" | tail -1)" = "30" ] \
+  && ok "the user's line is kept and the normalized value written after it" \
+  || no "the user's line is kept and the normalized value written after it" "$(grep AUTOCOMPACT "$W/facts.env")"
+# The generated block is regenerated, never read back as input: an edit to the user's line wins
+# on the next run, and a window derived for the old model does not linger.
+python3 - "$W/facts.env" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read().replace("AUTOCOMPACT_PCT=030\n", "AUTOCOMPACT_PCT=040\nMODEL=sonnet\n")
+open(p, "w").write(s)
+PY
+check "after an edit, the resolver runs again" "0" \
+  "$(python3 "$REF/session-facts.py" "$W/facts.env" --derive "$W" >/dev/null 2>&1; echo $?)"
+check "and takes the edited percent and the new model's window" "40 sonnet 200000" \
+  "$(val "$W" AUTOCOMPACT_PCT) $(val "$W" MODEL) $(val "$W" CONTEXT_WINDOW)"
+check "with one generated block, at the end" "1 1" \
+  "$(grep -c '^# >>> resolved' "$W/facts.env") $(tail -1 "$W/facts.env" | grep -c '^# <<< resolved')"
+check "whose window is the new one" "200000" "$(sed -n 's/^CONTEXT_WINDOW=//p' "$W/facts.env" | tail -1)"
+# A damaged block must not take the user's later lines with it (a conductor appends TOTAL after it).
+BEG='# >>> resolved by session-facts.py - regenerated on every run, edit the lines above it'
+END='# <<< resolved by session-facts.py'
+for bad in "no end|SLUG=demo\n$BEG\nMODEL=opus[1m]\nTOTAL=6\nUSER=Jo" \
+           "an end with no start|SLUG=demo\nTOTAL=6\n$END" \
+           "a block inside a block|SLUG=demo\n$BEG\n$BEG\nMODEL=opus[1m]\n$END\n$END"; do
+  label="${bad%%|*}"; body="${bad#*|}"
+  F="$SF/damaged.env"; printf "$body\n" > "$F"; cp "$F" "$F.orig"
+  rc="$(python3 "$REF/session-facts.py" "$F" >/dev/null 2>&1; echo $?)"
+  if [ "$rc" = "1" ] && cmp -s "$F" "$F.orig"; then ok "refused: a generated block with $label, and the file is untouched"
+  else no "refused: a generated block with $label, and the file is untouched" "rc=$rc: $(cat "$F")"; fi
+done
+for bad in "MODEL=opus CONTEXT_WINDOW=1000000|a window that disagrees with MODEL" \
+           "AUTOCOMPACT_PCT=3_0|a percent that is not plain digits" \
+           "RELAY_AT_USED=-1|a negative percent" \
+           "AUTOCOMPACT_PCT=0|a compaction line of 0" \
+           "AUTOCOMPACT_PCT=101|a compaction line over 100" \
+           "CEILING_USED=30|a ceiling on the compaction line" \
+           "WARN_AT_USED=26|a warn line above the relay line" \
+           "RELAY_AT_USED=30|a relay line above the default ceiling" \
+           'MODEL=opus"x|a model id with a quote'; do
+  facts="${bad%%|*}"; label="${bad#*|}"
+  # shellcheck disable=SC2086
+  W="$(code_ws $facts)"
+  check "refused: $label" "1" "$(bs "$W")"
+  if grep -q 'resolved by session-facts' "$W/facts.env" || [ -f "$W/MODEL" ]; then
+    no "refused: $label leaves facts.env and the workspace untouched" "$(cat "$W/facts.env")"
+  else ok "refused: $label leaves facts.env and the workspace untouched"; fi
+done
+
+# What every session is actually started with: the --settings the mock claude received. Each
+# scenario has its own mock state, every launch's exit status is asserted, and a settings check
+# reads the newest record for THAT session name. A launch that failed before reaching claude used
+# to pass on the previous scenario's identical record.
+sfc() { local m="$1"; shift; mkdir -p "$m"; MOCK_STATE="$m" PATH="$SFBIN:$PATH" "$@"; }
+settings_of() { awk -v n="$2" '$1 == n { sub(/^[^ ]+ /, ""); s = $0 } END { print s }' "$1/settings" 2>/dev/null; }
+launches_of() { awk -v n="$2" '$1 == n' "$1/launches" 2>/dev/null | wc -l | tr -d ' '; }
+DEFWANT='{"remoteControlAtStartup":false,"model":"opus[1m]","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"30"}}'
+
+W="$(code_ws 'MODEL=sonnet[1m]' AUTOCOMPACT_PCT=40)"
+check "a non-default model and percent bootstrap" "0" "$(bs "$W")"
+WANT='{"remoteControlAtStartup":false,"model":"sonnet[1m]","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"40"}}'
+M="$SF/mock-sprint"
+printf 'go\n' > "$W/prompt-T01.txt"
+sfc "$M" bash "$W/launch.sh" "$W" T01 >/dev/null 2>&1; check "launch: exits 0" "0" "$?"
+check "launch: one new session named ns-sf-T01" "1" "$(launches_of "$M" ns-sf-T01)"
+check "launch: the session starts on the pinned model and compaction line" "$WANT" "$(settings_of "$M" ns-sf-T01)"
+check "agents.sh settings prints the same JSON for launches no script makes" "$WANT" "$(bash "$W/agents.sh" settings)"
+check "agents.sh settings ignores an inherited WS that names another workspace" "$WANT" \
+  "$(WS="$SF" bash "$W/agents.sh" settings)"
+check "agents.sh settings takes the workspace as its argument" "$WANT" "$(bash "$REF/agents.sh" settings "$W")"
+WB="$SF/ws-blank"; mkdir -p "$WB"; printf '\n' > "$WB/MODEL"; printf '30\n' > "$WB/AUTOCOMPACT_PCT"
+check "agents.sh settings refuses a MODEL file that holds only whitespace" "1" \
+  "$(bash "$REF/agents.sh" settings "$WB" >/dev/null 2>&1; echo $?)"
+check "agents.sh settings refuses a workspace that does not exist" "1" \
+  "$(bash "$REF/agents.sh" settings "$SF/no-such-ws" >/dev/null 2>&1; echo $?)"
+printf '[]' > "$M/agents.json"; printf 'OLD-SID\n' > "$W/state/T01.session"
+sfc "$M" bash "$W/revive.sh" "$W" T01 api-error >/dev/null 2>&1; check "resume: revive.sh exits 0" "0" "$?"
+check "resume: the resumed session's id is the one recorded" "$(tail -1 "$M/launches" | cut -d' ' -f3)" \
+  "$(tr -d '[:space:]' < "$W/state/T01.session")"
+case "$(tail -1 "$M/launches" 2>/dev/null)" in
+  *" OLD-SID "*) check "resume: the resumed session keeps the pinned settings" "ns-sf-T01-r1 $WANT" "$(tail -1 "$M/settings")" ;;
+  *) no "resume: the resumed session keeps the pinned settings" "no resume launch: $(tail -1 "$M/launches" 2>/dev/null)" ;;
+esac
+printf '[]' > "$M/agents.json"
+printf 'resume api-error OLD-SID X - at=%s\nresume api-error OLD-SID Y - at=%s\n' "$(date +%s)" "$(date +%s)" >> "$W/state/T01.revivals"
+printf 'GONE-SID\n' > "$W/state/T01.session"
+sfc "$M" bash "$W/revive.sh" "$W" T01 api-error >/dev/null 2>&1; check "restart: revive.sh exits 0" "0" "$?"
+check "restart: the fresh session's id is the one recorded" "$(tail -1 "$M/launches" | cut -d' ' -f3)" \
+  "$(tr -d '[:space:]' < "$W/state/T01.session")"
+check "restart: a second fresh session named ns-sf-T01" "2" "$(launches_of "$M" ns-sf-T01)"
+check "restart: the fresh session keeps the pinned settings" "$WANT" "$(settings_of "$M" ns-sf-T01)"
+
+# A research sprint's ticket, on the defaults.
+W="$(research_ws)"
+check "a research sprint bootstraps for a launch" "0" "$(bs "$W")"
+M="$SF/mock-research"
+printf 'go\n' > "$W/prompt-T01.txt"
+sfc "$M" bash "$W/launch.sh" "$W" T01 >/dev/null 2>&1; check "research launch: exits 0" "0" "$?"
+check "research launch: one new session named ns-sfr-T01" "1" "$(launches_of "$M" ns-sfr-T01)"
+check "research launch: the ticket starts on the default model and compaction line" "$DEFWANT" \
+  "$(settings_of "$M" ns-sfr-T01)"
+
+# The phase chain gets settings no other scenario uses, and its own mock, so its assertions can
+# only pass on its own launch.
+P="$SF/phases"; M="$SF/mock-phases"
+PWANT='{"remoteControlAtStartup":false,"model":"haiku","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"35"}}'
+check "phase chain: init takes the model and compaction line" "0" \
+  "$(sfc "$M" bash "$REF/phase-chain.sh" init "$P" "$REF" sfp "MODEL=haiku" "AUTOCOMPACT_PCT=35" >/dev/null 2>&1; echo $?)"
+check "phase chain: the window follows the model" "200000" "$(val "$P" CONTEXT_WINDOW)"
+check "phase chain: add exits 0" "0" "$(sfc "$M" bash "$P/phase-chain.sh" add "$P" CONDUCTOR "$SF/wt" >/dev/null 2>&1; echo $?)"
+printf 'conduct\n' > "$P/prompt-CONDUCTOR.txt"
+sfc "$M" bash "$P/launch.sh" "$P" CONDUCTOR >/dev/null 2>&1; check "phase chain: the conductor launch exits 0" "0" "$?"
+check "phase chain: one new session named ns-sfp-CONDUCTOR" "1" "$(launches_of "$M" ns-sfp-CONDUCTOR)"
+check "phase chain: a conductor starts on the pinned settings" "$PWANT" "$(settings_of "$M" ns-sfp-CONDUCTOR)"
+check "phase chain: its relay prints the same settings" "$PWANT" "$(bash "$P/agents.sh" settings)"
+P2="$SF/phases-default"; sfc "$M" bash "$REF/phase-chain.sh" init "$P2" "$REF" sfp >/dev/null 2>&1
+check "phase chain: init with no arguments exits 0" "0" "$?"
+check "phase chain: no arguments pins the sprint defaults" "opus[1m] 1000000 30" \
+  "$(val "$P2" MODEL) $(val "$P2" CONTEXT_WINDOW) $(val "$P2" AUTOCOMPACT_PCT)"
+P3="$SF/phases-legacy"; sfc "$M" bash "$REF/phase-chain.sh" init "$P3" "$REF" sfp 200000 >/dev/null 2>&1
+check "phase chain: init with a bare window exits 0" "0" "$?"
+check "phase chain: the legacy bare window still works and means the 200k model" "opus 200000" \
+  "$(val "$P3" MODEL) $(val "$P3" CONTEXT_WINDOW)"
+check "phase chain: a malformed percent is refused" "1" \
+  "$(sfc "$M" bash "$REF/phase-chain.sh" init "$SF/phases-bad" "$REF" sfp AUTOCOMPACT_PCT=x >/dev/null 2>&1; echo $?)"
+check "phase chain: an unknown argument is refused" "1" \
+  "$(sfc "$M" bash "$REF/phase-chain.sh" init "$SF/phases-bad2" "$REF" sfp bogus >/dev/null 2>&1; echo $?)"
+
+# The kickoff line night-marathon documents, run as written under zsh, the user's shell. Unquoted,
+# `MODEL=opus[1m]` is a glob there and zsh stops with "no matches found" before bash ever runs.
+NMS="$HERE/../../night-marathon/SKILL.md"
+if command -v zsh >/dev/null 2>&1; then
+  PZ="$SF/phases-zsh"
+  cmd="$(python3 - "$NMS" "$REF" "$PZ" <<'PY'
+import sys
+src, ref, pz = sys.argv[1:4]
+lines = open(src).read().splitlines()
+i = next(n for n, l in enumerate(lines) if "phase-chain.sh init <WS>/phases" in l)
+cmd = ""
+while True:
+    part = lines[i].strip()
+    cont = part.endswith("\\")
+    cmd += part.rstrip("\\").strip() + " "
+    i += 1
+    if not cont:
+        break
+for k, v in {"<NS>/references": ref, "<WS>/phases": pz, "<SLUG>": "sfz", "<MODEL>": "opus[1m]",
+             "<CONTEXT_WINDOW>": "1000000", "<AUTOCOMPACT_PCT>": "30", "<WARN_AT_USED>": "20",
+             "<RELAY_AT_USED>": "25", "<CEILING_USED>": "28"}.items():
+    cmd = cmd.replace(k, v)
+print(cmd.strip())
+PY
+)"
+  check "zsh: the documented phase-chain init runs as written" "0" "$(zsh -f -c "$cmd" >/dev/null 2>&1; echo $?)"
+  check "zsh: and pins the documented model and window" "opus[1m] 1000000" "$(val "$PZ" MODEL) $(val "$PZ" CONTEXT_WINDOW)"
+  check "zsh: the unquoted form this guards against does fail" "1" \
+    "$(zsh -f -c 'echo MODEL=opus[1m]' >/dev/null 2>&1; echo $?)"
+else
+  echo "  skip zsh smoke test - zsh is not installed"
+fi
+
+# A configuration the user set survives every hop of a marathon: the research facts, the phase
+# chain the kickoff builds from the resolver's output, and the build prompt that starts the build
+# sprint. The kickoffs used to tell the launcher to leave these values out.
+NMD2="$HERE/../../night-marathon"; PRS="$HERE/../../product-research/SKILL.md"
+grep -q 'only when the invocation sets them' "$NMD2/SKILL.md" \
+  && ok "night-marathon keeps the thresholds the invocation sets" || no "night-marathon keeps the thresholds the invocation sets" "absent"
+grep -q 'only when the user set them' "$PRS" \
+  && ok "product-research keeps the thresholds the user sets" || no "product-research keeps the thresholds the user sets" "absent"
+R="$(research_ws)"
+printf 'MODEL=sonnet\nAUTOCOMPACT_PCT=40\nWARN_AT_USED=25\nRELAY_AT_USED=30\nCEILING_USED=35\n' >> "$R/facts.env"
+CUSTOM="MODEL=sonnet CONTEXT_WINDOW=200000 AUTOCOMPACT_PCT=40 WARN_AT_USED=25 RELAY_AT_USED=30 CEILING_USED=35"
+out="$(python3 "$REF/session-facts.py" "$R/facts.env" --derive "$R")"; rc=$?
+check "custom: the research kickoff resolves the user's values" "0 $CUSTOM" "$rc $(printf '%s' "$out" | tr '\n' ' ' | sed 's/ $//')"
+read -r -a CARGS <<< "$(printf '%s' "$out" | tr '\n' ' ')"
+PCU="$SF/phases-custom"
+sfc "$SF/mock-custom" bash "$REF/phase-chain.sh" init "$PCU" "$REF" sfc "${CARGS[@]}" >/dev/null 2>&1
+check "custom: the phase chain takes the resolver's six lines" "0" "$?"
+check "custom: and holds them" "sonnet 200000 40 25 30 35" \
+  "$(val "$PCU" MODEL) $(val "$PCU" CONTEXT_WINDOW) $(val "$PCU" AUTOCOMPACT_PCT) $(val "$PCU" WARN_AT_USED) $(val "$PCU" RELAY_AT_USED) $(val "$PCU" CEILING_USED)"
+check "custom: a conductor relay prints them" \
+  '{"remoteControlAtStartup":false,"model":"sonnet","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"40"}}' "$(bash "$PCU/agents.sh" settings)"
+python3 - "$NMD2/references/build-prompt.md" "$R/facts.env" "$R/vars-BUILD.env" <<'PY'
+import re, sys
+tpl, facts, out = sys.argv[1:4]
+have = {l.split("=", 1)[0] for l in open(facts) if re.match(r"[A-Z][A-Z0-9_]*=", l)}
+slots = sorted(set(re.findall(r"<([A-Z][A-Z0-9_]*)>", open(tpl).read())) - have)
+open(out, "w").write("".join("%s=x\n" % s for s in slots))
+PY
+bash "$REF/render.sh" "$R" "$NMD2/references/build-prompt.md" "$R/prompt-BUILD.txt" "$R/vars-BUILD.env" >/dev/null 2>&1
+check "custom: the build prompt renders from the research facts" "0" "$?"
+grep -q 'Write `MODEL=sonnet`, `CONTEXT_WINDOW=200000`, `AUTOCOMPACT_PCT=40`, `WARN_AT_USED=25`, `RELAY_AT_USED=30` and `CEILING_USED=35` into the build sprint' "$R/prompt-BUILD.txt" \
+  && ok "custom: and hands the build sprint the user's values" \
+  || no "custom: and hands the build sprint the user's values" "$(grep -n 'Session facts' "$R/prompt-BUILD.txt")"
+
+# The product-research launch line, run as written: it must not start a conductor when the
+# settings cannot be resolved, and must start one on them when they can.
+LAUNCH="$(grep -m1 'agents.sh settings <WS>)" && cd <WS> && claude --bg' "$PRS" | sed 's/^ *//')"
+[ -n "$LAUNCH" ] && ok "product-research resolves the settings before it launches" \
+  || no "product-research resolves the settings before it launches" "no guarded launch line"
+plaunch() {   # plaunch <ws> -> runs the documented line against <ws> with a mock claude; prints rc
+  local l="${LAUNCH//<NS>\/references/$REF}"; l="${l//<WS>/$1}"; l="${l//<SLUG>/prx}"
+  ( MOCK_STATE="$SF/mock-pr" PATH="$SFBIN:$PATH" bash -c "$l" >/dev/null 2>&1; echo $? )
+}
+mkdir -p "$SF/mock-pr" "$SF/pr-unresolved"; printf 'go\n' > "$SF/pr-unresolved/prompt-CONDUCTOR.txt"
+check "product-research: an unresolved workspace fails the launch" "1" "$(plaunch "$SF/pr-unresolved")"
+check "product-research: and starts no conductor" "0" "$(launches_of "$SF/mock-pr" ns-prx-CONDUCTOR)"
+printf 'go\n' > "$R/prompt-CONDUCTOR.txt"
+check "product-research: a resolved workspace launches" "0" "$(plaunch "$R")"
+check "product-research: on the resolved settings" \
+  '{"remoteControlAtStartup":false,"model":"sonnet","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"40"}}' \
+  "$(settings_of "$SF/mock-pr" ns-prx-CONDUCTOR)"
+
+# A workspace bootstrapped before MODEL existed keeps the settings it was built with, and sourcing
+# its agents.sh succeeds under `set -e`, which a bare failing `cat` used to break.
+L="$SF/legacy"; mkdir -p "$L/state"; M="$SF/mock-legacy"
+cp "$REF/agents.sh" "$REF/repos.sh" "$REF/launch.sh" "$L/"
+printf '%s\n' "$SF/wt" > "$L/WORKTREE"; printf 'sfl\n' > "$L/SLUG"; printf 'auto\n' > "$L/PERMISSION_MODE"
+printf 'go\n' > "$L/prompt-T01.txt"
+check "legacy workspace: agents.sh sources under bash -eu" "0" \
+  "$(WS="$L" bash -euc '. "$WS/agents.sh"' >/dev/null 2>&1; echo $?)"
+sfc "$M" bash "$L/launch.sh" "$L" T01 >/dev/null 2>&1; check "legacy workspace: the launch exits 0" "0" "$?"
+check "legacy workspace: a launch keeps Remote Control off and nothing else" '{"remoteControlAtStartup":false}' \
+  "$(settings_of "$M" ns-sfl-T01)"
+rm -rf "$SF"
+
+echo
 echo "== research mode: bootstrap builds a local repo, no PR, and its own fact set =="
 QWS="$(mktemp -d)"
 research_facts() {
@@ -703,8 +977,8 @@ SOURCES=Web (WebSearch, WebFetch); Slack; Google Drive
 TOTAL=3
 CONTEXT_WINDOW=200000
 WARN_AT_USED=20
-RELAY_AT_USED=30
-CEILING_USED=60
+RELAY_AT_USED=25
+CEILING_USED=28
 ENV
 }
 drop_fact() { grep -v "^$1=" "$QWS/facts.env" > "$QWS/facts.env.tmp"; mv "$QWS/facts.env.tmp" "$QWS/facts.env"; }
@@ -807,6 +1081,30 @@ good; edit "https://acme.example/pricing" "repo: see the code"
 check "a bare repo: with no path: FAIL" "1" "$(rc_of)"
 good; edit "## Gaps" "## Holes"
 check "a missing section: FAIL" "1" "$(rc_of)"
+# A ceiling relay that found no usable source has nothing to cite: VERIFY refuses an empty source
+# list, so the successor's instructions may not demand a commit before it has one.
+good; edit "- [S1] Acme pricing - https://acme.example/pricing - accessed 2026-10-01
+- [S2] #sales thread - connector:Slack #sales 2026-09-30 p1727700000 - accessed 2026-10-01" ""
+check "an empty source list: FAIL" "1" "$(rc_of)"
+good
+B="$QWS/work/findings/02-blocked.md"
+printf '# 02: Blocked\n\n## Answer\nNone.\n\n## Findings\n- Nothing could be opened\n\n## Gaps\n- All of it.\n\n## Sources\n' > "$B"
+check "a blocked ticket's empty draft left in findings/ fails the next ticket's VERIFY" "1" "$(rc_of)"
+python3 -c 'import os,sys; os.replace(sys.argv[1], sys.argv[2])' "$B" "$QWS/state/T02.draft.md"
+check "moved out of findings/ as the prompt says, the next ticket passes" "0" "$(rc_of)"
+grep -q 'Before that, there is no findings file' "$REF/research-ticket-prompt.md" \
+  && grep -q 'state/<TAG>.draft.md' "$REF/research-ticket-prompt.md" \
+  && grep -q 'state/<CONT_TAG>.draft.md' "$REF/research-continuation-prompt.md" \
+  && grep -q 'BLOCKED may have no findings file' "$REF/research-review-find-prompt.md" \
+  && grep -q 'A BLOCKED ticket may have no findings file' "$REF/research-synth-prompt.md" \
+  && ok "no findings file without evidence; a blocked draft leaves findings/; review and synth read its summary" \
+  || no "no findings file without evidence; a blocked draft leaves findings/; review and synth read its summary" "absent"
+grep -q 'no usable evidence' "$REF/research-continuation-prompt.md" \
+  && grep -q 'pursue the first open lead now' "$REF/research-continuation-prompt.md" \
+  && grep -q 'BLOCKED: no allowed source could be opened' "$REF/research-continuation-prompt.md" \
+  && grep -q 'If not one source could be opened' "$REF/research-ticket-prompt.md" \
+  && ok "a research relay with no usable evidence pursues a lead first, and may end BLOCKED without a commit" \
+  || no "a research relay with no usable evidence pursues a lead first, and may end BLOCKED without a commit" "absent"
 good
 check "--final with no artifact: FAIL" "1" "$(rc_of --final)"
 mkdir -p "$QWS/artifact" && echo '<!doctype html><title>x</title>' > "$QWS/artifact/index.html"
@@ -939,8 +1237,8 @@ grep -q 'os.setsid()' "$REF/runner.sh" && grep -q 'runner.sh" start' "$REF/phase
   || no "the runner is detached into its own session, so no conductor's death takes it down" "no setsid"
 [ -x "$P/runner.sh" ] && ok "init copies runner.sh, which the phase runner starts through" \
   || no "init copies runner.sh, which the phase runner starts through" "absent from $P"
-[ ! -f "$P/CONTEXT_WINDOW" ] && ok "init without a window writes none (watch.sh keeps its default)" \
-  || no "init without a window writes none (watch.sh keeps its default)" "$(cat "$P/CONTEXT_WINDOW")"
+check "init without a window pins the default model's, so no conductor is measured against 200k by accident" \
+  "1000000" "$(cat "$P/CONTEXT_WINDOW" 2>/dev/null)"
 P2="$PCW/phases-1m"
 PC init "$P2" "$REF" pslug 1000000 >/dev/null
 check "init with a window pins it, so a 1M conductor is not read as 90% full" "1000000" \
@@ -968,6 +1266,9 @@ printf 'e2e2e2e2-0000-4000-8000-000000000001\n' > "$MOCK_STATE/next-sid"
 pw
 check "a conductor dead on a lost connection is RESUMED, not restarted" "ns-pslug-BUILD-r1 $DEAD" \
       "$(lastl | cut -d' ' -f1-2)"
+check "the resumed conductor keeps the phase chain's settings" \
+      'ns-pslug-BUILD-r1 {"remoteControlAtStartup":false,"model":"opus[1m]","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"30"}}' \
+      "$(tail -1 "$MOCK_STATE/settings")"
 check "the resume runs in the conductor's own cwd, where its transcript lives" "$PCW/repo-a" \
       "$(lastl | cut -d' ' -f4)"
 check "the session file is repointed at the resumed session" "e2e2e2e2-0000-4000-8000-000000000001" \
@@ -1477,9 +1778,139 @@ for f in "$SK" "$REF/research-mode.md" "$NMD/references/build-prompt.md" \
   label="$(basename "$(cd "$(dirname "$f")" && pwd)")/$(basename "$f")"
   grep -q 'runner.sh follow' "$f" && ok "$label arms the follower" || no "$label arms the follower" "no runner.sh follow"
 done
-grep -q 'phase-chain.sh init <WS>/phases <NS>/references <SLUG> <CONTEXT_WINDOW>' "$NMD/SKILL.md" \
-  && ok "night-marathon passes the context window to the phase chain" \
-  || no "night-marathon passes the context window to the phase chain" "init has no window"
+# Quoted: the zsh smoke test above runs this line as written.
+for k in MODEL CONTEXT_WINDOW AUTOCOMPACT_PCT WARN_AT_USED RELAY_AT_USED CEILING_USED; do
+  grep -q "\"$k=<$k>\"" "$NMD/SKILL.md" \
+    && ok "night-marathon passes $k to the phase chain, quoted" \
+    || no "night-marathon passes $k to the phase chain, quoted" "no \"$k=<$k>\" in the kickoff"
+  # The build conductor starts its own sprint; it carries the run's facts into that facts.env.
+  grep -q "$k=<$k>" "$NMD/references/build-prompt.md" \
+    && ok "the build conductor writes $k into the build sprint's facts.env" \
+    || no "the build conductor writes $k into the build sprint's facts.env" "absent from build-prompt.md"
+done
+# A conductor relays through /next-prompt, which launched a bare `claude --bg`: every relay doc now
+# hands it the workspace's settings, and next-prompt passes them through.
+for f in "$HERE/../SKILL.md" "$REF/plan-template.md" "$REF/research-plan-template.md" "$NMD/references/conductor-prompt.md" \
+         "$NMD/references/build-prompt.md" "$HERE/../../product-research/references/conductor-prompt.md"; do
+  label="$(basename "$(cd "$(dirname "$f")" && pwd)")/$(basename "$f")"
+  grep -q 'agents.sh settings' "$f" && grep -q -- '--settings' "$f" \
+    && ok "$label relays its conductor with the workspace settings" \
+    || no "$label relays its conductor with the workspace settings" "no agents.sh settings / --settings"
+done
+grep -q -- "--settings '<JSON>'" "$HERE/../../next-prompt/SKILL.md" \
+  && ok "next-prompt passes a --settings JSON through" || no "next-prompt passes a --settings JSON through" "absent"
+grep -q "<<'SETTINGS'" "$HERE/../../next-prompt/SKILL.md" \
+  && ok "next-prompt takes the JSON through a quoted heredoc, so a quote in it cannot end a shell string" \
+  || no "next-prompt takes the JSON through a quoted heredoc, so a quote in it cannot end a shell string" "absent"
+# Every skill's frontmatter is YAML a loader can read. An unquoted `[a] [b]` argument-hint is two
+# flow sequences, which a strict loader rejects, and a grep for the text never notices.
+if python3 -c 'import yaml' 2>/dev/null; then YAMLP=python
+elif command -v ruby >/dev/null 2>&1 && ruby -ryaml -e '' 2>/dev/null; then YAMLP=ruby
+else YAMLP=""; fi
+if [ -z "$YAMLP" ]; then echo "  skip frontmatter YAML test - neither python yaml nor ruby yaml is available"
+else
+  for f in "$HERE"/../../*/SKILL.md; do
+    label="$(basename "$(dirname "$f")")/SKILL.md"
+    fm="$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1 { print }' "$f")"
+    if [ "$YAMLP" = python ]; then
+      out="$(printf '%s\n' "$fm" | python3 -c 'import sys, yaml
+d = yaml.safe_load(sys.stdin)
+assert isinstance(d, dict) and d.get("name") and d.get("description"), "no name or description"' 2>&1)"
+    else
+      out="$(printf '%s\n' "$fm" | ruby -ryaml -e 'd = YAML.safe_load(STDIN.read)
+raise "no name or description" unless d.is_a?(Hash) && d["name"] && d["description"]' 2>&1)"
+    fi
+    [ $? -eq 0 ] && ok "$label frontmatter parses as YAML" || no "$label frontmatter parses as YAML" "$out"
+  done
+fi
+# A session that reaches the no-progress ceiling has nothing to commit; the handoff says what then.
+for f in "$REF/implementer-prompt.md" "$REF/research-ticket-prompt.md" "$REF/plan-template.md" "$REF/research-plan-template.md" \
+         "$REF/continuation-prompt.md" "$REF/research-continuation-prompt.md"; do
+  grep -q 'CEILING RELAY, nothing committed' "$f" \
+    && ok "$(basename "$f") has a handoff for a relay with nothing to commit" \
+    || no "$(basename "$f") has a handoff for a relay with nothing to commit" "absent"
+done
+grep -q 'create it first, from the sources listed below' "$REF/research-continuation-prompt.md" \
+  && grep -q 'make the first change it names' "$REF/continuation-prompt.md" \
+  && ok "a continuation after a ceiling relay starts from the reasoning, not from missing work" \
+  || no "a continuation after a ceiling relay starts from the reasoning, not from missing work" "absent"
+# The session the user invoked the skill in cannot be re-pinned, so it stays outside the guarantee
+# and measures itself against its own window; it does not hand itself off at kickoff.
+grep -q 'The one exception is you' "$HERE/../SKILL.md" && grep -q 'context-used.sh --self <YOUR_WINDOW>' "$HERE/../SKILL.md" \
+  && ok "the user-invoked conductor is documented as unpinned and measures its own window" \
+  || no "the user-invoked conductor is documented as unpinned and measures its own window" "absent"
+if grep -q 'Hand the conductor role' "$HERE/../SKILL.md" "$REF/research-mode.md"; then
+  no "kickoff no longer hands the conductor role off" "a hand-off step is still there"
+else ok "kickoff no longer hands the conductor role off"; fi
+# Every conductor relay carries the sprint's permission mode beside its settings.
+for f in "$HERE/../SKILL.md" "$REF/plan-template.md" "$REF/research-plan-template.md" "$HERE/../../night-marathon/references/conductor-prompt.md" \
+         "$HERE/../../night-marathon/references/build-prompt.md" "$HERE/../../product-research/references/conductor-prompt.md"; do
+  label="$(basename "$(cd "$(dirname "$f")" && pwd)")/$(basename "$f")"
+  grep -q -- '--permission-mode' "$f" && grep -q 'PERMISSION_MODE' "$f" \
+    && ok "$label relays its conductor with the sprint's permission mode" \
+    || no "$label relays its conductor with the sprint's permission mode" "no --permission-mode from PERMISSION_MODE"
+done
+NP="$(mktemp -d)"; mkdir -p "$NP/bin" "$NP/repo"
+cat > "$NP/bin/claude" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "$STUB_LOG"
+STUB
+chmod +x "$NP/bin/claude"
+printf 'carry on\n' > "$NP/prompt.txt"
+npblock() {   # npblock <now|later> <json> <mode> <settings file> -> the documented block, filled in
+  python3 - "$HERE/../../next-prompt/SKILL.md" "$@" "$NP" <<'PY'
+import re, sys, textwrap
+src, which, js, mode, sfile, np = sys.argv[1:7]
+blocks = re.findall(r"```bash\n(.*?)```", open(src).read(), re.S)
+checked = textwrap.dedent(next(x for x in blocks if 'case "$m"' in x))
+if which == "now":
+    b = textwrap.dedent(next(x for x in blocks if "<<'SETTINGS'" in x))
+    b = b.replace("<JSON>", js).replace("'<the --permission-mode value, or empty>'", "'%s'" % mode)
+    b = b.replace("<repo absolute path>", np + "/repo")
+    b = 'f="%s/prompt.txt"\n' % np + b
+else:
+    b = textwrap.dedent(next(x for x in blocks if "<settings path>" in x))
+    b = b.replace("<settings path>", sfile).replace("<path>", np + "/prompt.txt")
+    b = b.replace("'<the --permission-mode value, or empty>'", "'%s'" % mode)
+print(b + checked)
+PY
+}
+for sh in bash zsh; do
+  command -v "$sh" >/dev/null 2>&1 || { echo "  skip next-prompt launch under $sh - not installed"; continue; }
+  run_np() { rm -f "$NP/log"; ( cd "$NP" && STUB_LOG="$NP/log" PATH="$NP/bin:$PATH" "$sh" -c "$1" >/dev/null 2>&1 ); }
+  run_np "$(npblock now '{"model":"opus[1m]","env":{"TITLE":"Maya'"'"'s demo"}}' auto -)"
+  check "next-prompt ($sh): settings with a quote and the mode reach claude intact" \
+    "--bg|--settings|{\"model\":\"opus[1m]\",\"env\":{\"TITLE\":\"Maya's demo\"}}|--permission-mode|auto|carry on" \
+    "$(tr '\n' '|' < "$NP/log" 2>/dev/null | sed 's/|$//')"
+  run_np "$(npblock now '{"model":"opus[1m]"}' '' -)"
+  check "next-prompt ($sh): no mode given adds none" "--bg|--settings|{\"model\":\"opus[1m]\"}|carry on" \
+    "$(tr '\n' '|' < "$NP/log" 2>/dev/null | sed 's/|$//')"
+  run_np "$(npblock now '{"model":' auto -)"
+  [ -f "$NP/log" ] && no "next-prompt ($sh): JSON that does not parse launches nothing" "claude ran" \
+    || ok "next-prompt ($sh): JSON that does not parse launches nothing"
+  run_np "$(npblock now '{"model":"opus[1m]"}' yolo -)"
+  [ -f "$NP/log" ] && no "next-prompt ($sh): an unknown mode launches nothing" "claude ran" \
+    || ok "next-prompt ($sh): an unknown mode launches nothing"
+  printf '{"model":"opus[1m]"}\n' > "$NP/s.json"
+  run_np "$(npblock later - auto "$NP/s.json")"
+  check "next-prompt ($sh): a deferred launch reads both saved files" "--bg|--settings|{\"model\":\"opus[1m]\"}|--permission-mode|auto|carry on" \
+    "$(tr '\n' '|' < "$NP/log" 2>/dev/null | sed 's/|$//')"
+  run_np "$(npblock later - '' "$NP/s.json")"
+  check "next-prompt ($sh): a deferred launch with no mode adds none" "--bg|--settings|{\"model\":\"opus[1m]\"}|carry on" \
+    "$(tr '\n' '|' < "$NP/log" 2>/dev/null | sed 's/|$//')"
+  run_np "$(npblock later - yolo "$NP/s.json")"
+  [ -f "$NP/log" ] && no "next-prompt ($sh): a deferred launch with an unknown mode launches nothing" "claude ran" \
+    || ok "next-prompt ($sh): a deferred launch with an unknown mode launches nothing"
+  run_np "$(npblock later - auto "$NP/gone.json")"
+  [ -f "$NP/log" ] && no "next-prompt ($sh): a deferred launch whose settings file is gone launches nothing" "claude ran" \
+    || ok "next-prompt ($sh): a deferred launch whose settings file is gone launches nothing"
+done
+grep -q 'pct >= 30' "$HERE/../../../bin/night-watch" \
+  && no "night-watch colours the gauge by the sprint's own rungs" "still hard-codes 30" \
+  || ok "night-watch colours the gauge by the sprint's own rungs"
+grep -q 'agents.sh settings' "$HERE/../../product-research/SKILL.md" \
+  && ok "product-research launches its first conductor with the workspace settings" \
+  || no "product-research launches its first conductor with the workspace settings" "absent"
 grep -q 'phase-chain.sh waiting <WS>/phases CONDUCTOR on' "$NMD/references/conductor-prompt.md" \
   && ok "the review gate marks its wait on a person" \
   || no "the review gate marks its wait on a person" "no waiting-on-user marker"
@@ -1656,7 +2087,7 @@ VERIFY=pnpm test
 FORMAT_CHECK=pnpm format:check
 CONTEXT_WINDOW=1000000
 WARN_AT_USED=20
-RELAY_AT_USED=30
+RELAY_AT_USED=25
 ENV
 printf 'TAG=CI\n' > "$CR/vars-CI.env"
 bash "$REF/render.sh" "$CR" "$REF/ci-prompt.md" "$CR/prompt-CI.txt" "$CR/vars-CI.env" >/dev/null 2>&1
@@ -1800,8 +2231,8 @@ AUDIENCE=a
 SOURCES=Web
 CONTEXT_WINDOW=200000
 WARN_AT_USED=20
-RELAY_AT_USED=30
-CEILING_USED=60
+RELAY_AT_USED=25
+CEILING_USED=28
 ENV
 trusted() {   # trusted <config> <dir> -> True | False
   python3 - "$1" "$2" <<'PY'
@@ -1886,7 +2317,7 @@ VERIFY=pnpm test
 FORMAT_CHECK=pnpm format:check
 CONTEXT_WINDOW=1000000
 WARN_AT_USED=20
-RELAY_AT_USED=30
+RELAY_AT_USED=25
 ENV
 printf 'TAG=RETRO\n' > "$RR/vars-RETRO.env"
 bash "$REF/render.sh" "$RR" "$REF/retro-prompt.md" "$RR/prompt-RETRO.txt" "$RR/vars-RETRO.env" >/dev/null 2>&1

@@ -340,17 +340,27 @@ two agents in one worktree**, and the lever was never reliable anyway.
 The expensive mistake is not running out of window, it is running out *halfway through
 something*. A session that opens a new front at 22% used arrives at the handoff line holding work
 nobody can pick up, and its successor inherits a half-finished thing plus a description of it.
-Told at 20% to start nothing new, that same session arrives at 30% holding a completed unit, and
+Told at 20% to start nothing new, that same session arrives at 25% holding a completed unit, and
 the handoff is a paragraph instead of an archaeology report.
 
 ### Why the handoff has a floor
 
-At 30% used, the handoff line sits close to a session's startup cost - `PLAN.md`, the ticket,
+At 25% used, the handoff line sits close to a session's startup cost - `PLAN.md`, the ticket,
 `LOG.md`, `git log`, the two or three files whose pattern it must mirror - especially on a 200k
 window. Handing off at that point gives the successor nothing but a list of files, which it then
 reads again. Do that twice and the ticket never gets built. So: **if you have not changed a single
 file, do not hand off.** Past `CEILING_USED` the guard expires, and the fact that it expired is
 itself something the morning report should carry.
+
+### Why every rung sits below the compaction line
+
+Sprint sessions compact at `AUTOCOMPACT_PCT` (30% by default, passed in `--settings`). The first
+cut of that pin relayed at 30% and held a no-progress session to 60%, so compaction landed on the
+relay line and far below the ceiling: a session that checked its gauge a little late, or had not
+changed a file yet, compacted first and lost the reasoning its handoff was meant to write down.
+So the defaults are 20 / 25 / 28 against 30, `session-facts.py` refuses any set where
+`WARN <= RELAY <= CEILING < AUTOCOMPACT_PCT` does not hold, and compaction is only the backstop
+for a session that missed every line.
 
 ### Why the gauge counts up
 

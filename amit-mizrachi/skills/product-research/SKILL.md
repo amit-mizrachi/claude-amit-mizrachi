@@ -91,8 +91,17 @@ does either.
 
 1. Write `<WS>/facts.env` with the keys `research-mode.md` lists, every value on one line.
    Leave out `TOTAL`; the conductor adds it once the tickets exist. `USER` is the user's first
-   name if you know it. `CONTEXT_WINDOW` is `1000000` if your own model id ends in `[1m]`,
-   else `200000`.
+   name if you know it. `MODEL=opus[1m]`, whatever model you run on yourself, unless the user
+   named another. Write `CONTEXT_WINDOW`, `AUTOCOMPACT_PCT`, `WARN_AT_USED`, `RELAY_AT_USED` and
+   `CEILING_USED` only when the user set them, exactly as given, and leave out the rest. Then
+   resolve them, before rendering anything:
+
+       python3 <NS>/references/session-facts.py <WS>/facts.env --derive <WS>
+
+   It adds whatever you left out: the matching window, compaction at 30% and the rungs
+   20 / 25 / 28, to `facts.env`,
+   and writes the one-value files the launch below reads its settings from. A non-zero exit names
+   the fact it refused; fix that line and run it again.
 2. Write `<WS>/vars-CONDUCTOR.env` with one line: `NS_DIR=<NS>`.
 3. Render the conductor's prompt:
 
@@ -100,7 +109,12 @@ does either.
 
 4. Launch it from the workspace:
 
-       cd <WS> && claude --bg --settings '{"remoteControlAtStartup":false}' -n "ns-<SLUG>-CONDUCTOR" --permission-mode auto "$(cat <WS>/prompt-CONDUCTOR.txt)"
+       S="$(bash <NS>/references/agents.sh settings <WS>)" && cd <WS> && claude --bg --settings "$S" -n "ns-<SLUG>-CONDUCTOR" --permission-mode auto "$(cat <WS>/prompt-CONDUCTOR.txt)"
+
+   The settings are the ones every sprint session gets: Remote Control off, the sprint's model and
+   its compaction line. They are resolved first and the launch runs only if that succeeded: a
+   failed helper must never start a conductor on the user's default model. If it fails, fix what
+   it names (usually step 1 was skipped) and run the line again.
 
 5. Confirm it is running: find the row named `ns-<SLUG>-CONDUCTOR` in
    `claude agents --json --all` and write its `sessionId` to `<WS>/CONDUCTOR.session`. **Not**

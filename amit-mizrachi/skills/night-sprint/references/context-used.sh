@@ -11,10 +11,10 @@
 # THE NUMBER COUNTS UP, AND THAT IS DELIBERATE. This replaced `context-left.sh`, which counted
 # the same thing DOWN (percent still free). Every threshold in the sprint reads "used", the way
 # `/context` shows it, so the thresholds are small numbers that get bigger as a session fills:
-# nudge at 20, hand off at 30. Under the old gauge those same points were 80 and 70, which is
-# an easy thing to get backwards and an expensive thing to get backwards - a sprint configured
-# with the wrong polarity either relays every session at birth or never relays one at all. The
-# rename is the guard: a stale caller asking for `context-left.sh` fails loudly instead of
+# nudge at 20, hand off at 25 (the defaults; facts.env sets them). Under the old gauge those
+# points read 80 and 75, which is an easy thing to get backwards and an expensive thing to get
+# backwards - a sprint configured with the wrong polarity either relays every session at birth
+# or never relays one at all. The rename is the guard: a stale caller asking for `context-left.sh` fails loudly instead of
 # silently inverting.
 #
 # WHY THIS EXISTS. A night sprint is long and a context window is not. A session that runs out

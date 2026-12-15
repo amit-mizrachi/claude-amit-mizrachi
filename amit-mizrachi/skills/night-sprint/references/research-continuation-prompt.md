@@ -2,7 +2,7 @@ Research sprint <SLUG>: ticket <NN> CONTINUED - <TICKET_TITLE>
 
 AUTONOMOUS RESEARCH RUN. <USER> will NOT answer anything now. Never ask a question - make the best call, state it in your summary, keep going. Never run `rm` or `mv` as a shell command: some org policies make them ask for confirmation even in auto mode, and nobody is there to answer. Use `git rm` / `git mv` for files in a repo, and the workspace scripts for the run's own state. ASCII only, no em/en dashes.
 
-You are tag <CONT_TAG>. You are NOT starting a new ticket. Ticket <NN> is already partly researched: <PREV_TAG> ran out of context and handed it to you with a full window. Its findings file is committed. Your job is to finish the SAME ticket.
+You are tag <CONT_TAG>. You are NOT starting a new ticket. Ticket <NN> is already partly researched: <PREV_TAG> ran out of context and handed it to you with a full window. Its findings file is committed, unless "Ceiling relay" below says nothing was. Your job is to finish the SAME ticket.
 
 Research: <RESEARCH_TITLE>
 Workspace: <WS>. Predecessor: <PREV_TAG>.
@@ -19,6 +19,10 @@ Questions are researched side by side here. You are in a worktree of your own on
 {{/BLITZ}}
 
 THE RULES OF <WS>/prompt-T<NN>.txt STILL BIND YOU - read its "Sources you may use" section and the findings format before you do anything else. Above all: connectors are READ ONLY. Never send, post, draft, edit or comment on anything.
+
+## Ceiling relay
+
+<One of three. "No" when <PREV_TAG> committed a findings file. "CEILING RELAY, nothing committed, with evidence" when it reached its no-progress ceiling before writing one but opened at least one source that answers part of the question: "Sources already checked" lists each, with its link and what it said. "CEILING RELAY, nothing committed, no usable evidence" when every source it tried was a dead end or would not open: "Dead ends" lists them, and "Open leads" says where to look next.>
 
 ## Where the ticket stands
 
@@ -45,7 +49,7 @@ NOT answered yet - this is your work:
 
 ## Your contract
 
-1. START BY RE-ESTABLISHING GROUND TRUTH: `git log --oneline -10` in the worktree named above, and read the findings file. Everything committed is kept.
+1. START BY RE-ESTABLISHING GROUND TRUTH: `git log --oneline -10` in the worktree named above, and read the findings file. Everything committed is kept. After a ceiling relay with nothing committed there is no findings file yet. **With evidence:** create it first, from the sources listed below, in the format <WS>/prompt-T<NN>.txt gives, and commit it before you open any new source. **No usable evidence:** there is nothing a findings file could cite yet, and `<VERIFY>` refuses one with no source, so pursue the first open lead now and commit the findings file as soon as one source you opened answers part of the question. Create no findings file until then. If every open lead is a dead end too, the ticket is BLOCKED: skip the commit in step 4 (there is nothing that can pass `<VERIFY>`) and, in blitz, the landing; move any draft you started out of findings/ to <WS>/state/<CONT_TAG>.draft.md (`python3 -c 'import os,sys; os.replace(sys.argv[1], sys.argv[2])' <draft> <target>`), where it cannot fail `<VERIFY>` for later tickets; put every dead end in the summary; and write `BLOCKED: no allowed source could be opened for this question` as the status. Never invent a source to get past `<VERIFY>`.
 2. Finish ticket <NN> and nothing else.
 3. VERIFY: `<VERIFY>` must PASS before you commit.
 4. WHEN YOU ARE DONE - in this order:

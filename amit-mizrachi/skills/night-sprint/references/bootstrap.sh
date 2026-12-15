@@ -5,7 +5,9 @@
 #
 # Run once at kickoff, AFTER writing <WORKSPACE>/facts.env. It:
 #   1. copies every script and template into the workspace and makes the scripts executable;
-#   2. derives the one-value files the scripts read from facts.env, so the two can never drift;
+#   2. resolves the model, its window and the context lines once (session-facts.py), writing
+#      any that facts.env left out into its generated block, then derives the one-value files the scripts read from
+#      facts.env, so the two can never drift;
 #   3. verifies every script the sprint depends on is present and every required fact is set,
 #      and fails loudly if not.
 # In a multi-repo sprint (MULTI_REPO=1) step 2 also reads <WORKSPACE>/repos/<key>.env for every
@@ -30,7 +32,7 @@ mkdir -p "$WS/state" "$WS/tickets"
 
 # --- the scripts the sprint runs. agents.sh is sourced by five of them; classify-error.sh is
 #     what makes recovery correct rather than merely persistent.
-SCRIPTS="agents.sh repos.sh launch.sh advance.sh watch.sh runner.sh revive.sh close.sh retire.sh requeue.sh classify-error.sh context-used.sh schedule.sh land.sh accept.sh render.sh research-check.sh trust.sh keep-stack.sh retro-digest.sh walk-capture.sh walk-capture.mjs"
+SCRIPTS="agents.sh repos.sh launch.sh advance.sh watch.sh runner.sh revive.sh close.sh retire.sh requeue.sh classify-error.sh context-used.sh schedule.sh land.sh accept.sh render.sh research-check.sh trust.sh keep-stack.sh retro-digest.sh walk-capture.sh walk-capture.mjs session-facts.py"
 # --- the dev env docs (dev-envs/README.md): every built-in is copied, and the chosen one becomes
 #     <WS>/dev-env.md below, so the tester reads one file whatever the env.
 ENV_DOCS="README.md cloud-box.md local-stack.md"
@@ -69,6 +71,18 @@ chmod +x "$WS"/*.sh
 #     accept on the user's behalf.
 [ -f "$WS/facts.env" ] || { echo "bootstrap: no $WS/facts.env - write it before bootstrapping" >&2; exit 1; }
 
+# --- the model, its window and the context lines, resolved by the one resolver phase-chain.sh and
+#     the research kickoffs share, and written into facts.env so render.sh fills the same numbers.
+#     It refuses a window that disagrees with the model, a malformed percent, and rungs that do
+#     not all sit below the compaction line.
+python3 "$REF/session-facts.py" "$WS/facts.env" >/dev/null || { echo "bootstrap: FAILED - see session-facts above" >&2; exit 1; }
+#     A multi-repo sprint's repos/<key>.env is read after facts.env by render.sh, so it may not
+#     carry any of those six: it would override the values just validated, for one repo's tickets.
+set -- "$WS"/repos/*.env
+if [ -f "$1" ]; then
+  python3 "$REF/session-facts.py" --reserved "$@" || { echo "bootstrap: FAILED - see session-facts above" >&2; exit 1; }
+fi
+
 python3 - "$WS" <<'PY'
 import os, re, sys
 
@@ -98,14 +112,10 @@ per_repo = ["REPO", "REPO_PATH", "REPO_SLUG", "WORKTREE", "BRANCH", "BASE", "TOO
 derive_repo = ["WORKTREE", "BRANCH", "BASE", "REPO_SLUG", "VERIFY", "FORMAT_CHECK"]
 # DEV_ENV is where TEST runs the app: a built-in name (dev-envs/<name>.md), an absolute path to a
 # custom env doc, or none. The conductor picks it at kickoff (dev-envs/README.md).
-# MODEL is the model every sprint session runs on (agents.sh passes it in --settings), and
-# AUTOCOMPACT_PCT the percent of that window at which Claude Code compacts the session. Both have
-# to be pinned: without MODEL a session takes the user's default model, usually the 200k one,
-# and a fresh session with a full tool and skill list then starts about 40% full, already past
-# the 30% relay line. CONTEXT_WINDOW is derived from MODEL below, never defaulted on its own.
-defaults = {"PERMISSION_MODE": "auto", "MODE": "code", "DEV_ENV": "none", "AUTOCOMPACT_PCT": "30",
-            "BLITZ": "0", "MAX_PARALLEL": "3",
-            "WARN_AT_USED": "20", "RELAY_AT_USED": "30", "CEILING_USED": "60"}
+# MODEL, AUTOCOMPACT_PCT, CONTEXT_WINDOW and the three rungs have no default here: session-facts.py
+# resolved them above and wrote them into facts.env, so they are already in vals.
+defaults = {"PERMISSION_MODE": "auto", "MODE": "code", "DEV_ENV": "none",
+            "BLITZ": "0", "MAX_PARALLEL": "3"}
 
 def read_env(path):
     out = {}
@@ -127,30 +137,6 @@ vals = read_env(os.path.join(ws, "facts.env"))
 
 for k, v in defaults.items():
     vals.setdefault(k, v)
-
-# One window, one model: the gauge (context-used.sh) cannot read the window from a transcript,
-# so a CONTEXT_WINDOW that disagrees with MODEL fires every rung at the wrong moment.
-if not re.fullmatch(r"[A-Za-z0-9._\[\]-]+", vals.get("MODEL", "x")):
-    fail("MODEL %r has characters a model id never has" % vals["MODEL"])
-if "MODEL" not in vals:
-    vals["MODEL"] = "opus" if vals.get("CONTEXT_WINDOW", "1000000") == "200000" else "opus[1m]"
-model_window = "1000000" if vals["MODEL"].lower().endswith("[1m]") else "200000"
-vals.setdefault("CONTEXT_WINDOW", model_window)
-if vals["CONTEXT_WINDOW"] != model_window:
-    fail("CONTEXT_WINDOW=%s but MODEL=%s runs a %s window - set one to match the other"
-         % (vals["CONTEXT_WINDOW"], vals["MODEL"], model_window))
-try:
-    compact = int(vals["AUTOCOMPACT_PCT"])
-    relay = int(vals["RELAY_AT_USED"])
-except ValueError:
-    fail("AUTOCOMPACT_PCT and RELAY_AT_USED must be whole percents")
-if not 1 <= compact <= 100:
-    fail("AUTOCOMPACT_PCT=%d is not a percent" % compact)
-# A session hands its tag on at RELAY_AT_USED; compaction is the backstop for one that missed
-# its line. Compacting first throws away the reasoning the handoff was meant to write down.
-if relay > compact:
-    fail("RELAY_AT_USED=%d is above AUTOCOMPACT_PCT=%d - a session would compact before it hands off"
-         % (relay, compact))
 
 if vals["MODE"] not in ("code", "research"):
     sys.stderr.write("bootstrap: FAILED - MODE must be code or research, got %r\n" % vals["MODE"])
