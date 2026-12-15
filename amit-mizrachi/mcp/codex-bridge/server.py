@@ -543,6 +543,9 @@ TOOLS = [
             "but not change it. Takes a few minutes; a slower run continues in the background and "
             "returns a run_id for codex_check."
         ),
+        # changes nothing here (Codex runs in its read-only sandbox), but talks to OpenAI;
+        # without readOnlyHint plan mode refuses it, which is when advice helps most
+        "annotations": {"readOnlyHint": True, "openWorldHint": True},
         "inputSchema": {"type": "object", "additionalProperties": False, "properties": {}},
     },
     {

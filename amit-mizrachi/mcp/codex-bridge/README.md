@@ -70,7 +70,9 @@ A SessionStart hook (`hooks/codex-advise-reminder.sh`) tells Claude when to call
 - **It sends your conversation to OpenAI**: your messages, Claude's replies, and tool calls with
   their output, which can include database rows, mail or chat that Claude read. Known secret formats
   (AWS, GitHub, Slack, OpenAI and Anthropic keys, JWTs, private keys) are redacted. Personal data is
-  not. Codex keeps its own copy in `~/.codex/sessions/`; the bridge keeps none. To turn the tool
+  not. Codex keeps a copy of what it was sent in `~/.codex/sessions/`. The bridge deletes
+  its copy at once, but keeps Codex's answer in the run folder, and that can quote the conversation.
+  In auto mode the call can go through without asking you. To turn the tool
   off, deny `mcp__plugin_amit-mizrachi_codex-bridge__codex_advise` in your permissions.
 - **What Codex sees**: everything since the last compaction, up to about 400,000 characters
   (85-100K tokens). Long tool output is cut first, then the oldest middle part. Thinking, images and
