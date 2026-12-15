@@ -306,9 +306,11 @@ does not want one: a live session owns its own window and its own handoff. The c
 only on sessions that are already gone and on tags that never started.
 
 It holds itself to the same two rungs as everyone else, measured with
-`bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` at every event it does receive: at
-`<WARN_AT_USED>`% used it stops taking on anything beyond watching, and at `<RELAY_AT_USED>`%
-used it flushes `LOG.md` and `/next-prompt`s a fresh conductor, passing
-`--settings` the JSON `bash <WS>/agents.sh settings` prints so the successor runs on the sprint's
-model and compaction line. Never merges and never
+`bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` at every event it does receive (the session
+the user invoked the skill in is the one exception: it runs on the user's own model and measures
+against that model's window, as SKILL.md says): at `<WARN_AT_USED>`% used it stops taking on
+anything beyond watching, and at `<RELAY_AT_USED>`% used it flushes `LOG.md` and `/next-prompt`s
+a fresh conductor, passing `--settings` the JSON `bash <WS>/agents.sh settings` prints and
+`--permission-mode` the mode in `<WS>/PERMISSION_MODE`, so the successor runs on the sprint's
+model, compaction line and permission mode. Never merges and never
 deploys - those are <USER>'s.

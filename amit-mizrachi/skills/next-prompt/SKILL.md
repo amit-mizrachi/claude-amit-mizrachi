@@ -1,7 +1,7 @@
 ---
 name: next-prompt
 description: Generate a continuation prompt for the next task and launch it as a new background agent (visible in the Claude Code Agents screen). Use when the user wants to hand off work to a fresh session, is running low on context, or wants to capture what to do next.
-argument-hint: "[optional task description] [--settings '<JSON>']"
+argument-hint: "[optional task description] [--settings '<JSON>'] [--permission-mode <mode>]"
 allowed-tools: Read, Grep, Glob, Bash
 ---
 
@@ -47,20 +47,26 @@ background agent** so it shows up in the Claude Code Agents screen (not the clip
 
    **Session settings, only when the arguments carry them.** When the arguments include
    `--settings '<JSON>'` (a night-sprint, night-marathon or product-research conductor relaying
-   itself passes its workspace's settings: the pinned model and compaction line), pass that JSON
-   through unchanged, as one argument, so the successor runs on what the session it replaces ran
-   on. Write it to a file through a quoted heredoc, the same way as the prompt, so a quote inside
-   the JSON cannot end a shell string, and check it parses before launching:
+   itself passes its workspace's settings: the pinned model and compaction line), usually with
+   `--permission-mode <mode>` (the sprint's own mode), pass both through unchanged, so the
+   successor runs on what the session it replaces ran on. Write the JSON to a file through a
+   quoted heredoc, the same way as the prompt, so a quote inside it cannot end a shell string.
+   Every value is read and checked BEFORE `claude` runs, so a missing file, empty settings, JSON
+   that does not parse or an unknown mode launches nothing:
    ```bash
    s="$(mktemp -t next-prompt-settings)"
    cat > "$s" <<'SETTINGS'
    <JSON>
    SETTINGS
-   python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$s" \
-     && cd "<repo absolute path>" && claude --bg --settings "$(cat "$s")" "$(cat "$f")"
+   m='<the --permission-mode value, or empty>'
+   S="$(cat "$s")" && P="$(cat "$f")" && [ -n "$S" ] && [ -n "$P" ] \
+     && printf '%s' "$S" | python3 -c 'import json,sys; json.load(sys.stdin)' \
+     && case "$m" in ""|default|acceptEdits|auto|plan|dontAsk|bypassPermissions) true ;; *) false ;; esac \
+     && if [ -n "$m" ]; then set -- --permission-mode "$m"; else set --; fi \
+     && cd "<repo absolute path>" && claude --bg --settings "$S" "$@" "$P"
    ```
-   If the JSON does not parse, do not launch without it: report the parse error, so the caller
-   can pass valid JSON and run this step again.
+   If that launches nothing, do not launch without the settings: report which check failed, so
+   the caller can pass valid values and run this step again.
    With no `--settings` in the arguments, launch exactly as above and add nothing.
 3. Confirm: "Launched in a new background agent — open the Agents screen (or run
    `claude agents`) to jump into it."
@@ -92,9 +98,15 @@ one checkout, make each prompt tell its session to use an isolated git worktree.
 - For any prompt you do NOT launch, write it to its own temp file
   (`mktemp -t next-prompt-phaseN`) and list the path so the user can launch it later with
   `claude --bg "$(cat <path>)"`. When the arguments carried `--settings`, the saved prompt needs
-  them too: keep the checked settings file from step 2 (or write one the same way) and give the
-  launch line with it, `claude --bg --settings "$(cat <settings path>)" "$(cat <path>)"`, so a
-  deferred phase starts on the same model and compaction line as one launched now.
+  them too: keep the settings file from step 2 (or write one the same way) and give a launch
+  line that reads and checks both files before it starts anything, since a temp file can be
+  gone by the time it runs (drop `--permission-mode <mode>` when none was given):
+  ```bash
+  S="$(cat <settings path>)" && P="$(cat <path>)" && [ -n "$S" ] && [ -n "$P" ] \
+    && printf '%s' "$S" | python3 -c 'import json,sys; json.load(sys.stdin)' \
+    && claude --bg --settings "$S" --permission-mode <mode> "$P"
+  ```
+  A deferred phase then starts on the same model, compaction line and mode as one launched now.
 - Close with one line naming what was launched vs saved, e.g. "Launched Phase 1 as a
   background agent; Phases 2-N saved to <paths>" OR "Launched all N prompts as background
   agents: <session ids>."

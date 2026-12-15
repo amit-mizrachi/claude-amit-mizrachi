@@ -22,7 +22,7 @@ THE RULES OF <WS>/prompt-T<NN>.txt STILL BIND YOU - read its "Sources you may us
 
 ## Ceiling relay
 
-<"No" when <PREV_TAG> committed a findings file. "CEILING RELAY, nothing committed" when it reached its no-progress ceiling before writing one: then the findings file does not exist yet, and "Sources already checked" carries everything it found, each source with its link and what it said.>
+<One of three. "No" when <PREV_TAG> committed a findings file. "CEILING RELAY, nothing committed, with evidence" when it reached its no-progress ceiling before writing one but opened at least one source that answers part of the question: "Sources already checked" lists each, with its link and what it said. "CEILING RELAY, nothing committed, no usable evidence" when every source it tried was a dead end or would not open: "Dead ends" lists them, and "Open leads" says where to look next.>
 
 ## Where the ticket stands
 
@@ -49,7 +49,7 @@ NOT answered yet - this is your work:
 
 ## Your contract
 
-1. START BY RE-ESTABLISHING GROUND TRUTH: `git log --oneline -10` in the worktree named above, and read the findings file. Everything committed is kept. After a ceiling relay with nothing committed there is no findings file: create it first, from the sources listed below, in the format <WS>/prompt-T<NN>.txt gives, and commit it before you open any new source.
+1. START BY RE-ESTABLISHING GROUND TRUTH: `git log --oneline -10` in the worktree named above, and read the findings file. Everything committed is kept. After a ceiling relay with nothing committed there is no findings file yet. **With evidence:** create it first, from the sources listed below, in the format <WS>/prompt-T<NN>.txt gives, and commit it before you open any new source. **No usable evidence:** there is nothing a findings file could cite yet, and `<VERIFY>` refuses one with no source, so pursue the first open lead now and commit the findings file as soon as one source you opened answers part of the question. If every open lead is a dead end too, the ticket is BLOCKED: skip the commit in step 4 (there is nothing that can pass `<VERIFY>`), put every dead end in the summary, and write `BLOCKED: no allowed source could be opened for this question` as the status. Never invent a source to get past `<VERIFY>`.
 2. Finish ticket <NN> and nothing else.
 3. VERIFY: `<VERIFY>` must PASS before you commit.
 4. WHEN YOU ARE DONE - in this order:

@@ -224,7 +224,11 @@ Decide that deliberately rather than discovering it in the morning.
 
    **`MODEL`** is the model every sprint session runs on, **`opus[1m]` by default**, whatever
    model you yourself run on: `launch.sh` and `revive.sh` pass it in `--settings`, so a session
-   never falls back to the user's default model. On the 200k model a fresh session with a full tool
+   never falls back to the user's default model. **The one exception is you, when the user invoked
+   this skill in their own session**: nothing can change the model or compaction line of a
+   session already running, so you stay on whatever the user started, and you measure yourself
+   against your own window (see "The conductor holds itself to the same two rungs"). Every
+   session a script or a relay starts, your successors included, runs on these settings. On the 200k model a fresh session with a full tool
    and skill list starts about 40% full, past the relay line, and the ticket goes on handoffs all
    night. **`AUTOCOMPACT_PCT`** (`30`) is where Claude Code compacts a session
    (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, passed the same way). **`CONTEXT_WINDOW`** follows `MODEL`
@@ -342,17 +346,6 @@ Decide that deliberately rather than discovering it in the morning.
    The runner changes to `<WS>` itself, so the folder you call it from does not matter. Still,
    never `cd` into `inputs/` or any folder a peer may re-copy: your Bash cwd persists between
    calls, and a command you run there fails the moment the folder is deleted.
-10. **Hand the conductor role to a pinned session - only when the user invoked this skill in this
-   session.** You run on whatever model and compaction line the user started you with. Every
-   other session of the sprint runs on `MODEL` and `AUTOCOMPACT_PCT` from `facts.env`, and the
-   gauge measures you against `CONTEXT_WINDOW`, which is right only on that model: on a 200k
-   session it reads 10% when you are half full. So once the runner prints `runner: running` and
-   you have posted the kickoff summary, relay yourself at once, exactly as "The conductor holds
-   itself to the same two rungs" says (`LOG.md`, `retire.sh --self`, then `/next-prompt
-   --settings` with the JSON `bash <WS>/agents.sh settings` prints), and stop. Your successor runs
-   the whole night on the sprint's settings. A conductor that another skill or a relay launched
-   (night-marathon's build conductor, a product-research or night-marathon research conductor, a
-   relayed conductor) already runs on them: its kickoff ends at step 9.
 
 ## Roles
 
@@ -630,7 +623,14 @@ for debugging a sprint by hand; never what a night run wants.
 **The conductor holds itself to the same two rungs.** You are the longest-lived session with the
 most events to absorb, so your death costs the most. Measure, do not estimate:
 
-    bash <WS>/context-used.sh --self <CONTEXT_WINDOW>
+    bash <WS>/context-used.sh --self <YOUR_WINDOW>
+
+`<YOUR_WINDOW>` is the window of the model YOU run on, which is not always `CONTEXT_WINDOW`. A
+conductor a script, a skill or a relay launched runs on the sprint's settings: use
+`CONTEXT_WINDOW`. The session the user invoked the skill in runs on whatever they started, and
+the gauge cannot read the window off a transcript: use `1000000` only if your own model is a 1M
+one (its id ends in `[1m]`, or `/context` shows a 1M window), else `200000`. When unsure, use
+`200000`: it reads high, so you relay early rather than compact.
 
 Run it **at every event you receive**. At **`WARN_AT_USED`% used**, narrow yourself: no reading
 the PR diff to understand a finding, no opening a ticket file out of curiosity, no investigating
@@ -645,8 +645,9 @@ through:
    `PLAN.md` + `LOG.md` + `state/`, check `runner.sh status`, arm its Monitor on
    `runner.sh follow`, resume the monitor loop, hold itself to the same two rungs. Print the
    workspace's session settings first with `bash <WS>/agents.sh settings` and pass the JSON it
-   prints as `/next-prompt --settings '<JSON>'`, so your successor runs on the sprint's model and
-   compaction line rather than the user's default.
+   prints, with the mode in `<WS>/PERMISSION_MODE`, as `/next-prompt --settings '<JSON>'
+   --permission-mode <mode>`, so your successor runs on the sprint's model, compaction line and
+   permission mode rather than the user's defaults.
 3. Record the relay as its own ledger row, stop your own Monitor, then stop. Do **not** stop the
    running sessions or the runner - the new conductor adopts them.
 

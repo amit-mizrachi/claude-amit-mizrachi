@@ -1078,6 +1078,17 @@ good; edit "https://acme.example/pricing" "repo: see the code"
 check "a bare repo: with no path: FAIL" "1" "$(rc_of)"
 good; edit "## Gaps" "## Holes"
 check "a missing section: FAIL" "1" "$(rc_of)"
+# A ceiling relay that found no usable source has nothing to cite: VERIFY refuses an empty source
+# list, so the successor's instructions may not demand a commit before it has one.
+good; edit "- [S1] Acme pricing - https://acme.example/pricing - accessed 2026-10-01
+- [S2] #sales thread - connector:Slack #sales 2026-09-30 p1727700000 - accessed 2026-10-01" ""
+check "an empty source list: FAIL" "1" "$(rc_of)"
+grep -q 'no usable evidence' "$REF/research-continuation-prompt.md" \
+  && grep -q 'pursue the first open lead now' "$REF/research-continuation-prompt.md" \
+  && grep -q 'BLOCKED: no allowed source could be opened' "$REF/research-continuation-prompt.md" \
+  && grep -q 'If not one source could be opened' "$REF/research-ticket-prompt.md" \
+  && ok "a research relay with no usable evidence pursues a lead first, and may end BLOCKED without a commit" \
+  || no "a research relay with no usable evidence pursues a lead first, and may end BLOCKED without a commit" "absent"
 good
 check "--final with no artifact: FAIL" "1" "$(rc_of --final)"
 mkdir -p "$QWS/artifact" && echo '<!doctype html><title>x</title>' > "$QWS/artifact/index.html"
@@ -1807,13 +1818,69 @@ grep -q 'create it first, from the sources listed below' "$REF/research-continua
   && grep -q 'make the first change it names' "$REF/continuation-prompt.md" \
   && ok "a continuation after a ceiling relay starts from the reasoning, not from missing work" \
   || no "a continuation after a ceiling relay starts from the reasoning, not from missing work" "absent"
-grep -q '^10\. \*\*Hand the conductor role to a pinned session' "$HERE/../SKILL.md" \
-  && grep -q 'Hand the conductor role on' "$REF/research-mode.md" \
-  && ok "the session the user invoked hands the conductor role to a pinned session" \
-  || no "the session the user invoked hands the conductor role to a pinned session" "absent"
-grep -q -- '--settings "$(cat <settings path>)" "$(cat <path>)"' "$HERE/../../next-prompt/SKILL.md" \
-  && ok "next-prompt keeps the settings for a prompt launched later" \
-  || no "next-prompt keeps the settings for a prompt launched later" "absent"
+# The session the user invoked the skill in cannot be re-pinned, so it stays outside the guarantee
+# and measures itself against its own window; it does not hand itself off at kickoff.
+grep -q 'The one exception is you' "$HERE/../SKILL.md" && grep -q 'context-used.sh --self <YOUR_WINDOW>' "$HERE/../SKILL.md" \
+  && ok "the user-invoked conductor is documented as unpinned and measures its own window" \
+  || no "the user-invoked conductor is documented as unpinned and measures its own window" "absent"
+if grep -q 'Hand the conductor role' "$HERE/../SKILL.md" "$REF/research-mode.md"; then
+  no "kickoff no longer hands the conductor role off" "a hand-off step is still there"
+else ok "kickoff no longer hands the conductor role off"; fi
+# Every conductor relay carries the sprint's permission mode beside its settings.
+for f in "$HERE/../SKILL.md" "$REF/plan-template.md" "$HERE/../../night-marathon/references/conductor-prompt.md" \
+         "$HERE/../../night-marathon/references/build-prompt.md" "$HERE/../../product-research/references/conductor-prompt.md"; do
+  label="$(basename "$(cd "$(dirname "$f")" && pwd)")/$(basename "$f")"
+  grep -q -- '--permission-mode' "$f" && grep -q 'PERMISSION_MODE' "$f" \
+    && ok "$label relays its conductor with the sprint's permission mode" \
+    || no "$label relays its conductor with the sprint's permission mode" "no --permission-mode from PERMISSION_MODE"
+done
+NP="$(mktemp -d)"; mkdir -p "$NP/bin" "$NP/repo"
+cat > "$NP/bin/claude" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "$STUB_LOG"
+STUB
+chmod +x "$NP/bin/claude"
+printf 'carry on\n' > "$NP/prompt.txt"
+npblock() {   # npblock <now|later> <json> <mode> <settings file> -> the documented block, filled in
+  python3 - "$HERE/../../next-prompt/SKILL.md" "$@" "$NP" <<'PY'
+import re, sys, textwrap
+src, which, js, mode, sfile, np = sys.argv[1:7]
+blocks = re.findall(r"```bash\n(.*?)```", open(src).read(), re.S)
+if which == "now":
+    b = textwrap.dedent(next(x for x in blocks if "<<'SETTINGS'" in x))
+    b = b.replace("<JSON>", js).replace("'<the --permission-mode value, or empty>'", "'%s'" % mode)
+    b = b.replace("<repo absolute path>", np + "/repo")
+    b = 'f="%s/prompt.txt"\n' % np + b
+else:
+    b = textwrap.dedent(next(x for x in blocks if "<settings path>" in x))
+    b = b.replace("<settings path>", sfile).replace("<path>", np + "/prompt.txt").replace("<mode>", mode)
+print(b)
+PY
+}
+for sh in bash zsh; do
+  command -v "$sh" >/dev/null 2>&1 || { echo "  skip next-prompt launch under $sh - not installed"; continue; }
+  run_np() { rm -f "$NP/log"; ( cd "$NP" && STUB_LOG="$NP/log" PATH="$NP/bin:$PATH" "$sh" -c "$1" >/dev/null 2>&1 ); }
+  run_np "$(npblock now '{"model":"opus[1m]","env":{"TITLE":"Maya'"'"'s demo"}}' auto -)"
+  check "next-prompt ($sh): settings with a quote and the mode reach claude intact" \
+    "--bg|--settings|{\"model\":\"opus[1m]\",\"env\":{\"TITLE\":\"Maya's demo\"}}|--permission-mode|auto|carry on" \
+    "$(tr '\n' '|' < "$NP/log" 2>/dev/null | sed 's/|$//')"
+  run_np "$(npblock now '{"model":"opus[1m]"}' '' -)"
+  check "next-prompt ($sh): no mode given adds none" "--bg|--settings|{\"model\":\"opus[1m]\"}|carry on" \
+    "$(tr '\n' '|' < "$NP/log" 2>/dev/null | sed 's/|$//')"
+  run_np "$(npblock now '{"model":' auto -)"
+  [ -f "$NP/log" ] && no "next-prompt ($sh): JSON that does not parse launches nothing" "claude ran" \
+    || ok "next-prompt ($sh): JSON that does not parse launches nothing"
+  run_np "$(npblock now '{"model":"opus[1m]"}' yolo -)"
+  [ -f "$NP/log" ] && no "next-prompt ($sh): an unknown mode launches nothing" "claude ran" \
+    || ok "next-prompt ($sh): an unknown mode launches nothing"
+  printf '{"model":"opus[1m]"}\n' > "$NP/s.json"
+  run_np "$(npblock later - auto "$NP/s.json")"
+  check "next-prompt ($sh): a deferred launch reads both saved files" "--bg|--settings|{\"model\":\"opus[1m]\"}|--permission-mode|auto|carry on" \
+    "$(tr '\n' '|' < "$NP/log" 2>/dev/null | sed 's/|$//')"
+  run_np "$(npblock later - auto "$NP/gone.json")"
+  [ -f "$NP/log" ] && no "next-prompt ($sh): a deferred launch whose settings file is gone launches nothing" "claude ran" \
+    || ok "next-prompt ($sh): a deferred launch whose settings file is gone launches nothing"
+done
 grep -q 'pct >= 30' "$HERE/../../../bin/night-watch" \
   && no "night-watch colours the gauge by the sprint's own rungs" "still hard-codes 30" \
   || ok "night-watch colours the gauge by the sprint's own rungs"

@@ -84,7 +84,7 @@ The number counts UP: 0 is fresh, 100 is full. MEASURE: after each commit; after
 
 **<RELAY_AT_USED>% used - HAND THE TICKET ON.** Two exceptions only. **One step from done: FINISH IT.** **Findings file not started yet: do NOT hand off** - write what you have first, so your successor inherits evidence and not a reading list. Still without a findings file at <CEILING_USED>% used? Hand off anyway, and say plainly that the question is bigger than the plan thought.
 
-**No findings file to commit (the ceiling fired first)?** Skip step 1 below: there is nothing to commit. Step 2 carries the work instead: every source you read, with its link and what it said, the leads you ranked and why. Start the summary in step 3 with `CEILING RELAY, nothing committed:` so the morning report shows the question outgrew its plan. Then steps 2 to 6 as written.
+**No findings file to commit (the ceiling fired first)?** Skip step 1 below: there is nothing to commit. Step 2 carries the work instead: every source you read, with its link and what it said, the leads you ranked and why. Its "Ceiling relay" line says whether any of those sources answers part of the question (`with evidence`) or none does (`no usable evidence`): your successor starts differently in each case. Start the summary in step 3 with `CEILING RELAY, nothing committed:` so the morning report shows the question outgrew its plan. Then steps 2 to 6 as written.
 
 THE HANDOFF, in this order:
   1. Commit the findings file as it stands, with `SIGNAL: <TAG>-RELAYED` in the body. Never stash, never revert.
@@ -118,6 +118,6 @@ Do not chase it. One line:
 4. `echo "DONE" > <WS>/state/<TAG>.status` (or `BLOCKED: <reason>`). **LAST.**
 5. `bash <WS>/advance.sh <WS> <TAG>` - run it once and do not second-guess it.
 
-BLOCKED is for a question no allowed source can answer at all, or a source the whole ticket depends on being unreachable. Write the findings file anyway, with what you have and the gap stated, so the work is not lost.
+BLOCKED is for a question no allowed source can answer at all, or a source the whole ticket depends on being unreachable. Write the findings file anyway, with what you have and the gap stated, so the work is not lost. If not one source could be opened, there is nothing a findings file can cite and `<VERIFY>` will refuse it: then skip the commit, list every source you tried and why it failed in the summary, and write the BLOCKED status.
 
 Finally, post a 3-5 line summary: the answer, its confidence, what you decided on your own, and the biggest gap.

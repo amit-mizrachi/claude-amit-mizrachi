@@ -43,7 +43,7 @@ then render every prompt, wire the chain, write PLAN.md, launch T01 with `bash <
 
 ## STEP 4 - THE MONITOR LOOP
 
-Exactly as night-sprint and research-mode.md say. Measure yourself with `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` at every event. At <RELAY_AT_USED>% used, print the workspace's session settings with `bash <WS>/agents.sh settings` and relay yourself with `next-prompt --settings '<the JSON it printed>'`, so your successor runs on the run's model and compaction line, and carry this prompt's rules into your successor's prompt word for word: never ask, never type `rm` or `mv`, connectors read only, the workspace, the report.
+Exactly as night-sprint and research-mode.md say. Measure yourself with `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` at every event. At <RELAY_AT_USED>% used, print the workspace's session settings with `bash <WS>/agents.sh settings` and relay yourself with `next-prompt --settings '<the JSON it printed>' --permission-mode <the mode in <WS>/PERMISSION_MODE>`, so your successor runs on the run's model, compaction line and permission mode, and carry this prompt's rules into your successor's prompt word for word: never ask, never type `rm` or `mv`, connectors read only, the workspace, the report.
 
 ## STEP 5 - THE REPORT
 

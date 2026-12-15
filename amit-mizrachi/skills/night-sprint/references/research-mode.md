@@ -106,9 +106,6 @@ into the workspace. So:
 8. **Launch `T01`** with `launch.sh` (blitz: `bash <WS>/schedule.sh <WS>` instead), start the runner with `bash <WS>/runner.sh start <WS>`, arm
    a `Monitor` on `bash <WS>/runner.sh follow <WS>` (re-arm it at every 30-minute expiry), and go
    into the monitor loop.
-9. **Hand the conductor role on**, as SKILL.md kickoff step 10 says, only when the user invoked
-   night-sprint in this session. A research conductor that product-research or night-marathon
-   launched already runs on the sprint's settings and stops at step 8.
 
 **One review, at the end.** Research has no seams that break each other the way a schema
 change breaks its callers, so there are no checkpoint reviews. `REVIEW-FINAL` always runs.
