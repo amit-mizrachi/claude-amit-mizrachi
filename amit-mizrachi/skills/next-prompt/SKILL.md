@@ -91,7 +91,10 @@ one checkout, make each prompt tell its session to use an isolated git worktree.
   independent or when the user said to launch all), using the Emit steps for each.
 - For any prompt you do NOT launch, write it to its own temp file
   (`mktemp -t next-prompt-phaseN`) and list the path so the user can launch it later with
-  `claude --bg "$(cat <path>)"`.
+  `claude --bg "$(cat <path>)"`. When the arguments carried `--settings`, the saved prompt needs
+  them too: keep the checked settings file from step 2 (or write one the same way) and give the
+  launch line with it, `claude --bg --settings "$(cat <settings path>)" "$(cat <path>)"`, so a
+  deferred phase starts on the same model and compaction line as one launched now.
 - Close with one line naming what was launched vs saved, e.g. "Launched Phase 1 as a
   background agent; Phases 2-N saved to <paths>" OR "Launched all N prompts as background
   agents: <session ids>."

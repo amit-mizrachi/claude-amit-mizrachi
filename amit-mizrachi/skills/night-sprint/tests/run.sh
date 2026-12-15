@@ -750,6 +750,18 @@ check "and takes the edited percent and the new model's window" "40 sonnet 20000
 check "with one generated block, at the end" "1 1" \
   "$(grep -c '^# >>> resolved' "$W/facts.env") $(tail -1 "$W/facts.env" | grep -c '^# <<< resolved')"
 check "whose window is the new one" "200000" "$(sed -n 's/^CONTEXT_WINDOW=//p' "$W/facts.env" | tail -1)"
+# A damaged block must not take the user's later lines with it (a conductor appends TOTAL after it).
+BEG='# >>> resolved by session-facts.py - regenerated on every run, edit the lines above it'
+END='# <<< resolved by session-facts.py'
+for bad in "no end|SLUG=demo\n$BEG\nMODEL=opus[1m]\nTOTAL=6\nUSER=Jo" \
+           "an end with no start|SLUG=demo\nTOTAL=6\n$END" \
+           "a block inside a block|SLUG=demo\n$BEG\n$BEG\nMODEL=opus[1m]\n$END\n$END"; do
+  label="${bad%%|*}"; body="${bad#*|}"
+  F="$SF/damaged.env"; printf "$body\n" > "$F"; cp "$F" "$F.orig"
+  rc="$(python3 "$REF/session-facts.py" "$F" >/dev/null 2>&1; echo $?)"
+  if [ "$rc" = "1" ] && cmp -s "$F" "$F.orig"; then ok "refused: a generated block with $label, and the file is untouched"
+  else no "refused: a generated block with $label, and the file is untouched" "rc=$rc: $(cat "$F")"; fi
+done
 for bad in "MODEL=opus CONTEXT_WINDOW=1000000|a window that disagrees with MODEL" \
            "AUTOCOMPACT_PCT=3_0|a percent that is not plain digits" \
            "RELAY_AT_USED=-1|a negative percent" \
@@ -792,7 +804,9 @@ check "agents.sh settings takes the workspace as its argument" "$WANT" "$(bash "
 check "agents.sh settings refuses a workspace that does not exist" "1" \
   "$(bash "$REF/agents.sh" settings "$SF/no-such-ws" >/dev/null 2>&1; echo $?)"
 printf '[]' > "$M/agents.json"; printf 'OLD-SID\n' > "$W/state/T01.session"
-sfc "$M" bash "$W/revive.sh" "$W" T01 api-error >/dev/null 2>&1
+sfc "$M" bash "$W/revive.sh" "$W" T01 api-error >/dev/null 2>&1; check "resume: revive.sh exits 0" "0" "$?"
+check "resume: the resumed session's id is the one recorded" "$(tail -1 "$M/launches" | cut -d' ' -f3)" \
+  "$(tr -d '[:space:]' < "$W/state/T01.session")"
 case "$(tail -1 "$M/launches" 2>/dev/null)" in
   *" OLD-SID "*) check "resume: the resumed session keeps the pinned settings" "ns-sf-T01-r1 $WANT" "$(tail -1 "$M/settings")" ;;
   *) no "resume: the resumed session keeps the pinned settings" "no resume launch: $(tail -1 "$M/launches" 2>/dev/null)" ;;
@@ -800,7 +814,9 @@ esac
 printf '[]' > "$M/agents.json"
 printf 'resume api-error OLD-SID X - at=%s\nresume api-error OLD-SID Y - at=%s\n' "$(date +%s)" "$(date +%s)" >> "$W/state/T01.revivals"
 printf 'GONE-SID\n' > "$W/state/T01.session"
-sfc "$M" bash "$W/revive.sh" "$W" T01 api-error >/dev/null 2>&1
+sfc "$M" bash "$W/revive.sh" "$W" T01 api-error >/dev/null 2>&1; check "restart: revive.sh exits 0" "0" "$?"
+check "restart: the fresh session's id is the one recorded" "$(tail -1 "$M/launches" | cut -d' ' -f3)" \
+  "$(tr -d '[:space:]' < "$W/state/T01.session")"
 check "restart: a second fresh session named ns-sf-T01" "2" "$(launches_of "$M" ns-sf-T01)"
 check "restart: the fresh session keeps the pinned settings" "$WANT" "$(settings_of "$M" ns-sf-T01)"
 
@@ -828,9 +844,11 @@ check "phase chain: one new session named ns-sfp-CONDUCTOR" "1" "$(launches_of "
 check "phase chain: a conductor starts on the pinned settings" "$PWANT" "$(settings_of "$M" ns-sfp-CONDUCTOR)"
 check "phase chain: its relay prints the same settings" "$PWANT" "$(bash "$P/agents.sh" settings)"
 P2="$SF/phases-default"; sfc "$M" bash "$REF/phase-chain.sh" init "$P2" "$REF" sfp >/dev/null 2>&1
+check "phase chain: init with no arguments exits 0" "0" "$?"
 check "phase chain: no arguments pins the sprint defaults" "opus[1m] 1000000 30" \
   "$(val "$P2" MODEL) $(val "$P2" CONTEXT_WINDOW) $(val "$P2" AUTOCOMPACT_PCT)"
 P3="$SF/phases-legacy"; sfc "$M" bash "$REF/phase-chain.sh" init "$P3" "$REF" sfp 200000 >/dev/null 2>&1
+check "phase chain: init with a bare window exits 0" "0" "$?"
 check "phase chain: the legacy bare window still works and means the 200k model" "opus 200000" \
   "$(val "$P3" MODEL) $(val "$P3" CONTEXT_WINDOW)"
 check "phase chain: a malformed percent is refused" "1" \
@@ -870,6 +888,58 @@ PY
 else
   echo "  skip zsh smoke test - zsh is not installed"
 fi
+
+# A configuration the user set survives every hop of a marathon: the research facts, the phase
+# chain the kickoff builds from the resolver's output, and the build prompt that starts the build
+# sprint. The kickoffs used to tell the launcher to leave these values out.
+NMD2="$HERE/../../night-marathon"; PRS="$HERE/../../product-research/SKILL.md"
+grep -q 'only when the invocation sets them' "$NMD2/SKILL.md" \
+  && ok "night-marathon keeps the thresholds the invocation sets" || no "night-marathon keeps the thresholds the invocation sets" "absent"
+grep -q 'only when the user set them' "$PRS" \
+  && ok "product-research keeps the thresholds the user sets" || no "product-research keeps the thresholds the user sets" "absent"
+R="$(research_ws)"
+printf 'MODEL=sonnet\nAUTOCOMPACT_PCT=40\nWARN_AT_USED=25\nRELAY_AT_USED=30\nCEILING_USED=35\n' >> "$R/facts.env"
+CUSTOM="MODEL=sonnet CONTEXT_WINDOW=200000 AUTOCOMPACT_PCT=40 WARN_AT_USED=25 RELAY_AT_USED=30 CEILING_USED=35"
+out="$(python3 "$REF/session-facts.py" "$R/facts.env" --derive "$R")"; rc=$?
+check "custom: the research kickoff resolves the user's values" "0 $CUSTOM" "$rc $(printf '%s' "$out" | tr '\n' ' ' | sed 's/ $//')"
+read -r -a CARGS <<< "$(printf '%s' "$out" | tr '\n' ' ')"
+PCU="$SF/phases-custom"
+sfc "$SF/mock-custom" bash "$REF/phase-chain.sh" init "$PCU" "$REF" sfc "${CARGS[@]}" >/dev/null 2>&1
+check "custom: the phase chain takes the resolver's six lines" "0" "$?"
+check "custom: and holds them" "sonnet 200000 40 25 30 35" \
+  "$(val "$PCU" MODEL) $(val "$PCU" CONTEXT_WINDOW) $(val "$PCU" AUTOCOMPACT_PCT) $(val "$PCU" WARN_AT_USED) $(val "$PCU" RELAY_AT_USED) $(val "$PCU" CEILING_USED)"
+check "custom: a conductor relay prints them" \
+  '{"remoteControlAtStartup":false,"model":"sonnet","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"40"}}' "$(bash "$PCU/agents.sh" settings)"
+python3 - "$NMD2/references/build-prompt.md" "$R/facts.env" "$R/vars-BUILD.env" <<'PY'
+import re, sys
+tpl, facts, out = sys.argv[1:4]
+have = {l.split("=", 1)[0] for l in open(facts) if re.match(r"[A-Z][A-Z0-9_]*=", l)}
+slots = sorted(set(re.findall(r"<([A-Z][A-Z0-9_]*)>", open(tpl).read())) - have)
+open(out, "w").write("".join("%s=x\n" % s for s in slots))
+PY
+bash "$REF/render.sh" "$R" "$NMD2/references/build-prompt.md" "$R/prompt-BUILD.txt" "$R/vars-BUILD.env" >/dev/null 2>&1
+check "custom: the build prompt renders from the research facts" "0" "$?"
+grep -q 'Write `MODEL=sonnet`, `CONTEXT_WINDOW=200000`, `AUTOCOMPACT_PCT=40`, `WARN_AT_USED=25`, `RELAY_AT_USED=30` and `CEILING_USED=35` into the build sprint' "$R/prompt-BUILD.txt" \
+  && ok "custom: and hands the build sprint the user's values" \
+  || no "custom: and hands the build sprint the user's values" "$(grep -n 'Session facts' "$R/prompt-BUILD.txt")"
+
+# The product-research launch line, run as written: it must not start a conductor when the
+# settings cannot be resolved, and must start one on them when they can.
+LAUNCH="$(grep -m1 'agents.sh settings <WS>)" && cd <WS> && claude --bg' "$PRS" | sed 's/^ *//')"
+[ -n "$LAUNCH" ] && ok "product-research resolves the settings before it launches" \
+  || no "product-research resolves the settings before it launches" "no guarded launch line"
+plaunch() {   # plaunch <ws> -> runs the documented line against <ws> with a mock claude; prints rc
+  local l="${LAUNCH//<NS>\/references/$REF}"; l="${l//<WS>/$1}"; l="${l//<SLUG>/prx}"
+  ( MOCK_STATE="$SF/mock-pr" PATH="$SFBIN:$PATH" bash -c "$l" >/dev/null 2>&1; echo $? )
+}
+mkdir -p "$SF/mock-pr" "$SF/pr-unresolved"; printf 'go\n' > "$SF/pr-unresolved/prompt-CONDUCTOR.txt"
+check "product-research: an unresolved workspace fails the launch" "1" "$(plaunch "$SF/pr-unresolved")"
+check "product-research: and starts no conductor" "0" "$(launches_of "$SF/mock-pr" ns-prx-CONDUCTOR)"
+printf 'go\n' > "$R/prompt-CONDUCTOR.txt"
+check "product-research: a resolved workspace launches" "0" "$(plaunch "$R")"
+check "product-research: on the resolved settings" \
+  '{"remoteControlAtStartup":false,"model":"sonnet","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"40"}}' \
+  "$(settings_of "$SF/mock-pr" ns-prx-CONDUCTOR)"
 
 # A workspace bootstrapped before MODEL existed keeps the settings it was built with, and sourcing
 # its agents.sh succeeds under `set -e`, which a bare failing `cat` used to break.
@@ -1727,11 +1797,23 @@ raise "no name or description" unless d.is_a?(Hash) && d["name"] && d["descripti
   done
 fi
 # A session that reaches the no-progress ceiling has nothing to commit; the handoff says what then.
-for f in "$REF/implementer-prompt.md" "$REF/research-ticket-prompt.md" "$REF/plan-template.md" "$REF/research-plan-template.md"; do
-  grep -q 'CEILING RELAY, nothing committed:' "$f" \
+for f in "$REF/implementer-prompt.md" "$REF/research-ticket-prompt.md" "$REF/plan-template.md" "$REF/research-plan-template.md" \
+         "$REF/continuation-prompt.md" "$REF/research-continuation-prompt.md"; do
+  grep -q 'CEILING RELAY, nothing committed' "$f" \
     && ok "$(basename "$f") has a handoff for a relay with nothing to commit" \
     || no "$(basename "$f") has a handoff for a relay with nothing to commit" "absent"
 done
+grep -q 'create it first, from the sources listed below' "$REF/research-continuation-prompt.md" \
+  && grep -q 'make the first change it names' "$REF/continuation-prompt.md" \
+  && ok "a continuation after a ceiling relay starts from the reasoning, not from missing work" \
+  || no "a continuation after a ceiling relay starts from the reasoning, not from missing work" "absent"
+grep -q '^10\. \*\*Hand the conductor role to a pinned session' "$HERE/../SKILL.md" \
+  && grep -q 'Hand the conductor role on' "$REF/research-mode.md" \
+  && ok "the session the user invoked hands the conductor role to a pinned session" \
+  || no "the session the user invoked hands the conductor role to a pinned session" "absent"
+grep -q -- '--settings "$(cat <settings path>)" "$(cat <path>)"' "$HERE/../../next-prompt/SKILL.md" \
+  && ok "next-prompt keeps the settings for a prompt launched later" \
+  || no "next-prompt keeps the settings for a prompt launched later" "absent"
 grep -q 'pct >= 30' "$HERE/../../../bin/night-watch" \
   && no "night-watch colours the gauge by the sprint's own rungs" "still hard-codes 30" \
   || ok "night-watch colours the gauge by the sprint's own rungs"

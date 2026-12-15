@@ -121,11 +121,11 @@ Do not show it for approval. Go straight to step 4; the brief goes into the repo
        NS_DIR=<NS>
        NM_DIR=<NM>
 
-   Leave out `TOTAL`; the conductor adds it once the tickets exist. Leave out `CONTEXT_WINDOW`, `AUTOCOMPACT_PCT` and the rungs too, then resolve them before rendering anything:
+   Leave out `TOTAL`; the conductor adds it once the tickets exist. Write `CONTEXT_WINDOW`, `AUTOCOMPACT_PCT`, `WARN_AT_USED`, `RELAY_AT_USED` and `CEILING_USED` only when the invocation sets them, exactly as given, and leave out the rest. Then resolve them before rendering anything:
 
        python3 <NS>/references/session-facts.py <WS>/facts.env
 
-   It adds the window that matches `MODEL`, compaction at 30% and the rungs `WARN_AT_USED=20`, `RELAY_AT_USED=25`, `CEILING_USED=28` to `facts.env`, and refuses a set that cannot work. Its output is the six resolved `KEY=VALUE` lines; the phase chain takes all six, so every conductor of the run runs on the same model, window and context lines as its tickets.
+   It adds whatever you left out (the window that matches `MODEL`, compaction at 30%, the rungs `WARN_AT_USED=20`, `RELAY_AT_USED=25`, `CEILING_USED=28`) to `facts.env`, keeps every value the invocation set, and refuses a set that cannot work. Its output is the six resolved `KEY=VALUE` lines; the phase chain takes all six, so every conductor of the run runs on the same model, window and context lines as its tickets.
 3. **Set up the phase chain** - one runner over the whole run. Each conductor of the run is a phase: the research conductor, then the build. The runner launches each phase when the one before it writes `DONE`, and it classifies and resumes any conductor that dies, the way night-sprint's runner does for tickets. It lives in `<WS>/phases/`, **not** `<WS>/state/`, where the research sprint's runner treats every `.session` file as a ticket.
 
        bash <NS>/references/phase-chain.sh init <WS>/phases <NS>/references <SLUG> \

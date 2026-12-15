@@ -12,7 +12,8 @@
 # Run, not sourced:  bash <WS>/agents.sh settings [WS] -> prints SESSION_SETTINGS, for a launch no
 #                    script makes (a conductor relaying through /next-prompt, a research kickoff).
 #                    The workspace is the argument if given, else the folder this file sits in -
-#                    never an inherited $WS, which can name another sprint's workspace.
+#                    never an inherited $WS, which can name another sprint's workspace. Exits 1,
+#                    printing nothing, unless that workspace holds MODEL and AUTOCOMPACT_PCT.
 #
 # WHY THIS EXISTS. Three scripts need the same list, and they used to each call
 # `claude agents --json --all --cwd "$WT"` their own way. That filter has been observed to
@@ -299,10 +300,14 @@ remove_session() {
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   case "${1:-}" in
     settings)
-      # A workspace with neither file is a legacy one only if it exists: a mistyped path would
-      # otherwise print Remote Control off and nothing else, and the launch would run on the
-      # user's default model.
+      # Every caller of this command launches a session by hand and has no other source for the
+      # pin, so both values must be there: a mistyped path, or a workspace the resolver never ran
+      # on, would otherwise print Remote Control off and nothing else, and the launch would run
+      # on the user's default model. (A legacy workspace runs its own older copy of this file.)
       [ -d "$WS" ] || { echo "agents.sh settings: no workspace at $WS" >&2; exit 1; }
+      for f in MODEL AUTOCOMPACT_PCT; do
+        [ -s "$WS/$f" ] || { echo "agents.sh settings: no $WS/$f - run session-facts.py --derive or bootstrap.sh first" >&2; exit 1; }
+      done
       printf '%s\n' "$SESSION_SETTINGS" ;;
     *) echo "usage: bash agents.sh settings [WS]   (or source it: . \"\$WS/agents.sh\")" >&2; exit 1 ;;
   esac

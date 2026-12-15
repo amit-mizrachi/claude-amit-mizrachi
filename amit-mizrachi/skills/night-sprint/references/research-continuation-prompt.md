@@ -2,7 +2,7 @@ Research sprint <SLUG>: ticket <NN> CONTINUED - <TICKET_TITLE>
 
 AUTONOMOUS RESEARCH RUN. <USER> will NOT answer anything now. Never ask a question - make the best call, state it in your summary, keep going. Never run `rm` or `mv` as a shell command: some org policies make them ask for confirmation even in auto mode, and nobody is there to answer. Use `git rm` / `git mv` for files in a repo, and the workspace scripts for the run's own state. ASCII only, no em/en dashes.
 
-You are tag <CONT_TAG>. You are NOT starting a new ticket. Ticket <NN> is already partly researched: <PREV_TAG> ran out of context and handed it to you with a full window. Its findings file is committed. Your job is to finish the SAME ticket.
+You are tag <CONT_TAG>. You are NOT starting a new ticket. Ticket <NN> is already partly researched: <PREV_TAG> ran out of context and handed it to you with a full window. Its findings file is committed, unless "Ceiling relay" below says nothing was. Your job is to finish the SAME ticket.
 
 Research: <RESEARCH_TITLE>
 Workspace: <WS>. Predecessor: <PREV_TAG>.
@@ -19,6 +19,10 @@ Questions are researched side by side here. You are in a worktree of your own on
 {{/BLITZ}}
 
 THE RULES OF <WS>/prompt-T<NN>.txt STILL BIND YOU - read its "Sources you may use" section and the findings format before you do anything else. Above all: connectors are READ ONLY. Never send, post, draft, edit or comment on anything.
+
+## Ceiling relay
+
+<"No" when <PREV_TAG> committed a findings file. "CEILING RELAY, nothing committed" when it reached its no-progress ceiling before writing one: then the findings file does not exist yet, and "Sources already checked" carries everything it found, each source with its link and what it said.>
 
 ## Where the ticket stands
 
@@ -45,7 +49,7 @@ NOT answered yet - this is your work:
 
 ## Your contract
 
-1. START BY RE-ESTABLISHING GROUND TRUTH: `git log --oneline -10` in the worktree named above, and read the findings file. Everything committed is kept.
+1. START BY RE-ESTABLISHING GROUND TRUTH: `git log --oneline -10` in the worktree named above, and read the findings file. Everything committed is kept. After a ceiling relay with nothing committed there is no findings file: create it first, from the sources listed below, in the format <WS>/prompt-T<NN>.txt gives, and commit it before you open any new source.
 2. Finish ticket <NN> and nothing else.
 3. VERIFY: `<VERIFY>` must PASS before you commit.
 4. WHEN YOU ARE DONE - in this order:

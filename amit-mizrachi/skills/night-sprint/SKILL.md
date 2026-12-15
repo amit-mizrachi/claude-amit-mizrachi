@@ -342,6 +342,17 @@ Decide that deliberately rather than discovering it in the morning.
    The runner changes to `<WS>` itself, so the folder you call it from does not matter. Still,
    never `cd` into `inputs/` or any folder a peer may re-copy: your Bash cwd persists between
    calls, and a command you run there fails the moment the folder is deleted.
+10. **Hand the conductor role to a pinned session - only when the user invoked this skill in this
+   session.** You run on whatever model and compaction line the user started you with. Every
+   other session of the sprint runs on `MODEL` and `AUTOCOMPACT_PCT` from `facts.env`, and the
+   gauge measures you against `CONTEXT_WINDOW`, which is right only on that model: on a 200k
+   session it reads 10% when you are half full. So once the runner prints `runner: running` and
+   you have posted the kickoff summary, relay yourself at once, exactly as "The conductor holds
+   itself to the same two rungs" says (`LOG.md`, `retire.sh --self`, then `/next-prompt
+   --settings` with the JSON `bash <WS>/agents.sh settings` prints), and stop. Your successor runs
+   the whole night on the sprint's settings. A conductor that another skill or a relay launched
+   (night-marathon's build conductor, a product-research or night-marathon research conductor, a
+   relayed conductor) already runs on them: its kickoff ends at step 9.
 
 ## Roles
 

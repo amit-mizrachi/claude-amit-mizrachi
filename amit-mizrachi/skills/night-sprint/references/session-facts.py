@@ -39,8 +39,10 @@ DEFAULT_MODEL = "opus[1m]"
 DEFAULTS = {"AUTOCOMPACT_PCT": "30", "WARN_AT_USED": "20", "RELAY_AT_USED": "25", "CEILING_USED": "28"}
 KEYS = ["MODEL", "CONTEXT_WINDOW", "AUTOCOMPACT_PCT", "WARN_AT_USED", "RELAY_AT_USED", "CEILING_USED"]
 PERCENTS = ["AUTOCOMPACT_PCT", "WARN_AT_USED", "RELAY_AT_USED", "CEILING_USED"]
-BEGIN = "# >>> resolved by session-facts.py - regenerated on every run, edit the lines above it"
-END = "# <<< resolved by session-facts.py"
+BEGIN_TAG = "# >>> resolved by session-facts.py"
+END_TAG = "# <<< resolved by session-facts.py"
+BEGIN = BEGIN_TAG + " - regenerated on every run, edit the lines above it"
+END = END_TAG
 
 
 class Refused(Exception):
@@ -48,15 +50,29 @@ class Refused(Exception):
 
 
 def user_lines(text):
-    """The file without the generated block: what the user (or a kickoff) wrote."""
-    out, inside = [], False
-    for line in text.splitlines():
-        if line == BEGIN:
-            inside = True
-        elif line == END and inside:
-            inside = False
-        elif not inside:
+    """The file without the generated block: what the user (or a kickoff) wrote.
+
+    Refuses a block whose markers do not pair up. Dropping "everything after BEGIN" when END is
+    missing would silently delete lines a conductor appended later (TOTAL, for one), so a
+    damaged block stops the run instead, and the file is left as it was.
+    """
+    out, start = [], None
+    for n, line in enumerate(text.splitlines(), 1):
+        mark = line.strip()
+        if mark.startswith(BEGIN_TAG):
+            if start is not None:
+                raise Refused("line %d opens a second generated block inside the one opened on line %d"
+                              % (n, start))
+            start = n
+        elif mark.startswith(END_TAG):
+            if start is None:
+                raise Refused("line %d closes a generated block that was never opened" % n)
+            start = None
+        elif start is None:
             out.append(line)
+    if start is not None:
+        raise Refused("the generated block opened on line %d is never closed - restore its "
+                      "'%s' line or delete the block" % (start, END))
     return out
 
 
@@ -150,9 +166,9 @@ def main(argv):
         return 1
     with open(path) as fh:
         text = fh.read()
-    mine = user_lines(text)
-    vals = parse(mine)
     try:
+        mine = user_lines(text)
+        vals = parse(mine)
         out = resolve(vals)
     except Refused as e:
         sys.stderr.write("session-facts: FAILED - %s\n" % e)

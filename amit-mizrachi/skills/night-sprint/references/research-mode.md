@@ -68,8 +68,9 @@ into the workspace. So:
 
        python3 <night-sprint skill dir>/references/session-facts.py <WS>/facts.env --derive <WS>
 
-   which adds the window that matches `MODEL` (`1000000`), `AUTOCOMPACT_PCT=30` and the rungs
-   `WARN_AT_USED=20`, `RELAY_AT_USED=25`, `CEILING_USED=28`, refuses a set that cannot work (every
+   which adds each one you left out (the window that matches `MODEL`, `1000000`;
+   `AUTOCOMPACT_PCT=30`; the rungs `WARN_AT_USED=20`, `RELAY_AT_USED=25`, `CEILING_USED=28`),
+   keeps every value the user set, refuses a set that cannot work (every
    rung below the compaction line), and writes the one-value files `agents.sh settings` reads for
    a conductor launched before bootstrap. Bootstrap runs the same resolver again and changes
    nothing.
@@ -105,6 +106,9 @@ into the workspace. So:
 8. **Launch `T01`** with `launch.sh` (blitz: `bash <WS>/schedule.sh <WS>` instead), start the runner with `bash <WS>/runner.sh start <WS>`, arm
    a `Monitor` on `bash <WS>/runner.sh follow <WS>` (re-arm it at every 30-minute expiry), and go
    into the monitor loop.
+9. **Hand the conductor role on**, as SKILL.md kickoff step 10 says, only when the user invoked
+   night-sprint in this session. A research conductor that product-research or night-marathon
+   launched already runs on the sprint's settings and stops at step 8.
 
 **One review, at the end.** Research has no seams that break each other the way a schema
 change breaks its callers, so there are no checkpoint reviews. `REVIEW-FINAL` always runs.
