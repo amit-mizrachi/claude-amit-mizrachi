@@ -24,7 +24,7 @@ THIS SPRINT SPANS SEVERAL REPOS, and yours is <REPO_KEY> (<REPO_SLUG>): the work
 
 READ FIRST:
 - <WS>/PLAN.md - goal, ticket order, verify command, review cadence.
-- <WS>/tickets/<NN>-<slug>.md - YOUR ticket. Its acceptance criteria are the definition of done.
+- <WS>/tickets/<NN>-<slug>.md - YOUR ticket. Its acceptance criteria are the definition of done. Open each ticket file with the Read tool, one file per call: a Bash `cat` of a long file spills past the output cap into a file you then read a second time (2026-12-15: six tickets paid twice for a 32 KB shared-rules ticket).
 - <CONVENTIONS> - plus the 2-4 existing files whose pattern you should mirror.
 - `git log --oneline -15` in the worktree - what earlier tickets actually landed, which is more current than the plan.
 
