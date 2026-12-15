@@ -177,7 +177,9 @@ if [ $rc -ne 0 ]; then
   echo "        Fix the cause, then retry with: bash $WS/launch.sh $WS $TAG" >&2
   echo "BLOCKED: could not start session (rc=$rc)" > "$STATE/$TAG.status"
   rmdir "$STATE/claim-$TAG" 2>/dev/null
-  note "FAILED rc=$rc - claim released"
+  # The retry overwrites launch.log, so the cause goes into EVENTS.log now or is lost for good.
+  why="$(grep -v '^[[:space:]]*$' "$STATE/$TAG.launch.log" 2>/dev/null | tail -2 | tr '\n' ' ' | cut -c1-300)"
+  note "FAILED rc=$rc - claim released: ${why:-no output}"
   exit $rc
 fi
 
