@@ -93,9 +93,29 @@ if [ "$live" = "live" ] && [ "$status" = "busy" ] && [ "$FORCE" -eq 0 ]; then
   fi
 fi
 
+# A session's last turn can still write after its commit and its status - a knowledge-base
+# hook, a vault note - and the prompts' "commit before status" line has not stopped it
+# (2026-11-19, 2026-12-14, and twice on 2026-12-15: N2 RETRO and N3 FIX-FINAL each left a
+# vault note uncommitted, and it never reached the PR). Once the session is gone nobody else
+# owns that edit, so name it where the next session and the morning report look.
+report_dirty_trees() {
+  local env tree files
+  for env in "$WS/facts.env" "$WS"/repos/*.env; do
+    [ -f "$env" ] || continue
+    tree="$(sed -n 's/^WORKTREE=//p' "$env" | tail -1 | tr -d "\"'")"
+    [ -d "$tree" ] || continue
+    files="$(git -C "$tree" status --porcelain --untracked-files=no 2>/dev/null | awk '{print $NF}' | paste -sd' ' -)"
+    [ -n "$files" ] || continue
+    note "DIRTY $tree after $TAG: $files"
+    printf -- '- (close.sh, after %s) uncommitted tracked edits in %s: %s. Commit and push them (docs only) or restore them before the next landing.\n' \
+      "$TAG" "$tree" "$files" >> "$STATE/FOLLOWUPS.md"
+  done
+}
+
 if remove_session "$sid"; then
   : > "$MARK"
   note "removed $sid ($(head -1 "$STATE/$TAG.status"))"
+  report_dirty_trees
   exit 0
 fi
 note "FAILED to remove $sid"
