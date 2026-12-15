@@ -188,7 +188,12 @@ Decide that deliberately rather than discovering it in the morning.
    repo's own affected command (`pnpm lint:affected --base=origin/<BASE>`, `nx affected -t
    lint,typecheck`) over a hand-picked project list, and add the repo's fast structural validators
    CI gates on (an inventory or registry check that runs in seconds): a hand list names the
-   projects the plan expects, not the ones a ticket ends up touching.
+   projects the plan expects, not the ones a ticket ends up touching. Then read the nested
+   AGENTS.md of every tree the tickets touch and add each "before you push, run" command it names:
+   an affected run can skip a parent project's lint for a child project's files (one night's gate
+   missed `nx run shapes-vibe:lint`, the Biome check that tree's AGENTS.md names, and a ticket hit
+   an import-order error only CI ran). Pass changed files to `eslint` with `--no-warn-ignored`, or
+   `--max-warnings=0` reads every file the config ignores as red.
 
    **`CONTEXT_WINDOW`** is `200000` normally and `1000000` on a 1M model. It cannot be inferred
    later - a 1M model records the same name in the transcript as the 200k one - and getting it
