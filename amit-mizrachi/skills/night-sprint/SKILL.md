@@ -196,7 +196,9 @@ Decide that deliberately rather than discovering it in the morning.
    an affected run can skip a parent project's lint for a child project's files (one night's gate
    missed `nx run shapes-vibe:lint`, the Biome check that tree's AGENTS.md names, and a ticket hit
    an import-order error only CI ran). Pass changed files to `eslint` with `--no-warn-ignored`, or
-   `--max-warnings=0` reads every file the config ignores as red.
+   `--max-warnings=0` reads every file the config ignores as red. A gate that installs
+   dependencies ends with `git diff --exit-code` on the lockfile: one night's filtered
+   `pnpm install --frozen-lockfile` left `pnpm-lock.yaml` modified, one `git add -A` from shipping.
 
    **`CONTEXT_WINDOW`** is `200000` normally and `1000000` on a 1M model. It cannot be inferred
    later - a 1M model records the same name in the transcript as the 200k one - and getting it
