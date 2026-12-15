@@ -26,7 +26,18 @@
 # Every session a sprint starts or revives is a worker, not a session its user drives, so it
 # keeps out of Remote Control even when the user turned on `remoteControlAtStartup` for their
 # own sessions. Otherwise each ticket, review and revive lands on the user's phone list.
-SESSION_SETTINGS='{"remoteControlAtStartup":false}'
+#
+# The model and the compaction line are pinned here too, from <WS>/MODEL and <WS>/AUTOCOMPACT_PCT
+# (bootstrap.sh derives both): a session started without a model takes the user's default, and
+# the context gauge is only right when every session runs the window CONTEXT_WINDOW names. A
+# workspace bootstrapped before these files existed keeps the old settings.
+SESSION_SETTINGS='{"remoteControlAtStartup":false'
+_ns_model="$(cat "$WS/MODEL" 2>/dev/null)"
+_ns_compact="$(cat "$WS/AUTOCOMPACT_PCT" 2>/dev/null)"
+[ -n "$_ns_model" ] && SESSION_SETTINGS="$SESSION_SETTINGS"',"model":"'"$_ns_model"'"'
+[ -n "$_ns_compact" ] && SESSION_SETTINGS="$SESSION_SETTINGS"',"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"'"$_ns_compact"'"}'
+SESSION_SETTINGS="$SESSION_SETTINGS}"
+unset _ns_model _ns_compact
 
 # shellcheck shell=bash
 

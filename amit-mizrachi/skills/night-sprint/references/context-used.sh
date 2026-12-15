@@ -30,7 +30,8 @@
 # session is nearly full. Sidechain rows are subagents running in their OWN windows; counting
 # them reports the parent as full while it is not, so they are skipped.
 #
-#   CONTEXT_WINDOW defaults to 200000. A 1M-context model needs it passed - the transcript
+#   CONTEXT_WINDOW defaults to 200000. bootstrap.sh derives the sprint's from MODEL, and every
+#   sprint session starts on that model (agents.sh). It has to be passed - the transcript
 #   records the model as `claude-opus-5` whether or not it is the 1M variant, so the window
 #   cannot be inferred from the file. The sprint pins it in <WS>/CONTEXT_WINDOW at kickoff.
 

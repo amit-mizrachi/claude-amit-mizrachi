@@ -176,7 +176,7 @@ Decide that deliberately rather than discovering it in the morning.
 
        REPO, REPO_PATH, REPO_SLUG, SLUG, USER, WS, WORKTREE, BRANCH, BASE, TOOLCHAIN,
        VERIFY, FORMAT_CHECK, CONVENTIONS, TOTAL,
-       CONTEXT_WINDOW, WARN_AT_USED, RELAY_AT_USED, CEILING_USED,
+       MODEL, AUTOCOMPACT_PCT, CONTEXT_WINDOW, WARN_AT_USED, RELAY_AT_USED, CEILING_USED,
        BLITZ, MAX_PARALLEL
 
    A multi-repo sprint keeps every per-repo fact in `repos/<key>.env` instead (`multi-repo.md`).
@@ -222,9 +222,16 @@ Decide that deliberately rather than discovering it in the morning.
    them contradicts them (one night's implementer prompt said both "run other tests locally by
    file path" and "not one test file").
 
-   **`CONTEXT_WINDOW`** is `200000` normally and `1000000` on a 1M model. It cannot be inferred
-   later - a 1M model records the same name in the transcript as the 200k one - and getting it
-   wrong fires every rung at the wrong moment. Then the three thresholds, **all percent USED**,
+   **`MODEL`** is the model every sprint session runs on, **`opus[1m]` by default**: `launch.sh`
+   and `revive.sh` pass it in `--settings`, so a session never falls back to the user's default
+   model. On the 200k model a fresh session with a full tool and skill list starts about 40% full,
+   past the relay line, and the ticket goes on handoffs all night. **`AUTOCOMPACT_PCT`** (`30`) is
+   where Claude Code compacts a session (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, passed the same way);
+   it is the backstop for a session that missed its relay, so `RELAY_AT_USED` may not exceed it.
+   **`CONTEXT_WINDOW`** follows `MODEL` (`1000000` for an `[1m]` model, else `200000`); leave it
+   out and `bootstrap.sh` derives it, set it and it must agree. It cannot be inferred later - a 1M
+   model records the same name in the transcript as the 200k one - and getting it wrong fires
+   every rung at the wrong moment. Then the three thresholds, **all percent USED**,
    counting up from 0 exactly as `/context` reports it: **`WARN_AT_USED`** (`20`) the session
    starts nothing new; **`RELAY_AT_USED`** (`30`) the session hands its tag on; **`CEILING_USED`**
    (`60`) it hands off even with nothing to show. Defaults unless the user says otherwise.
@@ -1043,7 +1050,7 @@ never bypass hooks with `--no-verify`.
 | "I'm at `RELAY_AT_USED` but I'll see this event through first." | Relay now. A conductor that dies mid-night strands every session it was watching. |
 | "30% used is barely anything, the session is fine." | The threshold is not a health check, it is a handoff point chosen so the handoff is GOOD. A session with 70% of its window left writes a successor prompt worth reading; one at 90% writes a shrug. |
 | "A session is past its line and has not handed off - I'll do it for it." | You cannot. There is no way to message a running session, and the scripts that faked it forked sessions into duplicates. It is a log line, not a lever. |
-| "The window is 1M, close enough to leave `CONTEXT_WINDOW` at the default." | Then every session relays after its first big read and the night goes on handoffs. It cannot be inferred from a transcript. |
+| "The window is 1M, close enough to leave `CONTEXT_WINDOW` at the default." | Then every session relays after its first big read and the night goes on handoffs. It cannot be inferred from a transcript. Set `MODEL` and let `bootstrap.sh` derive the window. |
 | "`acceptEdits` is the safe default for an unattended run." | It is the mode that stalls: it still prompts on shell commands, and a background session cannot answer. Use `auto`. |
 | "They named `bypassPermissions`; I'll ask them to accept the disclaimer." | Asking is off the table. If `T01` stalls on the disclaimer, switch to `auto`, relaunch, and log it. |
 | "I'll write the prompts by hand, it's more precise." | 22 prompts and 29,266 words once came out of one kickoff, mostly retyped facts. `render.sh` fills them from `facts.env` and fails on an unfilled slot. You author the judgement only. |

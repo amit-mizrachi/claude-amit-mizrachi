@@ -19,7 +19,7 @@
 | Verify | `<VERIFY>` - the full check, tests included, as CI runs it. It is NEVER run locally, by any session: PR CI runs it, and the async `CI` ticket fixes what is red while nothing waits for it. Recorded so the `CI` ticket knows which lanes CI runs |
 | Format / CI parity | `<FORMAT_CHECK>` - the formatter or lint gate CI runs that `Verify` does not. Every session runs this (plus a typecheck or compile if the repo has one) instead of the test suite; FIX-FINAL and FIX-TEST may add a few targeted test files. Local green is not CI green, and that gap has turned a green report into a red PR |
 | Permission mode | `<auto - the default; only something else if the user asked for it>` |
-| Context window | `<200000 | 1000000>` - the sprint model's window, pinned because it cannot be read off a transcript |
+| Model / context window | `<MODEL, e.g. opus[1m]>` / `<1000000 | 200000>` - every session starts on this model (`--settings`), and the window is pinned because it cannot be read off a transcript. Compaction at `<AUTOCOMPACT_PCT>`% |
 | Warn at | `<20>`% of the window USED - the session is nudged to start nothing new |
 | Relay at | `<30>`% of the window USED - the session hands its tag to a fresh one |
 | Ceiling | `<60>`% used - the relay is held until a session has produced work, but never past this |
