@@ -14,6 +14,14 @@ the box stays up after the sprint so the user can open it in the morning. Source
   If the box fails on start with `machina_fetch_failed ... 403`, the box service cannot read
   shapes-machina yet: start it again without `machina_branch`, and write the machina side as "not
   covered" with that error.
+- A `machina_branch` box starts with an EMPTY local Machina CONFIG KV for anything the boot does not
+  seed. Gen UI is the case that bit: no `mcp-apps/policy` key, so every form is refused and the walk
+  reads like a code bug (2026-12-13, TEST-1 blocked golden steps 1-6). Before the first Gen UI step,
+  seed it as shapes-machina `docs/shapes-knowledge/agents-context/framework-genui.md` (section
+  "Testing Gen UI on a local stack or a cloud box") says, and write the seed into the report.
+- A box boots shapes-platform **main's runner** (`scripts/dev` boot and feature scripts) over the branch.
+  When the platform sprint branch changes those scripts (a new box feature, a boot step), start the box
+  with `runner: "branch"`, or the box ignores the change and the step proves nothing.
 - Any other repo is not covered. Say so in the report, never as a PASS.
 - Every branch must be pushed. The sprint's draft PR exists from `T01`, so it is.
 
@@ -46,11 +54,26 @@ on their Boxes page in Machina Studio.
    it up to date with "After a push" before the first step.
 2. Else `cloud_box_start` with `branch: <the platform sprint branch, or main>`, `machina_branch: <the
    machina sprint branch>` when the sprint has one, `if_exists: "use"`, `name: "night-sprint <slug>"`
-   and `sleep_after_hours: 6` (the maximum). Nobody can answer the "you already have a box" question
-   tonight, so `if_exists: "use"` is the answer. Write the id at once: `echo <id> > <WS>/state/ENV.id`.
+   and `sleep_after_hours: 6` (the maximum). Add `features: ["slack"]` when a PLAN.md golden-path
+   step sends, previews or receives on Slack: without it the box holds no Slack app, the account has
+   no Slack connection, and every Slack step ends NOT RUN (notifications-genui-test: steps 5, 9 and
+   10). PLAN.md's safety rule still decides who a Slack send may reach. Nobody can answer the "you
+   already have a box" question tonight, so `if_exists: "use"` is the answer. Write the id at once: `echo <id> > <WS>/state/ENV.id`.
 3. Poll `cloud_box_status` every 60 seconds until `ready`: about 4 to 6 minutes, up to 25 on a fresh
    image snapshot. `failed`: read `cloud_box_logs`, record the error, and go to "When it will not
    come up".
+
+### Gen UI on a `machina_branch` box
+
+A box started with `machina_branch` has no `mcp-apps/policy` key in its local Machina CONFIG KV, so
+every Gen UI form is refused (box log `agent.genui.refused` -> `agent.genui.review_unavailable`; the
+chat says the review "isn't available right now"). When the golden path draws a Gen UI form, seed
+the key from the branch before the first step, in the box:
+
+    cd /workspace/shapes-machina && C=.wrangler/dev-api/dev-api/shapes-general-agent/wrangler.json && npx wrangler kv key put --local --persist-to .wrangler/dev-api -c $C --binding CONFIG "mcp-apps/policy" --path infra/seed/mcp-apps-policy.json && touch $C
+
+The trap and its cause: shapes-machina `docs/shapes-knowledge/agents-context/framework-genui.md`.
+Record the seed under "What the walk wrote to the box"; it is box setup, never a code finding.
 
 ## The app
 

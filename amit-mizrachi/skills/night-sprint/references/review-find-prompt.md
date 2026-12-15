@@ -2,6 +2,8 @@
 
 AUTONOMOUS NIGHT RUN. <USER> is ASLEEP and will NOT answer. Never ask a question - judge each finding yourself and record it. Never run `rm` or `mv` as a shell command: some org policies make them ask for confirmation even in auto mode, and nobody is there to answer. Use `git rm` / `git mv` for files in a repo, and the workspace scripts for the run's own state. ASCII only, no em/en dashes.
 
+SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too.
+
 Repo: <REPO_PATH> (<REPO_SLUG>). Toolchain: <TOOLCHAIN>.
 Workspace: <WS>. You are tag <TAG>. Every finding of this sprint is fixed once, at the end, by <FIX_TAG>.
 
@@ -51,7 +53,7 @@ Run the `deep-review` skill (it ships with this plugin as `amit-mizrachi:deep-re
 - **BASE_SHA / HEAD_SHA** - from SCOPE above: the range's two ends, resolved to full shas. HEAD_SHA is `git rev-parse HEAD` here (the snapshot, for a checkpoint). No working-tree snapshot: a finder's tree has nothing uncommitted.
 - **REPO** - this worktree's path (the `cd` above).
 - **REQUIREMENTS** - verbatim, never summarised: the Goal section of <WS>/PLAN.md, then the full text of every ticket in <WS>/tickets/ that SCOPE covers (REVIEW-FINAL: every ticket). deep-review explains why: a summary written by someone who knows the problems steers the reviewer toward them.
-- **DESCRIPTION** - one paragraph: "night sprint <SLUG>, <TAG>, tickets <list> as landed on <BRANCH>", plus the LOG.md lines that defer something on purpose, so the reviewer does not re-raise a conscious deferral.
+- **DESCRIPTION** - one paragraph: "night sprint <SLUG>, <TAG>, tickets <list> as landed on <BRANCH>", plus the LOG.md lines that defer something on purpose, so the reviewer does not re-raise a conscious deferral. Then every line of <WS>/state/CONTRACT-notes.md, if it exists, with this order: "a note that says another repo must change (match on value, accept a new shape) is a deploy break until that change exists on a branch merged first: read the consumer's code at the ref PLAN.md pins and report a shape it still refuses as a BLOCKER". One night a ticket renamed review labels that Machina parsed, the note said "Machina must match on value instead", no Machina branch existed, and both reviews passed it: the TEST walk found every review refused.
 
 **deep-review's Step 3 is where the roster comes in.** In place of its single `Agent` call, start one reviewer per row, ALL IN ONE MESSAGE, so they run at the same time. deep-review's "exactly one reviewer" rule is there to stop a review being split into lanes; a roster is the user's explicit choice of whole reviewers, and it wins. Every reviewer gets the same filled reviewer prompt and reviews the same BASE_SHA..HEAD_SHA:
 

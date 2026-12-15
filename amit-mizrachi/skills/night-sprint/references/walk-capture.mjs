@@ -14,8 +14,11 @@
 //   ["press", "Enter"]            press a key
 //   ["wait", "1500" | selector]   wait some ms, or for a selector to be visible
 //   ["scroll", "600"]             scroll down by px
+//   ["frame", "iframe"]           later click/fill/wait act inside this iframe (cross-origin too); a second
+//                                 frame step goes one frame deeper (an MCP Apps view sits in a sandbox
+//                                 iframe inside a host iframe); ["frame", "top"] returns to the page
 //   ["shot", "people list", "what the step proves"]   a screenshot with a caption
-// A failing step takes error-<n>.png and ends the walk; the video and gallery are still written.
+// A failing step takes error-<n>.jpg and ends the walk; the video and gallery are still written.
 import { chromium } from "playwright";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, existsSync } from "node:fs";
@@ -65,9 +68,14 @@ page.on("pageerror", (e) => consoleErrors.push(String(e).slice(0, 300)));
 
 const log = [];
 const shots = [];
+// JPEG, not PNG: 20 full-page PNGs came to 11 MB and the Artifact upload timed out (408) four times.
+const SHOT = { type: "jpeg", quality: 70 };
 const settle = async () => {
   await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
 };
+
+// The page, or the iframe a "frame" step entered: Playwright reaches cross-origin frames.
+let scope = page;
 
 async function run(step, n) {
   const [kind, a, b] = step;
@@ -88,24 +96,27 @@ async function run(step, n) {
     case "open":
       await page.goto(new URL(a, origin).toString());
       return settle();
+    case "frame":
+      scope = a === "top" || !a ? page : scope.frameLocator(a).first();
+      return;
     case "click":
-      await page.locator(a).first().click();
+      await scope.locator(a).first().click();
       return settle();
     case "fill":
-      return page.locator(a).first().fill(b ?? "");
+      return scope.locator(a).first().fill(b ?? "");
     case "press":
       await page.keyboard.press(a);
       return settle();
     case "wait":
       if (/^\d+$/.test(a)) return page.waitForTimeout(Number(a));
-      return page.locator(a).first().waitFor({ state: "visible" });
+      return scope.locator(a).first().waitFor({ state: "visible" });
     case "scroll":
       await page.mouse.wheel(0, Number(a ?? 500));
       return page.waitForTimeout(400);
     case "shot": {
-      const file = `shots/${String(n).padStart(2, "0")}-${(a ?? "shot").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`;
+      const file = `shots/${String(n).padStart(2, "0")}-${(a ?? "shot").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.jpg`;
       await settle();
-      await page.screenshot({ path: join(out, file) });
+      await page.screenshot({ path: join(out, file), ...SHOT });
       shots.push({ file, title: a ?? `step ${n}`, note: b ?? "" });
       return;
     }
@@ -123,8 +134,8 @@ for (const [i, step] of steps.entries()) {
     log.push({ n, step, result: "PASS", ms: Date.now() - started, url: page.url() });
     console.log(`PASS ${n} ${JSON.stringify(step)}`);
   } catch (error) {
-    const file = `shots/error-${String(n).padStart(2, "0")}.png`;
-    await page.screenshot({ path: join(out, file) }).catch(() => {});
+    const file = `shots/error-${String(n).padStart(2, "0")}.jpg`;
+    await page.screenshot({ path: join(out, file), ...SHOT }).catch(() => {});
     shots.push({ file, title: `FAILED at step ${n}`, note: `${JSON.stringify(step)}: ${String(error.message).split("\n")[0]}` });
     log.push({ n, step, result: "FAIL", error: String(error.message).slice(0, 500), url: page.url() });
     console.log(`FAIL ${n} ${JSON.stringify(step)} ${String(error.message).split("\n")[0]}`);

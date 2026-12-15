@@ -50,6 +50,7 @@ check "dropped connection"            "transient connection-closed" "$(c connect
 # The exact line that killed the shapes-platform build conductor on 2026-10-02.
 check "lost connection"               "transient connection-lost"   "$(c connection-lost.jsonl)"
 check "529 overloaded"                "transient overloaded"        "$(c overloaded.jsonl)"
+check "laptop slept mid-call"         "transient host-sleep"        "$(c host-sleep.jsonl)"
 check "no error at all"               "none"                        "$(c clean.jsonl)"
 # The REVIEW-01 shape. Reporting the old error here would send the reviver after a session
 # that is alive and working, which is precisely how two agents end up in one worktree.
@@ -474,6 +475,9 @@ if printf '%s' "$code" | grep -q 'headRefOid' && ! printf '%s' "$code" | grep -q
 else
   no "F6 acceptance compares against the PR head, not a local tracking ref" "still reading a local ref"
 fi
+printf '%s' "$code" | grep -q 'if \[ "\$rc" = 1 \] && runs_open; then rc=8; fi' \
+  && ok "F6 a deadline on a red lane with a run still open is UNKNOWN, not FAIL" \
+  || no "F6 a deadline on a red lane with a run still open is UNKNOWN, not FAIL" "a stale draft-run red reads as a final FAIL"
 grep -q 'AFTER="\$(pr_head)"' "$REF/accept.sh" \
   && ok "F6 the head is re-read after the wait" \
   || no "F6 the head is re-read after the wait" "a PASS could name a commit the checks never ran on"
@@ -1028,6 +1032,36 @@ agent_s "$PERM" ns-pslug-BUILD blocked idle
 pw
 check "a conductor stuck on a real permission prompt is still resumed" "ns-pslug-BUILD-r1 $PERM" \
       "$(lastl | cut -d' ' -f1-2)"
+
+# --- `blocked` after an API error is NOT a permission prompt. On 2026-12-12 a DNS outage read
+#     `blocked`, was logged STUCK permission-prompt, and spent FIX-FINAL's resume and restart rungs.
+DNS=f0f0f0f0-0000-4000-8000-000000000002
+cp "$FIX/dns-unreachable.jsonl" "$PROJ/$DNS.jsonl"
+printf '%s\n' "$DNS" > "$P/state/BUILD.session"
+rm -f "$P/state/BUILD.revivals" "$P/state/.acted-BUILD"; : > "$P/state/.watch-seen"
+agent_s "$DNS" ns-pslug-BUILD blocked idle
+pw
+grep -q "STUCK BUILD api-error class=transient dns $DNS" "$P/state/EVENTS.log" \
+  && ok "a blocked session that died of ENOTFOUND is classed api-error, not permission-prompt" \
+  || no "a blocked session that died of ENOTFOUND is classed api-error, not permission-prompt" \
+     "$(grep "BUILD" "$P/state/EVENTS.log" | tail -2)"
+check "and it is resumed" "ns-pslug-BUILD-r1 $DNS" "$(lastl | cut -d' ' -f1-2)"
+
+# --- `blocked` after the laptop slept is its own cause, with its own resume key. On 2026-12-13
+#     four sleeps on battery read as permission prompts and abandoned T03 twice.
+SLP=f0f0f0f0-0000-4000-8000-000000000003
+cp "$FIX/host-sleep.jsonl" "$PROJ/$SLP.jsonl"
+printf '%s\n' "$SLP" > "$P/state/BUILD.session"
+rm -f "$P/state/BUILD.revivals" "$P/state/.acted-BUILD"; : > "$P/state/.watch-seen"
+agent_s "$SLP" ns-pslug-BUILD blocked idle
+pw
+grep -q "STUCK BUILD host-sleep class=transient host-sleep $SLP" "$P/state/EVENTS.log" \
+  && ok "a blocked session that died of a laptop sleep is classed host-sleep" \
+  || no "a blocked session that died of a laptop sleep is classed host-sleep" \
+     "$(grep "BUILD" "$P/state/EVENTS.log" | tail -2)"
+grep -q "^resume-sleep host-sleep $SLP" "$P/state/BUILD.revivals" \
+  && ok "and its resume is booked on resume-sleep, not on the ladder" \
+  || no "and its resume is booked on resume-sleep, not on the ladder" "$(cat "$P/state/BUILD.revivals" 2>/dev/null)"
 printf '%s\n' "$WAIT" > "$P/state/BUILD.session"
 
 # --- busy, silent for 30 minutes, no error, turn never closed: a call that hung. That one IS dead.
@@ -1570,6 +1604,8 @@ grep -q 'accept\.sh' "$REF/review-find-prompt.md" \
 grep -q 'bash <WS>/accept.sh <WS> 540 "[$]PWD"$' "$REF/ci-prompt.md" \
   && ok "the CI ticket reads CI in short waits, from its own tree" \
   || no "the CI ticket reads CI in short waits, from its own tree" "no accept.sh call on \$PWD"
+grep -q 'Run it in the foreground, as a Bash call of its own with `timeout: 600000`' "$REF/ci-prompt.md" \
+  && ok "the CI ticket waits for CI in the foreground" || no "the CI ticket waits for CI in the foreground" "no foreground rule"
 grep -q 'Never `cd <WORKTREE>`' "$REF/ci-prompt.md" \
   && ok "the CI ticket stays out of the shared tree" || no "the CI ticket stays out of the shared tree" "no rule"
 grep -q 'YOU ARE ASYNC. NOTHING WAITS FOR YOU' "$REF/ci-prompt.md" \
@@ -1620,9 +1656,14 @@ grep -q 'BLOCKED is for exactly two cases' "$REF/ci-prompt.md" \
   && ok "BLOCKED is narrowed to two cases" || no "BLOCKED is narrowed to two cases" "no such rule"
 # A green required list a minute after the push can be missing a lane behind `needs:`
 # (2026-12-11 genui-tables: a false PASS at 9ac306960). PASS waits until no run on the head is open.
-grep -qF '0) if runs_open; then rc=8; sleep 30; else break; fi ;;' "$REF/accept.sh" \
+grep -qF '0) if runs_open || ! runs_started; then rc=8; sleep 30; continue; fi' "$REF/accept.sh" \
   && ok "accept.sh writes PASS only when no run on the head is still open" \
   || no "accept.sh writes PASS only when no run on the head is still open" "a green list is trusted while a run is open"
+# Green required checks are not a green PR: shapes-internal's only required check is the
+# `monday` app status (2026-12-12 evals-on-boxes BUILD-C: PASS at 2855b49ea, 4 lanes red).
+grep -qF 'all="$(gh pr checks "$PR" 2>&1)"' "$REF/accept.sh" \
+  && ok "accept.sh judges every lane, not only the required ones" \
+  || no "accept.sh judges every lane, not only the required ones" "a green required list is a PASS"
 grep -qF '*"no checks reported"*) rc=8 ;;' "$REF/accept.sh" \
   && ok "accept.sh reads a head with no checks yet as pending" \
   || no "accept.sh reads a head with no checks yet as pending" "no checks reported reads as red"
