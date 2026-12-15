@@ -186,6 +186,8 @@ def fit(entries: list, budget: int = BUDGET) -> str:
         return ""
     recent_from = len(entries) - RECENT
     shown = entries
+    if sum(len(fmt(e)) for e in shown) <= budget:
+        return "\n".join(fmt(e) for e in shown)
     for limit in CLIP_STEPS:
         shown = [(k, h, clip_middle(t, CLIP_STEPS[0] if i >= recent_from else limit))
                  if k == "tool" else (k, h, t) for i, (k, h, t) in enumerate(entries)]

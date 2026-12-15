@@ -127,6 +127,9 @@ class Rendering(Case):
         words = "task-management-of-the-integration-sync-worker"
         self.assertEqual(transcript.redact(words), words)
 
+    def test_nothing_is_cut_when_it_fits(self):
+        self.assertIn("z" * 50_000, self.render(user("go"), result("z" * 50_000)))
+
     def test_large_conversation_fits_and_keeps_what_matters(self):
         records = [user("ORIGINAL REQUEST")]
         for i in range(400):
