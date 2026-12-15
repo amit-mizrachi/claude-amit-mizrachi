@@ -326,6 +326,8 @@ for need in agents.sh repos.sh launch.sh advance.sh watch.sh runner.sh revive.sh
 done
 check "PERMISSION_MODE defaults to auto" "auto" "$(cat "$BWS/PERMISSION_MODE")"
 check "CONTEXT_WINDOW derived from facts.env" "1000000" "$(cat "$BWS/CONTEXT_WINDOW")"
+check "a 1M window pins the 1M model" "opus[1m]" "$(cat "$BWS/MODEL")"
+check "AUTOCOMPACT_PCT defaults to 30" "30" "$(cat "$BWS/AUTOCOMPACT_PCT")"
 check "VERIFY derived whole, spaces and all" "pnpm nx affected -t typecheck test lint" "$(cat "$BWS/VERIFY")"
 check "FORMAT_CHECK derived" "pnpm format:check" "$(cat "$BWS/FORMAT_CHECK" 2>/dev/null)"
 
@@ -399,6 +401,24 @@ else
   ok "revive does not tell a resumed session to run the suite"
 fi
 [ -x "$BWS/launch.sh" ] && ok "scripts are executable" || no "scripts are executable" "launch.sh not +x"
+
+# MODEL and CONTEXT_WINDOW are one fact: the window follows the model, and a mismatch stops kickoff.
+cp "$BWS/facts.env" "$BWS/facts.env.keep"
+grep -v '^CONTEXT_WINDOW=' "$BWS/facts.env.keep" > "$BWS/facts.env"
+bash "$REF/bootstrap.sh" "$BWS" "$REF" >/dev/null 2>&1
+check "no MODEL and no window: the 1M model" "opus[1m]" "$(cat "$BWS/MODEL")"
+check "no MODEL and no window: a 1M window" "1000000" "$(cat "$BWS/CONTEXT_WINDOW")"
+echo "MODEL=opus" >> "$BWS/facts.env"
+bash "$REF/bootstrap.sh" "$BWS" "$REF" >/dev/null 2>&1
+check "MODEL=opus derives a 200k window" "200000" "$(cat "$BWS/CONTEXT_WINDOW")"
+{ cat "$BWS/facts.env.keep"; echo "MODEL=opus"; } > "$BWS/facts.env"
+out="$(bash "$REF/bootstrap.sh" "$BWS" "$REF" 2>&1)"; rc=$?
+check "a window that disagrees with MODEL fails bootstrap" "1" "$rc"
+{ cat "$BWS/facts.env.keep"; echo "AUTOCOMPACT_PCT=25"; } > "$BWS/facts.env"
+out="$(bash "$REF/bootstrap.sh" "$BWS" "$REF" 2>&1)"; rc=$?
+check "a relay line above the compaction line fails bootstrap" "1" "$rc"
+cp "$BWS/facts.env.keep" "$BWS/facts.env"
+bash "$REF/bootstrap.sh" "$BWS" "$REF" >/dev/null 2>&1
 
 # A missing required fact must stop kickoff, not surface at 3am.
 sed '/^FORMAT_CHECK=/d' "$BWS/facts.env" > "$BWS/facts.env.tmp" && mv "$BWS/facts.env.tmp" "$BWS/facts.env"
@@ -1939,9 +1959,18 @@ for f in launch.sh revive.sh; do
     no "$f keeps every session it starts out of Remote Control" "a claude --bg without --settings"
   else ok "$f keeps every session it starts out of Remote Control"; fi
 done
-grep -q "SESSION_SETTINGS='{\"remoteControlAtStartup\":false}'" "$REF/agents.sh" \
-  && ok "agents.sh turns Remote Control off for sprint sessions" \
-  || no "agents.sh turns Remote Control off for sprint sessions" "SESSION_SETTINGS missing"
+# Every session runs the model and compaction line the workspace pins; an older workspace with
+# neither file keeps the settings it was built with.
+SS="$(mktemp -d)"; cp "$REF/agents.sh" "$SS/"
+check "a workspace with no MODEL keeps Remote Control off and nothing else" '{"remoteControlAtStartup":false}' \
+  "$(WS="$SS" bash -c '. "$WS/agents.sh"; printf %s "$SESSION_SETTINGS"')"
+echo 'opus[1m]' > "$SS/MODEL"; echo 30 > "$SS/AUTOCOMPACT_PCT"
+got="$(WS="$SS" bash -c '. "$WS/agents.sh"; printf %s "$SESSION_SETTINGS"')"
+check "sprint sessions start on the pinned model and compact at the pinned percent" \
+  '{"remoteControlAtStartup":false,"model":"opus[1m]","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"30"}}' "$got"
+printf %s "$got" | python3 -c 'import json,sys; json.load(sys.stdin)' \
+  && ok "SESSION_SETTINGS is valid JSON" || no "SESSION_SETTINGS is valid JSON" "got: $got"
+rm -rf "$SS"
 
 # retro-digest.sh condenses each session's transcript; the retro never reads one whole.
 RD="$(mktemp -d)"; mkdir -p "$RD/state" "$RD/projects/p"
