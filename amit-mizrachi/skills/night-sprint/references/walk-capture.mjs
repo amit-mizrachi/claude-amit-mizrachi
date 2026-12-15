@@ -14,6 +14,9 @@
 //   ["press", "Enter"]            press a key
 //   ["wait", "1500" | selector]   wait some ms, or for a selector to be visible
 //   ["scroll", "600"]             scroll down by px
+//   ["frame", "iframe"]           later click/fill/wait act inside this iframe (cross-origin too); a second
+//                                 frame step goes one frame deeper (an MCP Apps view sits in a sandbox
+//                                 iframe inside a host iframe); ["frame", "top"] returns to the page
 //   ["shot", "people list", "what the step proves"]   a screenshot with a caption
 // A failing step takes error-<n>.jpg and ends the walk; the video and gallery are still written.
 import { chromium } from "playwright";
@@ -71,6 +74,9 @@ const settle = async () => {
   await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
 };
 
+// The page, or the iframe a "frame" step entered: Playwright reaches cross-origin frames.
+let scope = page;
+
 async function run(step, n) {
   const [kind, a, b] = step;
   switch (kind) {
@@ -90,17 +96,20 @@ async function run(step, n) {
     case "open":
       await page.goto(new URL(a, origin).toString());
       return settle();
+    case "frame":
+      scope = a === "top" || !a ? page : scope.frameLocator(a).first();
+      return;
     case "click":
-      await page.locator(a).first().click();
+      await scope.locator(a).first().click();
       return settle();
     case "fill":
-      return page.locator(a).first().fill(b ?? "");
+      return scope.locator(a).first().fill(b ?? "");
     case "press":
       await page.keyboard.press(a);
       return settle();
     case "wait":
       if (/^\d+$/.test(a)) return page.waitForTimeout(Number(a));
-      return page.locator(a).first().waitFor({ state: "visible" });
+      return scope.locator(a).first().waitFor({ state: "visible" });
     case "scroll":
       await page.mouse.wheel(0, Number(a ?? 500));
       return page.waitForTimeout(400);
