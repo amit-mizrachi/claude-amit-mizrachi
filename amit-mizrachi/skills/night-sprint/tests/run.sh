@@ -92,7 +92,7 @@ src = open(sys.argv[1]).read()
 defined = set(re.findall(r'(?<![$\w{])([A-Za-z_][A-Za-z0-9_]*)=', src))
 defined |= {w for line in re.findall(r'\blocal\s+([^=\n]+)', src) for w in line.split()}
 defined |= {w for line in re.findall(r'\bfor\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\b', src) for w in line.split()}
-env = {"HOME", "TMPDIR", "PATH", "USER", "SHELL", "PWD", "RANDOM", "TZ", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "NIGHT_SPRINT_SKIP_AWS_CHECK"}
+env = {"HOME", "TMPDIR", "PATH", "USER", "SHELL", "PWD", "RANDOM", "TZ", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "NIGHT_SPRINT_SKIP_AWS_CHECK", "BASH_SOURCE"}
 used = set(re.findall(r'\$\{([A-Za-z_][A-Za-z0-9_]*)[:}\[]', src))
 print(" ".join(sorted(used - defined - env)))
 PY
@@ -312,8 +312,8 @@ VERIFY=pnpm nx affected -t typecheck test lint
 FORMAT_CHECK=pnpm format:check
 CONTEXT_WINDOW=1000000
 WARN_AT_USED=20
-RELAY_AT_USED=30
-CEILING_USED=60
+RELAY_AT_USED=25
+CEILING_USED=28
 ENV
 out="$(bash "$REF/bootstrap.sh" "$BWS" "$REF" 2>&1)"; rc=$?
 check "with facts.env: bootstrap succeeds" "0" "$rc"
@@ -401,24 +401,6 @@ else
   ok "revive does not tell a resumed session to run the suite"
 fi
 [ -x "$BWS/launch.sh" ] && ok "scripts are executable" || no "scripts are executable" "launch.sh not +x"
-
-# MODEL and CONTEXT_WINDOW are one fact: the window follows the model, and a mismatch stops kickoff.
-cp "$BWS/facts.env" "$BWS/facts.env.keep"
-grep -v '^CONTEXT_WINDOW=' "$BWS/facts.env.keep" > "$BWS/facts.env"
-bash "$REF/bootstrap.sh" "$BWS" "$REF" >/dev/null 2>&1
-check "no MODEL and no window: the 1M model" "opus[1m]" "$(cat "$BWS/MODEL")"
-check "no MODEL and no window: a 1M window" "1000000" "$(cat "$BWS/CONTEXT_WINDOW")"
-echo "MODEL=opus" >> "$BWS/facts.env"
-bash "$REF/bootstrap.sh" "$BWS" "$REF" >/dev/null 2>&1
-check "MODEL=opus derives a 200k window" "200000" "$(cat "$BWS/CONTEXT_WINDOW")"
-{ cat "$BWS/facts.env.keep"; echo "MODEL=opus"; } > "$BWS/facts.env"
-out="$(bash "$REF/bootstrap.sh" "$BWS" "$REF" 2>&1)"; rc=$?
-check "a window that disagrees with MODEL fails bootstrap" "1" "$rc"
-{ cat "$BWS/facts.env.keep"; echo "AUTOCOMPACT_PCT=25"; } > "$BWS/facts.env"
-out="$(bash "$REF/bootstrap.sh" "$BWS" "$REF" 2>&1)"; rc=$?
-check "a relay line above the compaction line fails bootstrap" "1" "$rc"
-cp "$BWS/facts.env.keep" "$BWS/facts.env"
-bash "$REF/bootstrap.sh" "$BWS" "$REF" >/dev/null 2>&1
 
 # A missing required fact must stop kickoff, not surface at 3am.
 sed '/^FORMAT_CHECK=/d' "$BWS/facts.env" > "$BWS/facts.env.tmp" && mv "$BWS/facts.env.tmp" "$BWS/facts.env"
@@ -684,6 +666,147 @@ unset MOCK_STATE
 rm -rf "$MWS" "$RWS" "$BWS"
 
 echo
+echo "== model, window and compaction: resolved once, written where every reader looks =="
+# 2026-12-15 review of the 1M pin: bootstrap derived CONTEXT_WINDOW into a one-value file but not
+# into facts.env, so render.sh refused every ticket prompt; the phase chain never pinned a model;
+# and relay 30 / ceiling 60 sat on and above the 30% compaction line. One resolver now answers all
+# of it. Every configuration gets a FRESH workspace, so a stale file from an earlier run cannot
+# make an assertion pass.
+SF="$(mktemp -d)"; SFBIN="$SF/bin"; mkdir -p "$SFBIN" "$SF/wt" "$SF/mock"
+cp "$HERE/mock-claude.sh" "$SFBIN/claude"; chmod +x "$SFBIN/claude"
+code_ws() {   # code_ws [extra facts lines...] -> prints a fresh workspace with a code facts.env
+  local w; w="$(mktemp -d "$SF/ws.XXXXXX")"
+  printf 'REPO=r\nREPO_PATH=%s\nREPO_SLUG=o/r\nSLUG=sf\nUSER=u\nWS=%s\nWORKTREE=%s\nBRANCH=feat/x\nBASE=main\nTOOLCHAIN=none\nVERIFY=true\nFORMAT_CHECK=true\n' \
+    "$SF/wt" "$w" "$SF/wt" > "$w/facts.env"
+  local l; for l in "$@"; do printf '%s\n' "$l" >> "$w/facts.env"; done
+  printf '%s' "$w"
+}
+research_ws() {
+  local w; w="$(mktemp -d "$SF/ws.XXXXXX")"
+  printf 'MODE=research\nSLUG=sfr\nUSER=u\nWS=%s\nWORKTREE=%s/work\nBRANCH=research/sfr\nVERIFY=bash %s/research-check.sh %s\nRESEARCH_TITLE=t\nQUESTION=q\nDECISION=d\nAUDIENCE=a\nSOURCES=Web\nTOTAL=1\n' \
+    "$w" "$w" "$w" "$w" > "$w/facts.env"
+  printf '%s' "$w"
+}
+bs() { bash "$REF/bootstrap.sh" "$1" "$REF" >/dev/null 2>&1; echo $?; }
+val() { tr -d '[:space:]' < "$1/$2" 2>/dev/null; }
+
+W="$(code_ws)"
+check "defaults: a code sprint with no model, window or rungs bootstraps" "0" "$(bs "$W")"
+check "defaults: MODEL" "opus[1m]" "$(val "$W" MODEL)"
+check "defaults: CONTEXT_WINDOW follows the model" "1000000" "$(val "$W" CONTEXT_WINDOW)"
+check "defaults: compaction at 30" "30" "$(val "$W" AUTOCOMPACT_PCT)"
+check "defaults: the rungs 20 / 25 / 28, all below compaction" "20 25 28" \
+  "$(val "$W" WARN_AT_USED) $(val "$W" RELAY_AT_USED) $(val "$W" CEILING_USED)"
+grep -q '^CONTEXT_WINDOW=1000000$' "$W/facts.env" && ok "the derived window is appended to facts.env, where render.sh reads" \
+  || no "the derived window is appended to facts.env, where render.sh reads" "$(cat "$W/facts.env")"
+printf 'TAG=T01\nNN=01\nTICKET_TITLE=t\nGOTCHAS=none\nNEXT_TAG=T02\nCONVENTIONS=AGENTS.md\nTOTAL=2\n' > "$W/vars-T01.env"
+bash "$W/render.sh" "$W" "$W/implementer-prompt.md" "$W/prompt-T01.txt" "$W/vars-T01.env" >/dev/null 2>&1
+check "a ticket prompt renders with the window left out of facts.env" "0" "$?"
+grep -q 'context-used.sh --self 1000000' "$W/prompt-T01.txt" && grep -q '25% used' "$W/prompt-T01.txt" \
+  && ok "and carries the resolved window and relay line" \
+  || no "and carries the resolved window and relay line" "$(grep -n 'context-used\|% used' "$W/prompt-T01.txt" | head -5)"
+lines="$(wc -l < "$W/facts.env" | tr -d ' ')"
+bs "$W" >/dev/null
+check "a second bootstrap appends nothing" "$lines" "$(wc -l < "$W/facts.env" | tr -d ' ')"
+
+W="$(research_ws)"
+check "defaults: a research sprint bootstraps" "0" "$(bs "$W")"
+printf 'TAG=T01\nNN=01\nTICKET_TITLE=t\nGOTCHAS=none\nNEXT_TAG=REVIEW-FINAL\nTOTAL=1\n' > "$W/vars-T01.env"
+bash "$W/render.sh" "$W" "$W/research-ticket-prompt.md" "$W/prompt-T01.txt" "$W/vars-T01.env" >/dev/null 2>&1
+check "a research ticket prompt renders with the window left out" "0" "$?"
+
+W="$(code_ws CONTEXT_WINDOW=200000)"
+check "legacy: only CONTEXT_WINDOW=200000 bootstraps" "0" "$(bs "$W")"
+check "legacy: and means the 200k model" "opus" "$(val "$W" MODEL)"
+W="$(code_ws MODEL=sonnet AUTOCOMPACT_PCT=50 WARN_AT_USED=30 RELAY_AT_USED=40 CEILING_USED=45)"
+check "explicit values that keep the order win" "0" "$(bs "$W")"
+check "explicit: the window follows a 200k model" "200000" "$(val "$W" CONTEXT_WINDOW)"
+check "explicit: every value as given" "sonnet 50 30 40 45" \
+  "$(val "$W" MODEL) $(val "$W" AUTOCOMPACT_PCT) $(val "$W" WARN_AT_USED) $(val "$W" RELAY_AT_USED) $(val "$W" CEILING_USED)"
+W="$(code_ws AUTOCOMPACT_PCT=030)"
+check "a zero-padded percent is accepted" "0" "$(bs "$W")"
+check "and passed on normalized" "30" "$(val "$W" AUTOCOMPACT_PCT)"
+grep -q '^AUTOCOMPACT_PCT=030$' "$W/facts.env" && [ "$(sed -n 's/^AUTOCOMPACT_PCT=//p' "$W/facts.env" | tail -1)" = "30" ] \
+  && ok "the user's line is kept and the normalized value appended after it" \
+  || no "the user's line is kept and the normalized value appended after it" "$(grep AUTOCOMPACT "$W/facts.env")"
+for bad in "MODEL=opus CONTEXT_WINDOW=1000000|a window that disagrees with MODEL" \
+           "AUTOCOMPACT_PCT=3_0|a percent that is not plain digits" \
+           "RELAY_AT_USED=-1|a negative percent" \
+           "AUTOCOMPACT_PCT=0|a compaction line of 0" \
+           "AUTOCOMPACT_PCT=101|a compaction line over 100" \
+           "CEILING_USED=30|a ceiling on the compaction line" \
+           "WARN_AT_USED=26|a warn line above the relay line" \
+           "RELAY_AT_USED=30|a relay line above the default ceiling" \
+           'MODEL=opus"x|a model id with a quote'; do
+  facts="${bad%%|*}"; label="${bad#*|}"
+  # shellcheck disable=SC2086
+  W="$(code_ws $facts)"
+  check "refused: $label" "1" "$(bs "$W")"
+  if grep -q '^# resolved' "$W/facts.env" || [ -f "$W/MODEL" ]; then
+    no "refused: $label leaves facts.env and the workspace untouched" "$(cat "$W/facts.env")"
+  else ok "refused: $label leaves facts.env and the workspace untouched"; fi
+done
+
+# What every session is actually started with: the --settings the mock claude received.
+W="$(code_ws MODEL=sonnet[1m] AUTOCOMPACT_PCT=40)"
+check "a non-default model and percent bootstrap" "0" "$(bs "$W")"
+WANT='{"remoteControlAtStartup":false,"model":"sonnet[1m]","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"40"}}'
+printf 'go\n' > "$W/prompt-T01.txt"
+sfc() { MOCK_STATE="$SF/mock" PATH="$SFBIN:$PATH" "$@"; }
+last_settings() { tail -1 "$SF/mock/settings" 2>/dev/null | cut -d' ' -f2-; }
+sfc bash "$W/launch.sh" "$W" T01 >/dev/null 2>&1
+check "launch: the session starts on the pinned model and compaction line" "$WANT" "$(last_settings)"
+check "agents.sh settings prints the same JSON for launches no script makes" "$WANT" "$(bash "$W/agents.sh" settings)"
+printf '[]' > "$SF/mock/agents.json"; printf 'OLD-SID\n' > "$W/state/T01.session"
+sfc bash "$W/revive.sh" "$W" T01 api-error >/dev/null 2>&1
+case "$(tail -1 "$SF/mock/launches" 2>/dev/null)" in
+  *" OLD-SID "*) check "resume: the resumed session keeps the pinned settings" "$WANT" "$(last_settings)" ;;
+  *) no "resume: the resumed session keeps the pinned settings" "no resume launch: $(tail -1 "$SF/mock/launches" 2>/dev/null)" ;;
+esac
+printf '[]' > "$SF/mock/agents.json"
+printf 'resume api-error OLD-SID X - at=%s\nresume api-error OLD-SID Y - at=%s\n' "$(date +%s)" "$(date +%s)" >> "$W/state/T01.revivals"
+printf 'GONE-SID\n' > "$W/state/T01.session"; n0="$(wc -l < "$SF/mock/launches" | tr -d ' ')"
+sfc bash "$W/revive.sh" "$W" T01 api-error >/dev/null 2>&1
+case "$(tail -1 "$SF/mock/launches" 2>/dev/null)" in
+  *" none "*) [ "$(wc -l < "$SF/mock/launches" | tr -d ' ')" -gt "$n0" ] \
+                && check "restart: the fresh session keeps the pinned settings" "$WANT" "$(last_settings)" \
+                || no "restart: the fresh session keeps the pinned settings" "no new launch" ;;
+  *) no "restart: the fresh session keeps the pinned settings" "no restart launch: $(tail -1 "$SF/mock/launches" 2>/dev/null)" ;;
+esac
+
+P="$SF/phases"
+check "phase chain: init takes the model and compaction line" "0" \
+  "$(sfc bash "$REF/phase-chain.sh" init "$P" "$REF" sfp MODEL=sonnet[1m] AUTOCOMPACT_PCT=40 >/dev/null 2>&1; echo $?)"
+check "phase chain: the window follows the model" "1000000" "$(val "$P" CONTEXT_WINDOW)"
+sfc bash "$P/phase-chain.sh" add "$P" CONDUCTOR "$SF/wt" >/dev/null 2>&1
+printf 'conduct\n' > "$P/prompt-CONDUCTOR.txt"
+sfc bash "$P/launch.sh" "$P" CONDUCTOR >/dev/null 2>&1
+check "phase chain: a conductor starts on the pinned settings" "$WANT" "$(last_settings)"
+check "phase chain: its relay prints the same settings" "$WANT" "$(bash "$P/agents.sh" settings)"
+P2="$SF/phases-default"; sfc bash "$REF/phase-chain.sh" init "$P2" "$REF" sfp >/dev/null 2>&1
+check "phase chain: no arguments pins the sprint defaults" "opus[1m] 1000000 30" \
+  "$(val "$P2" MODEL) $(val "$P2" CONTEXT_WINDOW) $(val "$P2" AUTOCOMPACT_PCT)"
+P3="$SF/phases-legacy"; sfc bash "$REF/phase-chain.sh" init "$P3" "$REF" sfp 200000 >/dev/null 2>&1
+check "phase chain: the legacy bare window still works and means the 200k model" "opus 200000" \
+  "$(val "$P3" MODEL) $(val "$P3" CONTEXT_WINDOW)"
+check "phase chain: a malformed percent is refused" "1" \
+  "$(sfc bash "$REF/phase-chain.sh" init "$SF/phases-bad" "$REF" sfp AUTOCOMPACT_PCT=x >/dev/null 2>&1; echo $?)"
+check "phase chain: an unknown argument is refused" "1" \
+  "$(sfc bash "$REF/phase-chain.sh" init "$SF/phases-bad2" "$REF" sfp bogus >/dev/null 2>&1; echo $?)"
+
+# A workspace bootstrapped before MODEL existed keeps the settings it was built with, and sourcing
+# its agents.sh succeeds under `set -e`, which a bare failing `cat` used to break.
+L="$SF/legacy"; mkdir -p "$L/state"
+cp "$REF/agents.sh" "$REF/repos.sh" "$REF/launch.sh" "$L/"
+printf '%s\n' "$SF/wt" > "$L/WORKTREE"; printf 'sfl\n' > "$L/SLUG"; printf 'auto\n' > "$L/PERMISSION_MODE"
+printf 'go\n' > "$L/prompt-T01.txt"
+check "legacy workspace: agents.sh sources under bash -eu" "0" \
+  "$(WS="$L" bash -euc '. "$WS/agents.sh"' >/dev/null 2>&1; echo $?)"
+sfc bash "$L/launch.sh" "$L" T01 >/dev/null 2>&1
+check "legacy workspace: a launch keeps Remote Control off and nothing else" '{"remoteControlAtStartup":false}' "$(last_settings)"
+rm -rf "$SF"
+
+echo
 echo "== research mode: bootstrap builds a local repo, no PR, and its own fact set =="
 QWS="$(mktemp -d)"
 research_facts() {
@@ -703,8 +826,8 @@ SOURCES=Web (WebSearch, WebFetch); Slack; Google Drive
 TOTAL=3
 CONTEXT_WINDOW=200000
 WARN_AT_USED=20
-RELAY_AT_USED=30
-CEILING_USED=60
+RELAY_AT_USED=25
+CEILING_USED=28
 ENV
 }
 drop_fact() { grep -v "^$1=" "$QWS/facts.env" > "$QWS/facts.env.tmp"; mv "$QWS/facts.env.tmp" "$QWS/facts.env"; }
@@ -939,8 +1062,8 @@ grep -q 'os.setsid()' "$REF/runner.sh" && grep -q 'runner.sh" start' "$REF/phase
   || no "the runner is detached into its own session, so no conductor's death takes it down" "no setsid"
 [ -x "$P/runner.sh" ] && ok "init copies runner.sh, which the phase runner starts through" \
   || no "init copies runner.sh, which the phase runner starts through" "absent from $P"
-[ ! -f "$P/CONTEXT_WINDOW" ] && ok "init without a window writes none (watch.sh keeps its default)" \
-  || no "init without a window writes none (watch.sh keeps its default)" "$(cat "$P/CONTEXT_WINDOW")"
+check "init without a window pins the default model's, so no conductor is measured against 200k by accident" \
+  "1000000" "$(cat "$P/CONTEXT_WINDOW" 2>/dev/null)"
 P2="$PCW/phases-1m"
 PC init "$P2" "$REF" pslug 1000000 >/dev/null
 check "init with a window pins it, so a 1M conductor is not read as 90% full" "1000000" \
@@ -1477,9 +1600,23 @@ for f in "$SK" "$REF/research-mode.md" "$NMD/references/build-prompt.md" \
   label="$(basename "$(cd "$(dirname "$f")" && pwd)")/$(basename "$f")"
   grep -q 'runner.sh follow' "$f" && ok "$label arms the follower" || no "$label arms the follower" "no runner.sh follow"
 done
-grep -q 'phase-chain.sh init <WS>/phases <NS>/references <SLUG> <CONTEXT_WINDOW>' "$NMD/SKILL.md" \
-  && ok "night-marathon passes the context window to the phase chain" \
-  || no "night-marathon passes the context window to the phase chain" "init has no window"
+grep -q 'phase-chain.sh init <WS>/phases <NS>/references <SLUG> MODEL=<MODEL> AUTOCOMPACT_PCT=<AUTOCOMPACT_PCT>' "$NMD/SKILL.md" \
+  && ok "night-marathon passes the model and compaction line to the phase chain" \
+  || no "night-marathon passes the model and compaction line to the phase chain" "init has no MODEL"
+# A conductor relays through /next-prompt, which launched a bare `claude --bg`: every relay doc now
+# hands it the workspace's settings, and next-prompt passes them through.
+for f in "$HERE/../SKILL.md" "$REF/plan-template.md" "$NMD/references/conductor-prompt.md" \
+         "$NMD/references/build-prompt.md" "$HERE/../../product-research/references/conductor-prompt.md"; do
+  label="$(basename "$(cd "$(dirname "$f")" && pwd)")/$(basename "$f")"
+  grep -q 'agents.sh settings' "$f" && grep -q -- '--settings' "$f" \
+    && ok "$label relays its conductor with the workspace settings" \
+    || no "$label relays its conductor with the workspace settings" "no agents.sh settings / --settings"
+done
+grep -q -- "--settings '<JSON>'" "$HERE/../../next-prompt/SKILL.md" \
+  && ok "next-prompt passes a --settings JSON through" || no "next-prompt passes a --settings JSON through" "absent"
+grep -q 'agents.sh settings' "$HERE/../../product-research/SKILL.md" \
+  && ok "product-research launches its first conductor with the workspace settings" \
+  || no "product-research launches its first conductor with the workspace settings" "absent"
 grep -q 'phase-chain.sh waiting <WS>/phases CONDUCTOR on' "$NMD/references/conductor-prompt.md" \
   && ok "the review gate marks its wait on a person" \
   || no "the review gate marks its wait on a person" "no waiting-on-user marker"
@@ -1656,7 +1793,7 @@ VERIFY=pnpm test
 FORMAT_CHECK=pnpm format:check
 CONTEXT_WINDOW=1000000
 WARN_AT_USED=20
-RELAY_AT_USED=30
+RELAY_AT_USED=25
 ENV
 printf 'TAG=CI\n' > "$CR/vars-CI.env"
 bash "$REF/render.sh" "$CR" "$REF/ci-prompt.md" "$CR/prompt-CI.txt" "$CR/vars-CI.env" >/dev/null 2>&1
@@ -1800,8 +1937,8 @@ AUDIENCE=a
 SOURCES=Web
 CONTEXT_WINDOW=200000
 WARN_AT_USED=20
-RELAY_AT_USED=30
-CEILING_USED=60
+RELAY_AT_USED=25
+CEILING_USED=28
 ENV
 trusted() {   # trusted <config> <dir> -> True | False
   python3 - "$1" "$2" <<'PY'
@@ -1886,7 +2023,7 @@ VERIFY=pnpm test
 FORMAT_CHECK=pnpm format:check
 CONTEXT_WINDOW=1000000
 WARN_AT_USED=20
-RELAY_AT_USED=30
+RELAY_AT_USED=25
 ENV
 printf 'TAG=RETRO\n' > "$RR/vars-RETRO.env"
 bash "$REF/render.sh" "$RR" "$REF/retro-prompt.md" "$RR/prompt-RETRO.txt" "$RR/vars-RETRO.env" >/dev/null 2>&1

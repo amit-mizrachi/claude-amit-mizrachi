@@ -1,7 +1,7 @@
 ---
 name: next-prompt
 description: Generate a continuation prompt for the next task and launch it as a new background agent (visible in the Claude Code Agents screen). Use when the user wants to hand off work to a fresh session, is running low on context, or wants to capture what to do next.
-argument-hint: [optional task description]
+argument-hint: [optional task description] [--settings '<JSON>']
 allowed-tools: Read, Grep, Glob, Bash
 ---
 
@@ -44,6 +44,16 @@ background agent** so it shows up in the Claude Code Agents screen (not the clip
    ```
    `--bg` starts the session as a background agent and returns immediately; it appears in
    the Agents screen (manage/list with `claude agents`).
+
+   **Session settings, only when the arguments carry them.** When the arguments include
+   `--settings '<JSON>'` (a night-sprint, night-marathon or product-research conductor relaying
+   itself passes its workspace's settings: the pinned model and compaction line), pass that JSON
+   through unchanged, as one argument, so the successor runs on what the session it replaces ran
+   on:
+   ```bash
+   cd "<repo absolute path>" && claude --bg --settings '<JSON>' "$(cat "$f")"
+   ```
+   With no `--settings` in the arguments, launch exactly as above and add nothing.
 3. Confirm: "Launched in a new background agent — open the Agents screen (or run
    `claude agents`) to jump into it."
 

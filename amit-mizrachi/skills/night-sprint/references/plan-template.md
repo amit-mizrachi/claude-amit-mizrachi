@@ -21,8 +21,8 @@
 | Permission mode | `<auto - the default; only something else if the user asked for it>` |
 | Model / context window | `<MODEL, e.g. opus[1m]>` / `<1000000 | 200000>` - every session starts on this model (`--settings`), and the window is pinned because it cannot be read off a transcript. Compaction at `<AUTOCOMPACT_PCT>`% |
 | Warn at | `<20>`% of the window USED - the session is nudged to start nothing new |
-| Relay at | `<30>`% of the window USED - the session hands its tag to a fresh one |
-| Ceiling | `<60>`% used - the relay is held until a session has produced work, but never past this |
+| Relay at | `<25>`% of the window USED - the session hands its tag to a fresh one, below the compaction line so it still holds what the handoff writes down |
+| Ceiling | `<28>`% used - the relay is held until a session has produced work, but never past this; it sits below `<AUTOCOMPACT_PCT>`%, where compaction is only the backstop |
 | Review cadence | `<final only | checkpoints after T<NN>, T<NN>, plus final>` - and why. Each review is a FIND step and a FIX step |
 | Reviewers | the roster in `<WS>/REVIEWERS.md`: `<R1 engine/model/effort/skill, R2 ...>`, from `<the source line and file, or "default">`. Default: one `deep-review` on Opus at high effort. Every row runs at once in each FIND step, fed the scope's tickets verbatim. No lanes, no squad, no fallback |
 | Test session | `<walk | none | evals | custom: <cmd>>` - `walk` unless the invocation or a `night-sprint test:` line says otherwise |
@@ -228,6 +228,11 @@ minus the reading, which is how a ticket loops all night without being built. Pa
 `<CEILING_USED>`% used that second guard expires: hand off anyway and say in the continuation
 prompt that the ticket was bigger than the plan thought.
 
+Claude Code compacts every sprint session at `<AUTOCOMPACT_PCT>`% used. Both rungs and the ceiling
+sit below that line on purpose: compaction is only the backstop for a session that missed its
+check, and a session that compacts before it hands off has lost the reasoning its continuation
+prompt was meant to carry.
+
 The conductor does not drive any of this. `watch.sh` reads the same number only to raise
 `OVERDUE` when a session is far past its own line and still has not handed off - a report for the
 morning, not a lever. Nothing external interrupts a working session.
@@ -300,5 +305,7 @@ only on sessions that are already gone and on tags that never started.
 It holds itself to the same two rungs as everyone else, measured with
 `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` at every event it does receive: at
 `<WARN_AT_USED>`% used it stops taking on anything beyond watching, and at `<RELAY_AT_USED>`%
-used it flushes `LOG.md` and `/next-prompt`s a fresh conductor. Never merges and never
+used it flushes `LOG.md` and `/next-prompt`s a fresh conductor, passing
+`--settings` the JSON `bash <WS>/agents.sh settings` prints so the successor runs on the sprint's
+model and compaction line. Never merges and never
 deploys - those are <USER>'s.

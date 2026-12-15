@@ -38,8 +38,12 @@ so `shapes` beside `shapes-internal` would read as one tag.
 
     MULTI_REPO=1
     REPOS=<key> <key> ...          # the FIRST is home to the tags with no repo: TEST, FIX-TEST
-    SLUG, USER, WS, CONTEXT_WINDOW, WARN_AT_USED, RELAY_AT_USED, CEILING_USED,
-    BLITZ, MAX_PARALLEL, PERMISSION_MODE
+    SLUG, USER, WS, MODEL, AUTOCOMPACT_PCT, CONTEXT_WINDOW, WARN_AT_USED, RELAY_AT_USED,
+    CEILING_USED, BLITZ, MAX_PARALLEL, PERMISSION_MODE
+
+`MODEL` and the context lines are sprint-wide, resolved by `session-facts.py` exactly as in a
+single-repo sprint: leave them out for `opus[1m]`, its 1M window, compaction at 30% and the rungs
+20 / 25 / 28.
 
 `repos/<key>.env`, one per key, carries what a single-repo `facts.env` carries per repo:
 

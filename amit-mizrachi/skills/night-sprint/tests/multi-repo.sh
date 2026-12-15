@@ -40,6 +40,10 @@ case "$*" in
   "pr checks 7 --required") [ -f "$GH_STATE/no-required" ] && { echo "no required checks reported on the 'feat/x' branch"; exit 1; }
                             echo "lint pass"; exit 0 ;;
   "pr checks 7") echo "lint pass"; exit 0 ;;
+  # accept.sh asks whether CI started on the head (`length`) and whether a run is still open
+  # (`select(...) | length`): one run, finished.
+  "run list"*select*) echo 0 ;;
+  "run list"*) echo 1 ;;
   *) exit 0 ;;
 esac
 GH
@@ -79,8 +83,8 @@ USER=u
 WS=$1
 CONTEXT_WINDOW=200000
 WARN_AT_USED=20
-RELAY_AT_USED=30
-CEILING_USED=60
+RELAY_AT_USED=25
+CEILING_USED=28
 BLITZ=${2:-0}
 ENV
   repo_env "$1" alpha; repo_env "$1" beta
@@ -117,6 +121,19 @@ grep -q 'accept.sh .* 540 "[$]PWD" beta$' "$W/prompt-CI-beta.txt" && ok "a repo'
   || no "a repo's CI ticket checks its own repo's PR, from its own tree" "$(grep -n accept.sh "$W/prompt-CI-beta.txt")"
 grep -q "pwd    # $T/beta-wt-CI-beta\$" "$W/prompt-CI-beta.txt" && ok "and works in a tree beside its repo's" \
   || no "and works in a tree beside its repo's" "$(grep -n 'pwd' "$W/prompt-CI-beta.txt")"
+
+# With no model, window or rungs in facts.env the resolver fills them, and a ticket prompt still
+# renders: the derived window used to reach only a one-value file render.sh never reads.
+W="$T/ws-defaults"; multi_ws "$W"
+grep -v -e '^CONTEXT_WINDOW=' -e '^WARN_AT_USED=' -e '^RELAY_AT_USED=' -e '^CEILING_USED=' "$W/facts.env" > "$W/facts.trim"
+cp "$W/facts.trim" "$W/facts.env"
+out="$(bash "$REF/bootstrap.sh" "$W" "$REF" 2>&1)"; check "a multi-repo workspace with the window left out bootstraps" "0" "$?"
+check "and pins the 1M model and window" "opus[1m] 1000000" "$(cat "$W/MODEL" 2>/dev/null) $(cat "$W/CONTEXT_WINDOW" 2>/dev/null)"
+printf 'TAG=T02\nNN=02\nTICKET_TITLE=t\nGOTCHAS=none\nNEXT_TAG=T03\nCONVENTIONS=AGENTS.md\nTOTAL=3\n' > "$W/vars-T02.env"
+bash "$W/render.sh" "$W" "$W/implementer-prompt.md" "$W/prompt-T02.txt" "$W/repos/beta.env" "$W/vars-T02.env" >/dev/null 2>&1
+check "a ticket prompt renders with the window left out" "0" "$?"
+grep -q 'context-used.sh --self 1000000' "$W/prompt-T02.txt" && ok "and measures against the resolved window" \
+  || no "and measures against the resolved window" "$(grep -n 'context-used' "$W/prompt-T02.txt" | head -2)"
 
 echo "== bootstrap.sh refuses a half-described multi-repo sprint =="
 refuse() {   # refuse <name> <word in the error> <edit command run in the ws>

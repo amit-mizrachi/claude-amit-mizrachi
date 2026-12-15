@@ -102,9 +102,9 @@ Do not show it for approval. Go straight to step 4; the brief goes into the repo
    | `DECISION` | `Which plan to build for <feature>` |
    | `AUDIENCE` | `<user's first name>, who picks the plan` |
    | `SOURCES` | `The repo snapshot at <WS>/repo (read only; cite as repo:<path>:<line> @<REPO_SHA>); Web (WebSearch, WebFetch); <each extra connector>` |
-   | `CONTEXT_WINDOW` | `1000000` if your model id ends in `[1m]`, else `200000` |
+   | `MODEL` | `opus[1m]`, whatever model you run on yourself, unless the invocation names another |
 
-   plus `PERMISSION_MODE=auto`, `WARN_AT_USED=20`, `RELAY_AT_USED=30`, `CEILING_USED=60`, `SLUG`, `USER`, `WS` - and these night-marathon keys:
+   plus `PERMISSION_MODE=auto`, `SLUG`, `USER`, `WS` - and these night-marathon keys:
 
        FEATURE=<one-line feature description>
        MARATHON_MODE=<autonomous|review>
@@ -121,10 +121,14 @@ Do not show it for approval. Go straight to step 4; the brief goes into the repo
        NS_DIR=<NS>
        NM_DIR=<NM>
 
-   Leave out `TOTAL`; the conductor adds it once the tickets exist.
+   Leave out `TOTAL`; the conductor adds it once the tickets exist. Leave out `CONTEXT_WINDOW`, `AUTOCOMPACT_PCT` and the rungs too, then resolve them before rendering anything:
+
+       python3 <NS>/references/session-facts.py <WS>/facts.env
+
+   It appends the window that matches `MODEL`, compaction at 30% and the rungs `WARN_AT_USED=20`, `RELAY_AT_USED=25`, `CEILING_USED=28` to `facts.env`, and refuses a set that cannot work. Read `MODEL` and `AUTOCOMPACT_PCT` back from its output for the next step.
 3. **Set up the phase chain** - one runner over the whole run. Each conductor of the run is a phase: the research conductor, then the build. The runner launches each phase when the one before it writes `DONE`, and it classifies and resumes any conductor that dies, the way night-sprint's runner does for tickets. It lives in `<WS>/phases/`, **not** `<WS>/state/`, where the research sprint's runner treats every `.session` file as a ticket.
 
-       bash <NS>/references/phase-chain.sh init <WS>/phases <NS>/references <SLUG> <CONTEXT_WINDOW>
+       bash <NS>/references/phase-chain.sh init <WS>/phases <NS>/references <SLUG> MODEL=<MODEL> AUTOCOMPACT_PCT=<AUTOCOMPACT_PCT>
        bash <NS>/references/phase-chain.sh add  <WS>/phases CONDUCTOR <WS> BUILD
        bash <NS>/references/phase-chain.sh add  <WS>/phases BUILD <REPO_PATH>
 

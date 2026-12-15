@@ -60,7 +60,8 @@ Measure with `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>`. The number cou
 
 Two exceptions: one step from done, finish. No findings file written yet, do not hand off -
 until `<CEILING_USED>`% used, when you hand off anyway and say the question was bigger than
-planned.
+planned. Every line sits below `<AUTOCOMPACT_PCT>`% used, where Claude Code compacts the session:
+compaction is the backstop, and a session that compacts first loses what its handoff should carry.
 
 At `<RELAY_AT_USED>`% used, the session:
 
