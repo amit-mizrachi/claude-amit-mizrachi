@@ -152,7 +152,7 @@ Leave your `.next` EMPTY: the blocking chain ends with you, and the runner start
 
 Measure, do not estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up.
 
-Check it every few fixes. At <WARN_AT_USED>% used, start nothing new: finish the fix you are on, open no fresh line of investigation, read no further than the current item needs. At <RELAY_AT_USED>% used, hand off per the CONTEXT RELAY section of <WS>/PLAN.md. Your continuation prompt must carry THE FULL MANIFEST WITH YOUR VERDICT ON EACH ITEM - fixed (and the sha), rejected (and why), deferred, or still to do - so your successor works only the remainder. Replying to external threads as you go rather than in a batch at the end is what makes that record durable.
+Check it every few fixes. At <WARN_AT_USED>% used, narrow: keep working the manifest one item at a time, each item read no further than it needs, and open no fresh line of investigation; <WARN_AT_USED>% is a narrowing line, so the items left are yours to fix. At <RELAY_AT_USED>% used, hand off per the CONTEXT RELAY section of <WS>/PLAN.md. Your continuation prompt must carry THE FULL MANIFEST WITH YOUR VERDICT ON EACH ITEM - fixed (and the sha), rejected (and why), deferred, or still to do - so your successor works only the remainder. Replying to external threads as you go rather than in a batch at the end is what makes that record durable.
 
 Several sessions for one fix pass is fine. A pass that dies holding un-recorded verdicts is not.
 

@@ -68,7 +68,7 @@ Merge, deploy, force-push, `--no-verify`, put the PR back into draft, reply to r
 
 ## CONTEXT
 
-Measure, do not estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up. Check it after each failing log you read and after each fix. At <WARN_AT_USED>% used, start nothing new: finish the fix you are on. At <RELAY_AT_USED>% used, hand off per the CONTEXT RELAY section of <WS>/PLAN.md; your continuation prompt must name every fix you pushed (sha + lane), the lanes still red with their cause, and how many repair passes are spent, so your successor does not re-read logs you already read. Your successor works in your tree and is async too; the relay carries both on by itself.
+Measure, do not estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up. Check it after each failing log you read and after each fix. At <WARN_AT_USED>% used, narrow: keep fixing the red lanes one at a time and read only the log the current lane needs; the lanes left are yours to fix. At <RELAY_AT_USED>% used, hand off per the CONTEXT RELAY section of <WS>/PLAN.md; your continuation prompt must name every fix you pushed (sha + lane), the lanes still red with their cause, and how many repair passes are spent, so your successor does not re-read logs you already read. Your successor works in your tree and is async too; the relay carries both on by itself.
 
 ## WHEN DONE - in this order
 
