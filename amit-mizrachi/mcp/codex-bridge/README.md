@@ -65,6 +65,7 @@ the same tools twice: `claude mcp remove codex-bridge --scope user`.
 `codex_advise` works like Claude Code's built-in advisor, with Codex as the reviewer. Claude calls
 it on its own before committing to an approach, when stuck, and before declaring work done. You can
 also just say "get Codex's advice on this".
+A SessionStart hook (`hooks/codex-advise-reminder.sh`) tells Claude when to call it.
 
 - **It sends your conversation to OpenAI**: your messages, Claude's replies, and tool calls with
   their output, which can include database rows, mail or chat that Claude read. Known secret formats
