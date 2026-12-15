@@ -119,6 +119,8 @@ Before you boot anything, look for a stack that already serves this code: `bash 
 
 A full reboot is the last resort: only when the health URL still fails after steps 1-3 and three minutes of retries. Never stop a healthy stack to "start clean", and never because a ticket says "restart" - the ticket was written before anyone knew the stack was up. Say in your summary what you reused, what you pulled and what you restarted. On 2026-11-19 a verify ticket killed a healthy stack and rebuilt it twice for io-client changes Vite would have hot-reloaded: about 20 minutes of boots, and the machine's load went to 80-110 for the measurements that followed.
 
+**THE PR BODY SECTIONS YOUR TICKET NAMES ARE YOURS TO WRITE.** When your ticket or its prompt names a PR body section (a validation guide, `## Query performance`, a permissions note, release or manual steps), write it into the sprint PR itself before your status: `gh pr view <BRANCH> --json body -q .body` to a file, add or update your sections and keep every other one, then `gh pr edit <BRANCH> --body-file <file>`. When the repo's CI checks the body (a required section, a classification word), run that check on your draft locally the way its doc says. A guide written only under <WS>/state/ is a copy the reviewer and CI never read. No PR yet: put the sections in your summary and say so. On 2026-12-15 T02 wrote its guide to state/T02.pr-guide.md, the PR body kept only the business why, and REVIEW-FINAL raised it as the night's one MEDIUM finding, a fix round before CI's query-performance gate would have read it.
+
 ## Found something real that is not your ticket?
 
 Do not fix it and do not leave it unsaid. One line:
