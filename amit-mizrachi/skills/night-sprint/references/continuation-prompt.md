@@ -6,6 +6,7 @@ You are tag <CONT_TAG>. You are NOT starting a new ticket. Ticket <NN> is alread
 
 Repo: <REPO_PATH> (<REPO_SLUG>). Toolchain: <TOOLCHAIN>.
 Workspace: <WS>. Predecessor: <PREV_TAG>.
+A TICKET THAT DRIVES THE DEV ENV (starts or uses a cloud box or a local stack, or runs an eval on one) reads <WS>/dev-env.md before its first call to it: it holds that env's traps (long commands in the background, what to seed, what an eval there cannot measure).
 
 {{^BLITZ}}
 WORK HERE - DO NOT CREATE A WORKTREE OR BRANCH:
