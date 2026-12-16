@@ -42,6 +42,10 @@ https://api-dev.shapes.services/mcp` if it is missing, then `/mcp` > cloud-boxes
    message, while the user may still be there: "Refresh <profile> now: it expires <time | at an
    unknown time>; walk-capture, the local-stack fallback and local evals need it." One night it
    expired 54 minutes after kickoff, and the walk video, the fallback and two eval runs were lost.
+   Log the result in LOG.md `Decided without asking` as `<profile> expires <time>` or `<profile>
+   expiry unknown, refresh asked in the kickoff message`, never as `valid`: an answering
+   `get-caller-identity` says nothing about the morning. On 2026-12-15 the log said `valid` with no
+   `expiration` saved, the profile expired 1.5 hours in, and the eval ticket waited 5 hours.
 
 ## Start it, or reuse it
 
