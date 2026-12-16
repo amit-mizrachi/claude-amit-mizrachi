@@ -147,7 +147,11 @@ Decide that deliberately rather than discovering it in the morning.
      what it does not cover. A `local-stack` preflight is where you find the boot command and the
      stacks already up (`dev-envs/local-stack.md`); no ticket you write says "restart the stack" or
      "rebuild the env". Write the golden path so each step names what a human should see: the
-     tester records it. A step that needs a person's hand (a tap in a chat client, an approval
+     tester records it. A step that reads a hop the sprint does not change (another service's
+     spans, a page this branch never touches) is backed by evidence from the sprint's own dev env:
+     evidence from a cloud box, an eval stack or production goes in as a plan risk until a
+     prototype ticket shows it in the dev env (2026-12-16: steps 3-4 FAILED because the laptop
+     stack drops mcp-py spans that the research had seen on another stack). A step that needs a person's hand (a tap in a chat client, an approval
      press) names the agent path that stands in for it, such as a signed synthetic request, and the
      session takes that path at once: the user is asleep.
    - **Plan artifact.** When the sprint was planned in a published artifact (night-marathon's plan
