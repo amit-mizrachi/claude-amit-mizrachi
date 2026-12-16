@@ -123,6 +123,15 @@ code finding.
   draw there (io-client closes the guided walk and the Take me there card below 900px). Before you
   mark a missing desktop control FAIL, widen the page and look again:
   `["eval", "Object.defineProperty(window,'innerWidth',{configurable:true,get:()=>1440}); window.dispatchEvent(new Event('resize'))"]`.
+  An app panel (Surveys at `/apps/<n>`) can stay blank even after that; walk it with
+  `walk-capture.sh` (a 1440px window) instead of a third retry.
+- **The box signs you in as `super-admin@shapes.co` by itself.** A `["login", ...]` step in
+  `walk-capture` then fails (the app leaves `/login` on its own). To act as another role, use the
+  `Role:` control in the top bar; say in TEST-REPORT.md which role each step ran as.
+- **Promo popups come back on every load** ("Meet Vibe Views", "Shapes wherever your people are",
+  "Verify your time zone", "Say hi to the new Shapes AI"), and their X can close the app panel too.
+  Start a walk with `["open","/home"],["wait","6000"]`, then `["hide","<popup phrase>"]` before a shot
+  and `jsclick` for a control the overlay covers.
 - **Record** with `bash <WS>/walk-capture.sh https://<id>-dev.shapes.services ...` (the RECORDING section
   of your prompt).
 - **A box command that may run over a minute goes in the background:** `cloud_box_exec` with
