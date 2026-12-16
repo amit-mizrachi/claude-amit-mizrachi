@@ -46,6 +46,12 @@ Give each ticket its **blocking edges**: the other tickets that must complete be
 - **No cycles.** If A needs B and B needs A, they are one ticket, or a third ticket holds what both need.
 - **Several repos: one repo per ticket.** When the work spans repos, every ticket changes exactly one, named on its `**Repo:**` line, and night-sprint ends with one PR per repo. A slice that needs a change on both sides of a repo boundary is two tickets: the provider side (the API, schema or event) first, and the consumer side blocked by it.
 
+**Acceptance criteria carry the repo's own rules.** Read each one as the builder will run it:
+
+- **A tree's checklist goes in whole.** A ticket that adds a thing a tree's `AGENTS.md` sets rules for (a new MCP server, a new adapter, a new package) lists each of those rules as its own criterion, with the `AGENTS.md` path. A summary drops the ones the reviewer then finds.
+- **Removing a shared field is two deploys.** When one service stops sending a field, route or credential that another, separately deployed service still reads, the reader stops first, and the removal is a later ticket blocked by the reader's deploy. "Blocked by" names a deploy, not only a merge, when the ticket needs that code live (a route, an Access door, a credential).
+- **A "verify in the app" criterion names the path that fires it.** Write the screen and the action that send the call (My Tasks -> Complete Survey). When you did not see it fire, say so on the criterion, so the builder checks it first instead of trusting it.
+
 **Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand-contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify ticket; green is promised only there.
 
 ### 4. Quiz the user
