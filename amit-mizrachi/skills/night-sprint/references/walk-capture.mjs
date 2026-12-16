@@ -47,11 +47,19 @@ const context = await browser.newContext({
   viewport: VIEWPORT,
   recordVideo: { dir: join(out, "video-raw"), size: VIEWPORT },
 });
-// The Access headers go only to the box host, never to any other origin the page loads.
+// The Access headers go only to the box's own hosts, never to any other origin the page loads.
+// A box serves MCP App views from a sibling host (`<id>-mcpapps-dev.<parent>` beside the app's
+// `<id>-dev.<parent>`); without the headers there every web MCP App view draws "This app could not
+// open here" in the recording (2026-12-16, TESTc2).
+const boxLabel = host.split(".")[0];
+const boxParent = host.slice(boxLabel.length);
+const boxPrefix = `${boxLabel.split("-")[0]}-`;
+const isBoxHost = (h) =>
+  h === host || (h.endsWith(boxParent) && h.split(".")[0].startsWith(boxPrefix));
 if (accessId && accessSecret)
   await context.route("**/*", (route) => {
     const request = route.request();
-    if (new URL(request.url()).host !== host) return route.continue();
+    if (!isBoxHost(new URL(request.url()).host)) return route.continue();
     return route.continue({
       headers: {
         ...request.headers(),
