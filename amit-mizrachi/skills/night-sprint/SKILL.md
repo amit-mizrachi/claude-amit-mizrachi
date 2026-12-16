@@ -199,6 +199,9 @@ Decide that deliberately rather than discovering it in the morning.
    `--max-warnings=0` reads every file the config ignores as red. A gate that installs
    dependencies ends with `git diff --exit-code` on the lockfile: one night's filtered
    `pnpm install --frozen-lockfile` left `pnpm-lock.yaml` modified, one `git add -A` from shipping.
+   Pin every cached typecheck with the build tool's cache bypass (`--skip-nx-cache` on Nx): one
+   night's Nx cache answered green for `dreamteam-io-server:typecheck` over edited source twice, and
+   the TS2698 it hid came back from CI as a red lane.
 
    **`CONTEXT_WINDOW`** is `200000` normally and `1000000` on a 1M model. It cannot be inferred
    later - a 1M model records the same name in the transcript as the 200k one - and getting it
