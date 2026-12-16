@@ -143,6 +143,25 @@ code finding.
 - `cloud_box_exec` runs a shell command in the box (targeted tests, `psql` on the box's own database, a
   seed). `cloud_box_logs` is the app's preview log.
 
+### Evals on a box
+
+Facts from one night of eval runs on boxes (2026-12-16, five sessions on one eval ticket):
+
+- **Seed:** when `cloud_box_start` with `features: ["evals"]` fails at once with
+  `seed_door_unconfigured` (the seed door answers 503), take a seed from eval-ops
+  `get_seed_archive_handle` and start again with `evals_seed_url`, its sha256 and version.
+- **A full bench can kill the box.** Two of three full `shapes_agent` runs (300+ cases) OOM-killed
+  the box's io-server; it does not restart, and every later case ends `target_unreachable:http_502`.
+  Run the bench in slices of about 60 cases (runs of 62, 38 and 28 ended clean), and read `dmesg`
+  for an OOM kill before you read no-verdict cases as a regression.
+- **Targeted turns first.** Run a hand-driven turn before the bench on that box: the baseline turn
+  that waited for the bench found io-server dead and never ran.
+- **What a box cannot measure:** per-model tokens and cost (`cost_harvest: no_spans`), Gen UI form
+  and card cases and about 40% of the bench (`not_runnable`, tools missing on a box), and any
+  provider other than the DUT agent's own. An acceptance criterion that needs one of these is unmet
+  by design: write it as unmet in the ticket and the PR body when the ticket starts, and spend no
+  run on it.
+
 ## Leave it up
 
 Never call `cloud_box_stop`. At the end, set the longest idle timer: `cloud_box_rename` with `id` and
