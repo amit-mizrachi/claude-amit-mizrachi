@@ -202,6 +202,9 @@ Decide that deliberately rather than discovering it in the morning.
    Pin every cached typecheck with the build tool's cache bypass (`--skip-nx-cache` on Nx): one
    night's Nx cache answered green for `dreamteam-io-server:typecheck` over edited source twice, and
    the TS2698 it hid came back from CI as a red lane.
+   Call each tool by its `node_modules/.bin/<tool>` path, not `pnpm exec`: a stack, snapshot or
+   retro tree shares the sprint's `node_modules` through a symlink, and pnpm 11 refuses to run
+   there (`confirmModulesPurge`). One night's gate went red on T17's stack tree for no code reason.
 
    **`CONTEXT_WINDOW`** is `200000` normally and `1000000` on a 1M model. It cannot be inferred
    later - a 1M model records the same name in the transcript as the 200k one - and getting it
