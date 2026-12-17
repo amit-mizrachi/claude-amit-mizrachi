@@ -160,6 +160,8 @@ Several sessions for one fix pass is fine. A pass that dies holding un-recorded 
 
 Before you write your status, `git status --short --untracked-files=no` in every tree you worked in prints nothing: commit each edit or revert it. An edit left uncommitted in the shared tree blocks every later landing (2026-11-19: one doc line left by FIX-FINAL blocked T08 in the next sprint).
 
+A session-end hook (shapes-platform's vault-scribe) writes knowledge notes into the tree AFTER the session before yours ended, so its notes are never in that session's commit. At your first step run `git status --short`: a note under the repo's knowledge folder that you did not write, tracked or untracked, is that hook's output; read it and commit it with your work (2026-12-17: 4 of 5 PRs reached final review with such a note uncommitted, one LOW finding each).
+
 
 1. Final commit body line: `SIGNAL: <TAG>-DONE` (or `-BLOCKED: <reason>`). Push.
 2. `echo "<n fixed, n rejected, n deferred, in one line>" > <WS>/state/<TAG>.summary`

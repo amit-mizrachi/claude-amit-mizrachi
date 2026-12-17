@@ -138,6 +138,8 @@ The morning report turns that file into tickets. This is the pressure valve for 
 
 Before step 1, `git status --short` lists nothing. Commit every file your ticket changed, a knowledge-base or docs note a hook or you edited included, or restore it with `git checkout -- <file>`; name in your summary any file you leave out and why. A dirty tree at DONE ships the branch without that file.
 
+A session-end hook (shapes-platform's vault-scribe) writes knowledge notes into the tree AFTER the session before yours ended, so its notes are never in that session's commit. At your first step run `git status --short`: a note under the repo's knowledge folder that you did not write, tracked or untracked, is that hook's output; read it and commit it with your work (2026-12-17: 4 of 5 PRs reached final review with such a note uncommitted, one LOW finding each).
+
 {{^BLITZ}}
 1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push.
 2. `echo "<what you built, in one line>" > <WS>/state/<TAG>.summary`
