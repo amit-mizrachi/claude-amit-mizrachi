@@ -154,6 +154,14 @@ Facts from one night of eval runs on boxes (2026-12-16, five sessions on one eva
   the box's io-server; it does not restart, and every later case ends `target_unreachable:http_502`.
   Run the bench in slices of about 60 cases (runs of 62, 38 and 28 ended clean), and read `dmesg`
   for an OOM kill before you read no-verdict cases as a regression.
+- **Laptop eval-ops needs role tokens in the sprint's own checkout.** A case still in an open PR
+  runs on laptop eval-ops, and its `POST /run` with `box_id` answers `box_role_mint_unconfigured`
+  until the internal sprint worktree holds
+  `packages/evals/tenant-auth/src/shapes_evals/tenant_auth/role_tokens.json` (git-ignored, one per
+  checkout) or eval-ops starts with `EVALS_ROLE_TOKENS_JSON` / `EVALS_ROLE_TOKENS_SECRET`. When the
+  plan has an eval step, put one of them in place at kickoff, while the user can approve it: at
+  night the auto-mode classifier refused the copy from another checkout, and the golden eval step
+  ended BLOCKED (2026-12-17).
 - **Targeted turns first.** Run a hand-driven turn before the bench on that box: the baseline turn
   that waited for the bench found io-server dead and never ran.
 - **What a box cannot measure:** per-model tokens and cost (`cost_harvest: no_spans`), Gen UI form
