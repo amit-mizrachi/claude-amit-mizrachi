@@ -212,6 +212,12 @@ Decide that deliberately rather than discovering it in the morning.
    import boundaries, generated-twin parity): read the CI workflow's target list, not only its
    lint job. One night's ruff + biome gate was green and CI then failed `module-size` on three
    files just over 800 lines, a 0.4-second node script nobody ran.
+   That includes every `node scripts/...` assert of a bootstrap or guard workflow: one night's
+   platform gate skipped `assert-cross-project-test-edges.mjs` and CI failed a kit test that read
+   a contract file across projects. Copy a generated-file check WHOLE, its build step before its
+   compare (`pnpm catalog:build && pnpm check:catalog`): a compare against HEAD passes on any
+   committed tree, so one night's bare `pnpm check:catalog` was green while two new tools sat
+   outside the committed catalog, and CI failed it.
    When the repo ships ONE command that runs all of them (a `check:repo` script, a "before every
    commit" line in its build doc), `FORMAT_CHECK` names that command verbatim, never a subset of
    its checks: one night's gate named 2 of its 6 node checks "e.g.", a ticket deleted a Worker,
