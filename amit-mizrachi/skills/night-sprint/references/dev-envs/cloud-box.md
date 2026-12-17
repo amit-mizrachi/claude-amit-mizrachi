@@ -130,7 +130,7 @@ code finding.
 - `cloud_box_exec` runs a shell command in the box (targeted tests, `psql` on the box's own database, a
   seed). `cloud_box_logs` is the app's preview log.
 
-## Evals on it
+### Evals on it
 
 A box is the eval DUT for every eval test, cases that exist only in an open shapes-internal PR
 included. eval-ops grades a box with `box_id`; the reference is shapes-internal
