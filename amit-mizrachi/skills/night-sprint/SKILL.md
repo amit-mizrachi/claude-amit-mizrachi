@@ -264,6 +264,14 @@ Decide that deliberately rather than discovering it in the morning.
    (regenerated on every run, so edit the lines above it), so `render.sh` fills `<CONTEXT_WINDOW>`
    and the rungs with the numbers the scripts use. The six are sprint-wide: a `repos/<key>.env` or
    a per-tag vars file that sets one is refused by `bootstrap.sh` and `render.sh`.
+
+   **Probe every login a ticket's write will need, now.** For each MCP server or CLI a ticket or a
+   repo rule will write through overnight (a machina `production/` edit the repo's AGENTS.md says
+   to mirror to internal over machina-mcp, a flag write, an eval seed write), make one read call
+   now. A login that asks for OAuth or answers `ExpiredToken` goes into the kickoff summary as the
+   FIRST line of "What needs a human", while the user may still be at the keyboard, and into
+   `LOG.md`. One night's three internal mirrors (T09c2, T10, FIX-FINAL-machina) each became a
+   `.manual` step at 3am because machina-mcp wanted an interactive OAuth nobody could give.
 4. **Decide the review cadence and settle the reviewer roster** (both below) and state them. By
    default every review is one `deep-review` run. Look for a reviewer line in the invocation and in
    the AGENTS.md / CLAUDE.md files BEFORE you bootstrap, and write `<WS>/REVIEWERS.md` when you find
