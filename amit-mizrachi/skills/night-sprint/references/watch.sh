@@ -67,6 +67,12 @@ WS="${1:?usage: watch.sh <WORKSPACE> [POLL_SECONDS] [STALL_MINUTES] [--observe]}
 cd "$WS" 2>/dev/null || cd /
 POLL="${2:-120}"
 STALL_MIN="${3:-25}"
+# A SESSION WHOSE LAST TURN ENDED ON A TRANSIENT API ERROR IS DEAD, NOT QUIET. It needs no 25-minute
+# stall to prove it. On 2026-12-17 a DNS outage (ENOTFOUND) ended FIX-TEST's turn; the first revive was
+# refused because the error record had just been written, and the session then read `working`/idle, so
+# nothing tried again until STALL_MIN. The conductor revived it by hand after 22 minutes.
+TRANSIENT_STALL_MIN=5
+[ "$STALL_MIN" -lt "$TRANSIENT_STALL_MIN" ] && TRANSIENT_STALL_MIN="$STALL_MIN"
 ACT=1
 ONCE=0
 for a in "$@"; do
@@ -478,8 +484,14 @@ for r in rows:
         last="$(session_last_activity "$sid")"
         if [ -n "$last" ]; then
           idle=$(( ( $(now_epoch) - last ) / 60 ))
-          if [ "$idle" -ge "$STALL_MIN" ]; then
+          cls=""
+          # Classify from TRANSIENT_STALL_MIN on, so an API-error death is revived early; any other
+          # quiet session still waits the full STALL_MIN.
+          if [ "$idle" -ge "$TRANSIENT_STALL_MIN" ]; then
             cls="$(classify "$sid")"
+            case "$cls" in transient*) : ;; *) [ "$idle" -ge "$STALL_MIN" ] || cls="" ;; esac
+          fi
+          if [ -n "$cls" ]; then
             case "$cls" in
               "transient host-sleep"*) cause=host-sleep ;;
               transient*) cause=api-error ;;

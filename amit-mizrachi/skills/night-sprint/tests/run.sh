@@ -1372,6 +1372,28 @@ grep -q "STUCK BUILD api-error class=transient dns $DNS" "$P/state/EVENTS.log" \
      "$(grep "BUILD" "$P/state/EVENTS.log" | tail -2)"
 check "and it is resumed" "ns-pslug-BUILD-r1 $DNS" "$(lastl | cut -d' ' -f1-2)"
 
+# --- an API-error death that reads `working`/idle is revived after TRANSIENT_STALL_MIN, not STALL_MIN.
+#     On 2026-12-17 FIX-TEST died of ENOTFOUND, read idle, and sat 22 minutes until a human-like
+#     conductor revived it, because only a 25-minute stall made the runner look again.
+ago10() { python3 -c 'import os,sys,time; t=time.time()-600; os.utime(sys.argv[1],(t,t))' "$1"; }
+pw25() { PATH="$PBIN:$PATH" bash "$P/watch.sh" "$P" 0 25 --once >/dev/null 2>&1; }
+DNS2=f0f0f0f0-0000-4000-8000-000000000004
+cp "$FIX/dns-unreachable.jsonl" "$PROJ/$DNS2.jsonl"; ago10 "$PROJ/$DNS2.jsonl"
+printf '%s\n' "$DNS2" > "$P/state/BUILD.session"
+rm -f "$P/state/BUILD.revivals" "$P/state/.acted-BUILD"; : > "$P/state/.watch-seen"
+agent_s "$DNS2" ns-pslug-BUILD working idle
+pw25
+check "a working/idle session dead of ENOTFOUND 10 minutes ago is resumed under a 25-minute stall" \
+      "ns-pslug-BUILD-r1 $DNS2" "$(lastl | cut -d' ' -f1-2)"
+QUIET=f0f0f0f0-0000-4000-8000-000000000005
+cp "$FIX/clean.jsonl" "$PROJ/$QUIET.jsonl"; ago10 "$PROJ/$QUIET.jsonl"
+printf '%s\n' "$QUIET" > "$P/state/BUILD.session"
+rm -f "$P/state/BUILD.revivals" "$P/state/.acted-BUILD"; : > "$P/state/.watch-seen"
+agent_s "$QUIET" ns-pslug-BUILD working idle
+before="$(nlaunch)"
+pw25
+check "a session quiet for 10 minutes with no error still waits the full stall" "$before" "$(nlaunch)"
+
 # --- `blocked` after the laptop slept is its own cause, with its own resume key. On 2026-12-13
 #     four sleeps on battery read as permission prompts and abandoned T03 twice.
 SLP=f0f0f0f0-0000-4000-8000-000000000003
