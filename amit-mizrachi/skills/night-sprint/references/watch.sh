@@ -309,10 +309,37 @@ check_pause() {
 sweep=0
 quiet=0
 QUIET_LIMIT=3
+# POWER. bootstrap.sh warns about battery once, at kickoff; the Mac can leave AC later. On
+# 2026-12-17 it was on AC at kickoff (19:14), unplugged by 20:01 and lid-closed on battery at 23:14:
+# caffeinate does not hold on battery, so TEST and TESTc2 ran only in 15-minute dark wakes, every
+# cloud_box call "sent no response for ~950s", and TEST took 14 hours. Say ON-BATTERY once per
+# switch, so the conductor can tell the user while they can still plug in, and log every sweep gap
+# that only a sleep explains, so the morning report can name the hours lost.
+check_power() {
+  local now gap
+  now="$(now_epoch)"
+  if [ -n "${LAST_SWEEP_AT:-}" ]; then
+    gap=$(( now - LAST_SWEEP_AT ))
+    [ "$gap" -gt $(( POLL * 3 + 600 )) ] \
+      && log "HOST-SLEPT about $(( gap / 60 )) min between sweeps ($(hhmm_of "$LAST_SWEEP_AT")-$(hhmm_of "$now") local)"
+  fi
+  LAST_SWEEP_AT="$now"
+  [ "$(uname)" = "Darwin" ] && command -v pmset >/dev/null 2>&1 || return 0
+  if pmset -g batt 2>/dev/null | head -1 | grep -q "Battery Power"; then
+    [ -f "$STATE/.on-battery" ] && return 0
+    : > "$STATE/.on-battery"
+    say "ON-BATTERY - the Mac left AC power ($(hhmm_of "$now") local): caffeinate holds only on AC, so a closed lid or a low charge sleeps every session until someone plugs it in"
+  elif [ -f "$STATE/.on-battery" ]; then
+    rm -f "$STATE/.on-battery"
+    log "power back on AC"
+  fi
+}
+
 HEARTBEAT_AFTER=$(( 60 * 60 ))   # only if a whole hour passed with nothing worth saying
 
 while true; do
   sweep=$((sweep + 1))
+  check_power
   [ "$ACT" -eq 1 ] && check_pause
 
   # QUEUED TAGS - async checkpoint reviews, and every ticket in blitz mode - are not on the

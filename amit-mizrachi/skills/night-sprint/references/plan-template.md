@@ -297,6 +297,7 @@ in `state/EVENTS.log`, timestamped, which is the ledger the morning report is bu
 | `BUDGET-EXHAUSTED <tag>` | capacity never returned; report what did and did not land |
 | `NEEDS-PR` | open the draft PR - writing a PR body is not a script's job |
 | `REVIVE-REFUSED <tag>` | read `state/EVENTS.log` and decide |
+| `ON-BATTERY` | tell the user to plug in and open the lid; log it |
 | `CHAIN-DONE async=<tags>` | every blocking tag has ended and only async tags (the CI ticket) still run. Write the morning report NOW, with the CI state as it stands; keep the Monitor armed |
 | `SWEEP 0 ... all-sessions-terminal` | the watcher exited. Work left? Re-arm it. Sprint over? If the report is already written (CHAIN-DONE), add the final CI line from `state/CI.summary`; otherwise write the report |
 | `SWEEP <n> tags=...` | a heartbeat, and only after a full hour of silence. Nothing to do |
