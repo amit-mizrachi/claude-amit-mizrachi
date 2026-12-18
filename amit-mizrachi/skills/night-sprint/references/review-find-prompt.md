@@ -35,6 +35,8 @@ manifest anyway, and skip only the posting step - the manifest is the deliverabl
 READ FIRST: <WS>/PLAN.md (goal + tickets), <WS>/LOG.md (what landed, and what the sprint already deferred on purpose - never re-raise a conscious deferral), and `git log --oneline` on the branch.
 
 SCOPE: <SCOPE>. Review it as one body of work.
+
+READ THE DIFF ONE FILE AT A TIME: `git diff --stat` over SCOPE first, then `git diff <range> -- <path>` per file, in the order the stat lists. A whole diff saved to a file and paged with Read reloads its earlier pages each time: REVIEW-FINAL-machina (slack-size-hardening-20261218) read one 45 KB diff file six times and ended past the context ceiling.
 {{#MULTI_REPO}}
 
 THIS SPRINT SPANS SEVERAL REPOS, AND YOU REVIEW ONE: <REPO_KEY> (<REPO_SLUG>) - its branch <BRANCH>, its PR, its tickets (the ones whose `<WS>/state/T*.repo` file says <REPO_KEY>). <WS>/REPOS.md lists the others. A defect inside another repo is that repo's reviewer's. The contract BETWEEN repos is yours from this side: where this repo calls, or is called by, code another repo's tickets built, read that side in its worktree (read only) and post a mismatch here as a finding. Every <WS>/state/FOLLOWUPS.md line with `CROSS-REPO <REPO_KEY>` is a change another repo's ticket needs from this one: check it at the reviewed head, and when this branch does not make it yet, it is a FIX finding here, never a FOLLOW-UP. Name those sibling worktrees, and which calls cross between them, in the DESCRIPTION you give deep-review, so its one reviewer reads both sides of the contract. Two names change for you below:
