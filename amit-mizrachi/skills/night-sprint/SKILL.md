@@ -156,6 +156,11 @@ Decide that deliberately rather than discovering it in the morning.
      argument holding a `$` the shell must not expand goes in single quotes or carries `\$`
      (2026-12-16: an unescaped `cx ... "filter $l.x ..."` in the plan and T01's GOTCHAS was copied
      into three repo docs, and review flagged it).
+     A GOTCHAS line that sends work to the workspace ("a scratch dir under `<WS>/state/`, never in
+     the repo") covers throwaway probes only: the script that generates a committed file goes in
+     the repo with that file (2026-12-18: T01's GOTCHAS put the TS golden-vector generator in
+     `state/t01-scratch`, the committed vectors named a laptop path as their generator, and
+     REVIEW-FINAL sent it back as MEDIUM F1).
      A step that needs a person's hand (a tap in a chat client, an approval
      press) names the agent path that stands in for it, such as a signed synthetic request, and the
      session takes that path at once: the user is asleep.
