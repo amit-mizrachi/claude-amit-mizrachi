@@ -369,6 +369,7 @@ grep -q 'sleep_after_hours: 12' "$REF/dev-envs/cloud-box.md" "$REF/test-prompt.m
 grep -q 'else \*\*`walk`\*\*' "$REF/../SKILL.md" && ok "the test session defaults to walk" || no "the test session defaults to walk" "SKILL.md default is not walk"
 grep -q 'Every TEST session ends with ONE Artifact' "$REF/test-prompt.md" && ok "every TEST session publishes an Artifact" || no "every TEST session publishes an Artifact" "rule missing"
 grep -q 'writes its OWN state files: `TESTc2.summary`' "$REF/test-prompt.md" && ok "a TEST continuation writes its own status file" || no "a TEST continuation writes its own status file" "rule missing"
+grep -q "You hadn't viewed the live version\" marks that version viewed" "$REF/test-prompt.md" && ok "a not-viewed banner publish is sent once more" || no "a not-viewed banner publish is sent once more" "rule missing"
 grep -q 'no `2>&1` and no `| tail`' "$REF/test-prompt.md" && ok "TEST pushes in a call of its own" || no "TEST pushes in a call of its own" "rule missing"
 grep -q 'isBoxHost(new URL(request.url()).host)' "$REF/walk-capture.mjs" && ok "walk-capture sends the Access headers to the box's MCP Apps host too" || no "walk-capture sends the Access headers to the box's MCP Apps host too" "rule missing"
 grep -q 'ops.push({' "$REF/walk-capture.mjs" && grep -q 'case "jsclick":' "$REF/walk-capture.mjs" && grep -q 'check each claim against `ops`' "$REF/test-prompt.md" && ok "walk-capture logs GraphQL ops and clicks under overlays" || no "walk-capture logs GraphQL ops and clicks under overlays" "rule missing"
