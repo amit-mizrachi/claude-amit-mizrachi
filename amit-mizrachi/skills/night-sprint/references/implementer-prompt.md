@@ -136,6 +136,8 @@ The morning report turns that file into tickets. This is the pressure valve for 
 
 ## WHEN YOU ARE DONE - in this order, and the order matters
 
+Before step 1, grep the docs and notes your repo keeps (its AGENTS.md says where, for example `docs/shapes-knowledge/`) and the PR body for every limit, name or rule your ticket changed, and update each place that now says the old thing in the same commit; a change to a cross-repo pin or contract also updates the PR body's merge order. In slack-size-hardening-20261218 T07, T09 and T11 changed the Slack budgets, paging and forms and left two knowledge notes describing the old ones (REVIEW-FINAL-platform F1), and T14's re-pin left the PR body saying the wrong repo may merge first (REVIEW-FINAL-machina F1, HIGH).
+
 Before step 1, `git status --short` lists nothing. Commit every file your ticket changed, a knowledge-base or docs note a hook or you edited included, or restore it with `git checkout -- <file>`; name in your summary any file you leave out and why. A dirty tree at DONE ships the branch without that file.
 
 A session-end hook (shapes-platform's vault-scribe) writes knowledge notes into the tree AFTER the session before yours ended, so its notes are never in that session's commit. At your first step run `git status --short`: a note under the repo's knowledge folder that you did not write, tracked or untracked, is that hook's output; read it and commit it with your work (2026-12-17: 4 of 5 PRs reached final review with such a note uncommitted, one LOW finding each).
