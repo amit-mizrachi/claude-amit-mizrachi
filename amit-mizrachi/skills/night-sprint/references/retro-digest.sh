@@ -61,6 +61,10 @@ for sf in sorted(glob.glob(os.path.join(state, "*.session")),
             rec = json.loads(raw)
         except ValueError:
             continue
+        # Only the conversation's own records: an "api-request-blob" record repeats
+        # earlier tool results, which listed the same call twice.
+        if rec.get("type") not in ("user", "assistant"):
+            continue
         msg = rec.get("message") or {}
         content = msg.get("content")
         if rec.get("type") == "assistant":

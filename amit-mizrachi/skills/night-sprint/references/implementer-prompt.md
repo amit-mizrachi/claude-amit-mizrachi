@@ -4,13 +4,14 @@ AUTONOMOUS NIGHT RUN. <USER> is ASLEEP and will NOT answer. Never ask a question
 
 Repo: <REPO_PATH> (<REPO_SLUG>). Toolchain: <TOOLCHAIN>.
 Workspace: <WS>. You are tag <TAG> (ticket <NN> of <TOTAL>).
+A TICKET THAT DRIVES THE DEV ENV (starts or uses a cloud box or a local stack, or runs an eval on one) reads <WS>/dev-env.md before its first call to it: it holds that env's traps (long commands in the background, what to seed, what an eval there cannot measure).
 
 {{^BLITZ}}
 WORK HERE - DO NOT CREATE A WORKTREE OR BRANCH:
   cd <WORKTREE>
 This worktree and branch <BRANCH> already exist and are shared by the whole sprint. Earlier tickets have landed their commits here. You are the ONLY session touching it right now. Never create a branch, never open a second worktree, never force-push, never merge, and never rebase - with ONE exception: if your push is rejected because the branch moved (a bot such as the i18n translator pushes to the sprint branch), run `git pull --rebase origin <BRANCH>` in a call of its own - it moves only your own unpushed commits - then push again. Never force.
 PUSH IN A BASH CALL OF ITS OWN: `git -C <WORKTREE> push origin HEAD:<BRANCH>` (in another repo `git -C <its worktree> push origin HEAD:<its branch>`) and nothing else in that call. Name the tree with `-C`, never with a `cd <dir> &&` in front: the hook refuses that `&&` too. The safety-rails hook refuses any call that holds push text beside `&&`, `;`, `|`, `2>&1`, a quote or a `$`, even inside an `echo` or a `grep`, and the commit chained before it is refused with it. Commit in one call, push in the next.
-SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too.
+SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too. It reads the WHOLE call: once an awk, sed or perl word appears, any later `"` followed by `$NAME` or `$1` is refused, even outside the program (`sed -n 1,9p $F; grep -n "x" $F` is refused). In such a call write paths literally, or run the awk, sed or perl in a Bash call of its own.
 {{/BLITZ}}
 {{#BLITZ}}
 WORK HERE - YOUR OWN WORKTREE. THIS IS A BLITZ SPRINT:
@@ -136,6 +137,8 @@ The morning report turns that file into tickets. This is the pressure valve for 
 ## WHEN YOU ARE DONE - in this order, and the order matters
 
 Before step 1, `git status --short` lists nothing. Commit every file your ticket changed, a knowledge-base or docs note a hook or you edited included, or restore it with `git checkout -- <file>`; name in your summary any file you leave out and why. A dirty tree at DONE ships the branch without that file.
+
+A session-end hook (shapes-platform's vault-scribe) writes knowledge notes into the tree AFTER the session before yours ended, so its notes are never in that session's commit. At your first step run `git status --short`: a note under the repo's knowledge folder that you did not write, tracked or untracked, is that hook's output; read it and commit it with your work (2026-12-17: 4 of 5 PRs reached final review with such a note uncommitted, one LOW finding each).
 
 {{^BLITZ}}
 1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push.

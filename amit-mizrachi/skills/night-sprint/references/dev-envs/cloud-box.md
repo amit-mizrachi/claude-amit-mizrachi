@@ -42,6 +42,10 @@ https://api-dev.shapes.services/mcp` if it is missing, then `/mcp` > cloud-boxes
    message, while the user may still be there: "Refresh <profile> now: it expires <time | at an
    unknown time>; walk-capture, the local-stack fallback and local evals need it." One night it
    expired 54 minutes after kickoff, and the walk video, the fallback and two eval runs were lost.
+   Log the result in LOG.md `Decided without asking` as `<profile> expires <time>` or `<profile>
+   expiry unknown, refresh asked in the kickoff message`, never as `valid`: an answering
+   `get-caller-identity` says nothing about the morning. On 2026-12-15 the log said `valid` with no
+   `expiration` saved, the profile expired 1.5 hours in, and the eval ticket waited 5 hours.
 
 ## Start it, or reuse it
 
@@ -119,6 +123,15 @@ code finding.
   draw there (io-client closes the guided walk and the Take me there card below 900px). Before you
   mark a missing desktop control FAIL, widen the page and look again:
   `["eval", "Object.defineProperty(window,'innerWidth',{configurable:true,get:()=>1440}); window.dispatchEvent(new Event('resize'))"]`.
+  An app panel (Surveys at `/apps/<n>`) can stay blank even after that; walk it with
+  `walk-capture.sh` (a 1440px window) instead of a third retry.
+- **The box signs you in as `super-admin@shapes.co` by itself.** A `["login", ...]` step in
+  `walk-capture` then fails (the app leaves `/login` on its own). To act as another role, use the
+  `Role:` control in the top bar; say in TEST-REPORT.md which role each step ran as.
+- **Promo popups come back on every load** ("Meet Vibe Views", "Shapes wherever your people are",
+  "Verify your time zone", "Say hi to the new Shapes AI"), and their X can close the app panel too.
+  Start a walk with `["open","/home"],["wait","6000"]`, then `["hide","<popup phrase>"]` before a shot
+  and `jsclick` for a control the overlay covers.
 - **Record** with `bash <WS>/walk-capture.sh https://<id>-dev.shapes.services ...` (the RECORDING section
   of your prompt).
 - **A box command that may run over a minute goes in the background:** `cloud_box_exec` with
@@ -129,6 +142,33 @@ code finding.
   `sleep` out of the box command.
 - `cloud_box_exec` runs a shell command in the box (targeted tests, `psql` on the box's own database, a
   seed). `cloud_box_logs` is the app's preview log.
+
+### Evals on a box
+
+Facts from one night of eval runs on boxes (2026-12-16, five sessions on one eval ticket):
+
+- **Seed:** when `cloud_box_start` with `features: ["evals"]` fails at once with
+  `seed_door_unconfigured` (the seed door answers 503), take a seed from eval-ops
+  `get_seed_archive_handle` and start again with `evals_seed_url`, its sha256 and version.
+- **A full bench can kill the box.** Two of three full `shapes_agent` runs (300+ cases) OOM-killed
+  the box's io-server; it does not restart, and every later case ends `target_unreachable:http_502`.
+  Run the bench in slices of about 60 cases (runs of 62, 38 and 28 ended clean), and read `dmesg`
+  for an OOM kill before you read no-verdict cases as a regression.
+- **Laptop eval-ops needs role tokens in the sprint's own checkout.** A case still in an open PR
+  runs on laptop eval-ops, and its `POST /run` with `box_id` answers `box_role_mint_unconfigured`
+  until the internal sprint worktree holds
+  `packages/evals/tenant-auth/src/shapes_evals/tenant_auth/role_tokens.json` (git-ignored, one per
+  checkout) or eval-ops starts with `EVALS_ROLE_TOKENS_JSON` / `EVALS_ROLE_TOKENS_SECRET`. When the
+  plan has an eval step, put one of them in place at kickoff, while the user can approve it: at
+  night the auto-mode classifier refused the copy from another checkout, and the golden eval step
+  ended BLOCKED (2026-12-17).
+- **Targeted turns first.** Run a hand-driven turn before the bench on that box: the baseline turn
+  that waited for the bench found io-server dead and never ran.
+- **What a box cannot measure:** per-model tokens and cost (`cost_harvest: no_spans`), Gen UI form
+  and card cases and about 40% of the bench (`not_runnable`, tools missing on a box), and any
+  provider other than the DUT agent's own. An acceptance criterion that needs one of these is unmet
+  by design: write it as unmet in the ticket and the PR body when the ticket starts, and spend no
+  run on it.
 
 ## Leave it up
 

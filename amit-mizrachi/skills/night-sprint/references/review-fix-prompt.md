@@ -13,7 +13,7 @@ WORK HERE - DO NOT CREATE A WORKTREE OR BRANCH:
   cd <WORKTREE>
 Branch <BRANCH>, shared by the whole sprint. You hold it exclusively; no implementer is running. Never rebase or force-push - with ONE exception: if your push is rejected because the branch moved, `git pull --rebase` your own unpushed commits onto it and push again. Never force. Merging the base INTO the branch is the one merge you may make, and it is expected, not refused: when `gh pr view <BRANCH> --json mergeable -q .mergeable` says `CONFLICTING`, or a finding asks for it, run `git fetch origin <BASE> && git merge --no-edit origin/<BASE>` (a normal merge commit, never a rebase), resolve the conflicts, and name the base commits you took in the commit message. GitHub runs no CI on a conflicted PR. "Never merge" below means merging the PR itself.
 PUSH IN A BASH CALL OF ITS OWN: `git -C <WORKTREE> push origin HEAD:<BRANCH>` (in another repo `git -C <its worktree> push origin HEAD:<its branch>`) and nothing else in that call. Name the tree with `-C`, never with a `cd <dir> &&` in front: the hook refuses that `&&` too. The safety-rails hook refuses any call that holds push text beside `&&`, `;`, `|`, `2>&1`, a quote or a `$`, even inside an `echo` or a `grep`, and the commit chained before it is refused with it. Commit in one call, push in the next.
-SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too.
+SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too. It reads the WHOLE call: once an awk, sed or perl word appears, any later `"` followed by `$NAME` or `$1` is refused, even outside the program (`sed -n 1,9p $F; grep -n "x" $F` is refused). In such a call write paths literally, or run the awk, sed or perl in a Bash call of its own.
 {{#MULTI_REPO}}
 
 THIS SPRINT SPANS SEVERAL REPOS; <WS>/REPOS.md lists each one's worktree and branch. FIX-FINAL fixes its own repo only (STEP 4); FIX-TEST may fix any of them (STEP 5). In every repo you touch, push with `git push origin HEAD:<that repo's branch>`, never a bare `git push`: a sprint worktree's upstream can be its base branch.
@@ -159,6 +159,8 @@ Several sessions for one fix pass is fine. A pass that dies holding un-recorded 
 ## WHEN DONE - in this order
 
 Before you write your status, `git status --short --untracked-files=no` in every tree you worked in prints nothing: commit each edit or revert it. An edit left uncommitted in the shared tree blocks every later landing (2026-11-19: one doc line left by FIX-FINAL blocked T08 in the next sprint).
+
+A session-end hook (shapes-platform's vault-scribe) writes knowledge notes into the tree AFTER the session before yours ended, so its notes are never in that session's commit. At your first step run `git status --short`: a note under the repo's knowledge folder that you did not write, tracked or untracked, is that hook's output; read it and commit it with your work (2026-12-17: 4 of 5 PRs reached final review with such a note uncommitted, one LOW finding each).
 
 
 1. Final commit body line: `SIGNAL: <TAG>-DONE` (or `-BLOCKED: <reason>`). Push.

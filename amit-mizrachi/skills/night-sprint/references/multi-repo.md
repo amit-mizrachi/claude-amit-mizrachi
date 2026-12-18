@@ -86,6 +86,12 @@ cuts a blitz ticket's tree or a finder's snapshot from that repo's branch. A con
   (an API, a schema, an event, a package). The edges decide the merge order. If they form a cycle
   between repos, each PR must be safe to merge alone (an additive contract, a flag); write how,
   and log it.
+- **A pinned edge orders the deploys too.** The provider merges first, so its producers go live
+  while the consumer still runs its OLD pin. When a provider ticket makes a producer emit what the
+  old pin refuses (a new part, field or event), that ticket also gates the output behind a flag,
+  off until the consumer's re-pinned build deploys; the flag turn-on is a manual step after merge
+  (2026-12-16 genui-generic-forms: REVIEW-C1 and REVIEW-FINAL both found the gap, and only
+  FIX-FINAL added the flag).
 
 ## 5. Per-repo tails: checkpoints, final review, fix, async CI
 

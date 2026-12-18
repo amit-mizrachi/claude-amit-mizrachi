@@ -368,6 +368,10 @@ grep -q 'sleep_after_hours: 12' "$REF/dev-envs/cloud-box.md" "$REF/test-prompt.m
 # The test session is on by default and always ends with an Artifact.
 grep -q 'else \*\*`walk`\*\*' "$REF/../SKILL.md" && ok "the test session defaults to walk" || no "the test session defaults to walk" "SKILL.md default is not walk"
 grep -q 'Every TEST session ends with ONE Artifact' "$REF/test-prompt.md" && ok "every TEST session publishes an Artifact" || no "every TEST session publishes an Artifact" "rule missing"
+grep -q 'writes its OWN state files: `TESTc2.summary`' "$REF/test-prompt.md" && ok "a TEST continuation writes its own status file" || no "a TEST continuation writes its own status file" "rule missing"
+grep -q 'no `2>&1` and no `| tail`' "$REF/test-prompt.md" && ok "TEST pushes in a call of its own" || no "TEST pushes in a call of its own" "rule missing"
+grep -q 'isBoxHost(new URL(request.url()).host)' "$REF/walk-capture.mjs" && ok "walk-capture sends the Access headers to the box's MCP Apps host too" || no "walk-capture sends the Access headers to the box's MCP Apps host too" "rule missing"
+grep -q 'ops.push({' "$REF/walk-capture.mjs" && grep -q 'case "jsclick":' "$REF/walk-capture.mjs" && grep -q 'check each claim against `ops`' "$REF/test-prompt.md" && ok "walk-capture logs GraphQL ops and clicks under overlays" || no "walk-capture logs GraphQL ops and clicks under overlays" "rule missing"
 grep -q 'NOT RUN - needs <that STEP>' "$REF/test-prompt.md" && ok "a step behind a post-merge human step is NOT RUN" || no "a step behind a post-merge human step is NOT RUN" "rule missing"
 grep -q "Read that workflow's \`on:\` triggers" "$REF/implementer-prompt.md" && ok "a deploy manual step names its workflow trigger" || no "a deploy manual step names its workflow trigger" "rule missing"
 grep -q "Before step 1, \`git status --short\` lists nothing" "$REF/implementer-prompt.md" && ok "an implementer leaves a clean tree before DONE" || no "an implementer leaves a clean tree before DONE" "rule missing"
@@ -1367,6 +1371,28 @@ grep -q "STUCK BUILD api-error class=transient dns $DNS" "$P/state/EVENTS.log" \
   || no "a blocked session that died of ENOTFOUND is classed api-error, not permission-prompt" \
      "$(grep "BUILD" "$P/state/EVENTS.log" | tail -2)"
 check "and it is resumed" "ns-pslug-BUILD-r1 $DNS" "$(lastl | cut -d' ' -f1-2)"
+
+# --- an API-error death that reads `working`/idle is revived after TRANSIENT_STALL_MIN, not STALL_MIN.
+#     On 2026-12-17 FIX-TEST died of ENOTFOUND, read idle, and sat 22 minutes until a human-like
+#     conductor revived it, because only a 25-minute stall made the runner look again.
+ago10() { python3 -c 'import os,sys,time; t=time.time()-600; os.utime(sys.argv[1],(t,t))' "$1"; }
+pw25() { PATH="$PBIN:$PATH" bash "$P/watch.sh" "$P" 0 25 --once >/dev/null 2>&1; }
+DNS2=f0f0f0f0-0000-4000-8000-000000000004
+cp "$FIX/dns-unreachable.jsonl" "$PROJ/$DNS2.jsonl"; ago10 "$PROJ/$DNS2.jsonl"
+printf '%s\n' "$DNS2" > "$P/state/BUILD.session"
+rm -f "$P/state/BUILD.revivals" "$P/state/.acted-BUILD"; : > "$P/state/.watch-seen"
+agent_s "$DNS2" ns-pslug-BUILD working idle
+pw25
+check "a working/idle session dead of ENOTFOUND 10 minutes ago is resumed under a 25-minute stall" \
+      "ns-pslug-BUILD-r1 $DNS2" "$(lastl | cut -d' ' -f1-2)"
+QUIET=f0f0f0f0-0000-4000-8000-000000000005
+cp "$FIX/clean.jsonl" "$PROJ/$QUIET.jsonl"; ago10 "$PROJ/$QUIET.jsonl"
+printf '%s\n' "$QUIET" > "$P/state/BUILD.session"
+rm -f "$P/state/BUILD.revivals" "$P/state/.acted-BUILD"; : > "$P/state/.watch-seen"
+agent_s "$QUIET" ns-pslug-BUILD working idle
+before="$(nlaunch)"
+pw25
+check "a session quiet for 10 minutes with no error still waits the full stall" "$before" "$(nlaunch)"
 
 # --- `blocked` after the laptop slept is its own cause, with its own resume key. On 2026-12-13
 #     four sleeps on battery read as permission prompts and abandoned T03 twice.

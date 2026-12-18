@@ -18,6 +18,15 @@
 //                                 frame step goes one frame deeper (an MCP Apps view sits in a sandbox
 //                                 iframe inside a host iframe); ["frame", "top"] returns to the page
 //   ["shot", "people list", "what the step proves"]   a screenshot with a caption
+//   ["tryclick", "text=Got it"]   click if the element shows within 4 s; never fails the walk
+//   ["jsclick", "text=Insights"]  dispatch a click event on the element: for a control a popup overlay
+//                                 covers, where a real click lands on the overlay
+//   ["hide", "Meet Vibe Views"]   hide every dialog whose text holds this phrase (promo popups that come
+//                                 back on each load, where clicking their X also closes the app panel)
+//   ["dump", "main"]              save the element's text (default body) to `dumps` in steps.json
+//   ["eval", "<js expression>"]   save the expression's value to `dumps`
+// steps.json also lists `ops`: every GraphQL request the page sent, with the step number, Q/M, the
+// operation name and its variables. Compare a screen against a call inventory with it.
 // A failing step takes error-<n>.jpg and ends the walk; the video and gallery are still written.
 import { chromium } from "playwright";
 import { spawnSync } from "node:child_process";
@@ -47,11 +56,19 @@ const context = await browser.newContext({
   viewport: VIEWPORT,
   recordVideo: { dir: join(out, "video-raw"), size: VIEWPORT },
 });
-// The Access headers go only to the box host, never to any other origin the page loads.
+// The Access headers go only to the box's own hosts, never to any other origin the page loads.
+// A box serves MCP App views from a sibling host (`<id>-mcpapps-dev.<parent>` beside the app's
+// `<id>-dev.<parent>`); without the headers there every web MCP App view draws "This app could not
+// open here" in the recording (2026-12-16, TESTc2).
+const boxLabel = host.split(".")[0];
+const boxParent = host.slice(boxLabel.length);
+const boxPrefix = `${boxLabel.split("-")[0]}-`;
+const isBoxHost = (h) =>
+  h === host || (h.endsWith(boxParent) && h.split(".")[0].startsWith(boxPrefix));
 if (accessId && accessSecret)
   await context.route("**/*", (route) => {
     const request = route.request();
-    if (new URL(request.url()).host !== host) return route.continue();
+    if (!isBoxHost(new URL(request.url()).host)) return route.continue();
     return route.continue({
       headers: {
         ...request.headers(),
@@ -65,6 +82,29 @@ page.setDefaultTimeout(STEP_TIMEOUT_MS);
 page.setDefaultNavigationTimeout(NAV_TIMEOUT_MS);
 const consoleErrors = [];
 page.on("pageerror", (e) => consoleErrors.push(String(e).slice(0, 300)));
+// Every GraphQL POST, tagged with the step that sent it: what a screen really calls.
+let currentStep = 0;
+const ops = [];
+const dumps = [];
+page.on("request", (r) => {
+  try {
+    if (r.method() !== "POST") return;
+    const body = r.postData();
+    if (!body || !body.includes("query")) return;
+    const parsed = JSON.parse(body);
+    for (const x of Array.isArray(parsed) ? parsed : [parsed]) {
+      if (!x || typeof x.query !== "string") continue;
+      const m = x.query.match(/(query|mutation|subscription)\s+(\w+)/);
+      ops.push({
+        step: currentStep,
+        kind: m ? m[1][0].toUpperCase() : "?",
+        op: x.operationName || (m && m[2]) || "anon",
+        url: new URL(r.url()).pathname,
+        vars: JSON.stringify(x.variables || {}).slice(0, 300),
+      });
+    }
+  } catch {}
+});
 
 const log = [];
 const shots = [];
@@ -102,6 +142,25 @@ async function run(step, n) {
     case "click":
       await scope.locator(a).first().click();
       return settle();
+    case "tryclick":
+      await scope.locator(a).first().click({ timeout: 4000 }).catch(() => {});
+      return settle();
+    case "jsclick":
+      await scope.locator(a).first().dispatchEvent("click");
+      return settle();
+    case "hide":
+      await page.evaluate((phrase) => {
+        for (const d of document.querySelectorAll("[role=dialog],[role=alertdialog]")) {
+          if (d.innerText && d.innerText.includes(phrase)) d.style.display = "none";
+        }
+      }, a ?? "");
+      return;
+    case "dump":
+      dumps.push({ step: n, url: page.url(), text: (await scope.locator(a || "body").first().innerText()).slice(0, 4000) });
+      return;
+    case "eval":
+      dumps.push({ step: n, url: page.url(), text: String(await page.evaluate(a)).slice(0, 4000) });
+      return;
     case "fill":
       return scope.locator(a).first().fill(b ?? "");
     case "press":
@@ -129,6 +188,7 @@ let failed;
 for (const [i, step] of steps.entries()) {
   const n = i + 1;
   const started = Date.now();
+  currentStep = n;
   try {
     await run(step, n);
     log.push({ n, step, result: "PASS", ms: Date.now() - started, url: page.url() });
@@ -159,7 +219,7 @@ if (raw[0]) {
   if (mp4.status === 0 && existsSync(join(out, "video", "walk.mp4"))) video = "video/walk.mp4";
 }
 
-writeFileSync(join(out, "steps.json"), JSON.stringify({ base, failed: failed ?? null, consoleErrors, log, shots, video }, null, 2));
+writeFileSync(join(out, "steps.json"), JSON.stringify({ base, failed: failed ?? null, consoleErrors, log, shots, video, ops, dumps }, null, 2));
 writeFileSync(join(out, "gallery.html"), gallery());
 console.log(`${failed ? "FAIL" : "PASS"} ${log.filter((l) => l.result === "PASS").length}/${steps.length} steps; video=${video ?? "none"}; shots=${shots.length}; out=${out}`);
 process.exit(failed ? 1 : 0);
