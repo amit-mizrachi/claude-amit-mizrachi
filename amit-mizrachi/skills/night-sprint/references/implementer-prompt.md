@@ -60,6 +60,8 @@ Your ticket may need an API key nobody pasted, a terraform unit applied, a third
     BLOCKING: <yes = the feature does not work at all without it | no>
 
 A step that waits for a deploy names the workflow that deploys it. Read that workflow's `on:` triggers (paths, branches) before you write "deploys on merge": a change outside its `paths:` never deploys by itself, and the step is then a manual dispatch.
+
+`.manual` holds only steps a human does. Text the PR body must carry (a `## Query performance` answer, a deploy-order note, any section the repo's AGENTS.md or a CI check requires) goes into the PR body now: save the body with `gh pr view --json body -q .body`, add the section, and `gh pr edit --body-file`. No PR yet: put the text in your summary so the conductor writes it into the draft. In connection-capability-summaries-20261218 T04c2 wrote its Query performance section to `T04c2.manual`; it reached the PR only after REVIEW-FINAL raised it (F3).
 {{#MULTI_REPO}}
 
 Start each block with one more line, `REPO:     <REPO_KEY>` (or `all` when every repo's PR needs the step), so each repo's PR lists only its own manual steps.
