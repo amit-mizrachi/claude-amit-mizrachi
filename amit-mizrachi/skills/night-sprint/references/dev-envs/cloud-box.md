@@ -130,6 +130,41 @@ code finding.
 - `cloud_box_exec` runs a shell command in the box (targeted tests, `psql` on the box's own database, a
   seed). `cloud_box_logs` is the app's preview log.
 
+### Evals on it
+
+A box is the eval DUT for every eval test, cases that exist only in an open shapes-internal PR
+included. eval-ops grades a box with `box_id`; the reference is shapes-internal
+`knowledge/running/BOX_RUNS.md` (start inputs, refusal codes). The eval-ops you call decides which
+cases exist:
+
+- **Cases on shapes-internal main:** hosted eval-ops (the `eval-ops-mcp` tools). Nothing runs on
+  this laptop.
+- **Cases only on a branch (an open PR):** hosted eval-ops refuses them `unknown_cases` (it serves
+  its built image), so run eval-ops from the sprint's shapes-internal worktree on this laptop and
+  point it at the box. That eval-ops serves the worktree's cases and grades the box the same way:
+  `cd <shapes-platform worktree>/scripts/dev && AWS_PROFILE=shapes-admin-session
+  EVALS_OPS_REPO=<shapes-internal worktree> make evals` (in the background). It boots Docker
+  dev-infra and eval-ops on `127.0.0.1:8765`, and no app: the app stack starts only on
+  `provision_local_dut`, which a box run never calls. Start the run with `POST
+  http://127.0.0.1:8765/run` and the `start_eval_run` fields (`{"box_id": "<id>", "cases":
+  [...]}`). The profile reads the two box secrets eval-ops needs (`shapes-machina/internal/evals-box-access`,
+  `shapes-evals/box-dev`, eu-west-1).
+
+Each run gets its own evals box:
+
+1. `get_seed_archive_handle()` on hosted eval-ops; keep `version_id`, `sha256` and `download_url`
+   for the next call only (the link lives 600 s; never echo or save it).
+2. `cloud_box_start` with `branch: <platform sprint branch, or main>`, `machina_branch: <machina
+   sprint branch>` when the sprint has one, `features: ["evals"]`, `evals_seed_version`,
+   `evals_seed_sha256`, `evals_seed_url`, and `sleep_after_hours` longer than the run. `evals`
+   starts alone (`slack` and `integrations` are refused with it) and always makes a new box.
+3. Wait for `ready` with `evals.state: ready` and `clock: armed`, then start the run with
+   `box_id` and a `cases` list.
+4. A box grades ONE run (`box_already_run`) and never pulls a push. A baseline is a second box on
+   `main`; a new commit is a new box. Report the run id and its `lane` (`box:...`).
+
+The walk box and the evals boxes are separate boxes. Leave every one up.
+
 ## Leave it up
 
 Never call `cloud_box_stop`. At the end, set the longest idle timer: `cloud_box_rename` with `id` and
