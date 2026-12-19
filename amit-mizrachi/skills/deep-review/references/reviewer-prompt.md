@@ -33,7 +33,7 @@ Read every changed line, and enough around it to understand it.
 - **Shared rules**: when the change edits a rule, helper or gate that other code also uses, find every consumer and check what the change does to each one. A widened permission or visibility rule is right for some consumers and wrong for others: values derived from other rows, filters, exports and mobile.
 - **Security and privacy**: authorization, data shown to viewers who should not see it, values another surface masks, injection, secrets. A plain object indexed by a key from the request (`out[key] = ...`) is prototype pollution: `__proto__` reaches the setter; the fix is `Object.fromEntries` or a `Map`.
 - **Complexity**: anything harder to read than it needs to be, or built for needs that do not exist yet.
-- **Tests**: do they test real behaviour, and would they fail if the code broke? Watch for assertions that can never fail, stubs that hide the production data shape, and missing edge cases.
+- **Tests**: do they test real behaviour, and would they fail if the code broke? Watch for assertions that can never fail, stubs that hide the production data shape, mocks that replace both a runtime guard (a transaction wrapper, a lock, a permission check) and the code that guard refuses, so the one combination that throws in production runs in no test, and missing edge cases.
 - **Naming, comments, docs**: are names clear, do comments explain why, do docs and notes still describe the code truthfully after this change?
 - **Consistency**: does it follow the surrounding code and the project's conventions? Is anything now orphaned (imports, translations, config, docs)?
 - **Production readiness**: migrations, backward compatibility, deploy order, lockfile or dependency changes nobody asked for.
