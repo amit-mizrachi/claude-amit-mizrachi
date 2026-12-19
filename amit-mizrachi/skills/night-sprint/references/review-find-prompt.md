@@ -186,7 +186,7 @@ Check it after the reviewers' reports return; that is where the number jumps, on
        echo "<TAG> posted no findings and the PR has no open comments" > <WS>/state/<FIX_TAG>.summary
        echo "<NEXT_AFTER_FIX>" > <WS>/state/<FIX_TAG>.next
        echo "<NEXT_AFTER_FIX>" > <WS>/state/<TAG>.next
-     No fixer will take the PR out of draft, so you do it: make sure the PR description reflects everything the sprint delivered, then `gh pr ready "$PR"`. Never wait for CI and never read it: the async CI ticket starts by itself once <FIX_TAG> has a status, and nothing waits for it. <NEXT_AFTER_FIX> is the tester, or empty when no test session was chosen.
+     No fixer will take the PR out of draft, so you do it: make sure the PR description reflects everything the sprint delivered, then `gh pr ready "$PR"`. **Only when every roster row finished.** When the review is incomplete (a row did not finish: a spend cap, a crash, a timeout), "no findings" means nobody looked: leave the PR in draft and add "review incomplete, re-run <row> before marking ready" to the PR description, so a human never reads draft-to-ready as a passed review (2026-12-19, studio-box-save-vibe-bundles: Codex hit its spend cap after 8s and the PR went ready unreviewed). Never wait for CI and never read it: the async CI ticket starts by itself once <FIX_TAG> has a status, and nothing waits for it. <NEXT_AFTER_FIX> is the tester, or empty when no test session was chosen.
 
    - **Anything to fix** - always a fresh fixer, because its rendered prompt carries the acceptance gate:
        echo "<FIX_TAG>" > <WS>/state/<TAG>.next
