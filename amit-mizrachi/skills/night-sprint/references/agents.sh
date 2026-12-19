@@ -177,6 +177,18 @@ nothing_armed() {
   [ $? -eq 1 ]
 }
 
+# tool_armed SID -> 0 only when the session's process is alive AND runs a tool command (a Monitor
+# or a background Bash). Not the negation of nothing_armed: a missing pid is "not armed" here, so a
+# dead session is never mistaken for one that waits.
+tool_armed() {
+  local pid
+  pid="$(session_pid "$1")"
+  [ -n "$pid" ] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  command -v pgrep >/dev/null 2>&1 || return 1
+  pgrep -P "$pid" -f 'shell-snapshots' >/dev/null 2>&1
+}
+
 # stop_session SID -> 0 once the process is gone (or there was none), 1 if it will not stop.
 # Stop a session and do not report success until its process is actually gone. Escalates only if
 # the clean stop does not take: a duplicate live session costs the sprint far more than a hard

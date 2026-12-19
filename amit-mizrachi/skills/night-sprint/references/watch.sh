@@ -480,7 +480,14 @@ for r in rows:
               quota*|auth*) cause="${cls%% *}" ;;
               *) cause=idle ;;
             esac
-            if conductor_waiting "$tag" "$sid" "$cls" "status $hstatus, idle-${idle}m"; then
+            if [ "$idle" -lt "$WAKE_CAP_MIN" ] && tool_armed "$sid"; then
+              # Any session waiting under its own Monitor or background command, inside the
+              # Monitor's 30-minute cap. TEST armed a 30-minute Monitor to let a cloud box idle to
+              # sleep, was revived at 26m as STALLED, and the resume had to wait all over again
+              # (2026-12-19, studio-box-save-vibe-bundles).
+              did_once "$tag:armed:$sid" && \
+                log "WAITING $tag $sid - idle-${idle}m under an armed Monitor or background command; not revived before ${WAKE_CAP_MIN}m"
+            elif conductor_waiting "$tag" "$sid" "$cls" "status $hstatus, idle-${idle}m"; then
               # A conductor between turns. `busy` included: a session with a Monitor armed reads
               # busy while it waits, and a call that really hung never closed its turn.
               :

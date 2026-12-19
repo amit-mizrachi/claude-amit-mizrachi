@@ -1122,6 +1122,19 @@ agent_p "$U" ns-pslug-BUILD working busy "$ARMED"
 check "revive.sh refuses an unarmed revive of a conductor that has re-armed" "0" "$(prv unarmed)"
 check "and launches nothing" "$before" "$(nlaunch)"
 
+# --- studio-box-save-vibe-bundles, 2026-12-19: a session mid-turn under its own 30-minute Monitor
+#     (letting a cloud box idle to sleep) was revived as STALLED at 26m. Inside the Monitor's cap an
+#     armed session is waiting; past it, the stall rule applies again.
+cp "$FIX/clean.jsonl" "$PROJ/$U.jsonl"; ago "$U" 26
+reset_build "$U"
+agent_p "$U" ns-pslug-BUILD working busy "$ARMED"
+before="$(nlaunch)"
+pw
+check "a mid-turn session under an armed Monitor at 26m is not revived" "$before" "$(nlaunch)"
+grep -q "WAITING BUILD $U - idle-26m under an armed" "$P/state/EVENTS.log" \
+  && ok "the armed wait is logged as WAITING" || no "the armed wait is logged as WAITING" "$(grep BUILD "$P/state/EVENTS.log" | tail -2)"
+check "tool_armed: no pid is not armed" "no" "$( ( PATH="$PBIN:$PATH"; . "$P/agents.sh"; agent_p "$U" ns-pslug-BUILD working busy null; tool_armed "$U" ) && echo yes || echo no)"
+
 # --- out of rungs: the abandon writes the status and stops nothing. On 2026-10-02 the abandon
 #     stopped a healthy BUILD conductor, and the sprint runner under its Monitor died with it.
 H=0c0c0c0c-0000-4000-8000-000000000001
