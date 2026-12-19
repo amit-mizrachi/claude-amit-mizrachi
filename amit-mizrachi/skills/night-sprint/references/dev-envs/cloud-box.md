@@ -14,6 +14,13 @@ the box stays up after the sprint so the user can open it in the morning. Source
   If the box fails on start with `machina_fetch_failed ... 403`, the box service cannot read
   shapes-machina yet: start it again without `machina_branch`, and write the machina side as "not
   covered" with that error.
+- An **apps-studio** box (`features: ["apps-studio"]`) starts only with `runner: "branch"`,
+  `if_exists: "new"`, apps-studio as its only feature and no `machina_branch`; anything else is refused
+  (`invalid_runner`, `invalid_features`). It runs the studio in same-box mode: the studio answers only
+  on the box's own `localhost`, so `walk-capture.sh` cannot record it. Drive the walk with
+  `agent-browser` inside the box (`cloud_box_exec`), screenshot with `cloud_box_browser`, and write
+  "no video: same-box studio" in the report (2026-12-19, studio-super-admin-default TEST: two refused
+  starts, then a walk with no recording).
 - Any other repo is not covered. Say so in the report, never as a PASS.
 - Every branch must be pushed. The sprint's draft PR exists from `T01`, so it is.
 
