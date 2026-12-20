@@ -246,7 +246,12 @@ At `<RELAY_AT_USED>`% used, the session:
    never stashes and never reverts;
 2. fills `<WS>/continuation-prompt.md` into `<WS>/prompt-<TAG>c2.txt` - what landed, criteria
    met and not met, real static check output, files changed and next, every decision and dead end,
-   and the `NEXT_TAG` to launch when the ticket is finally green;
+   and the `NEXT_TAG` to launch when the ticket is finally green. A helper script the successor
+   reruns lives in `<WS>/state/` and reads `$CLAUDE_JOB_DIR` when it runs, never a literal job id:
+   the successor then runs it as is. The prompt carries no command that rewrites a file in place
+   (2026-12-20 TESTc20: a relay's `open(f,"w").write(open(f).read()...)` one-liner, meant to
+   repoint a job id, emptied `nxt.py` and `step.sh`, and the session spent its start rebuilding
+   them from transcripts);
 3. writes `state/<TAG>.summary`, then `state/<TAG>.next`, then `state/<TAG>.status` =
    `RELAYED: <TAG>c2` - **`RELAYED`, never `DONE`**: the ticket is still in flight and `DONE`
    would release the next ticket;
