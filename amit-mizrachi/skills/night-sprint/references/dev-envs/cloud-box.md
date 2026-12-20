@@ -103,7 +103,10 @@ background `cloud_box_exec`:
 
 1. `git pull --ff-only origin <branch>`.
 2. When the pull changed a lockfile, a `package.json` or a vendored tarball:
-   `pnpm install --frozen-lockfile --offline`.
+   `pnpm install --frozen-lockfile --offline`. When it fails with `ERR_PNPM_NO_OFFLINE_TARBALL`
+   (the box store predates a new package), run `pnpm install --frozen-lockfile` online, then touch
+   one source file of each Worker that the install changed, so it rebuilds against the new
+   `node_modules` (the pull-time rebuild ran before the install; 2026-12-18 T01c2).
 3. In shapes-platform, build every workspace package under `packages/` the pull changed, with its
    dependants: `pnpm --filter "<package name>..." run build`.
 4. Read the tail of `/workspace/shapes-platform/scripts/dev/.local-infra/cloud-preview.log` after
