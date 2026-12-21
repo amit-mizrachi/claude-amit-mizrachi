@@ -2449,6 +2449,15 @@ printf %s "$got" | python3 -c 'import json,sys; json.load(sys.stdin)' \
   && ok "SESSION_SETTINGS is valid JSON" || no "SESSION_SETTINGS is valid JSON" "got: $got"
 rm -rf "$SS"
 
+# walk-capture.sh with a relative out-dir and steps file, run from the folder that holds them.
+WC="$(mktemp -d)"; mkdir -p "$WC/bin" "$WC/run" "$WC/cache/walk-capture-1.62.0/node_modules/playwright" "$WC/cache/walk-capture-1.62.0/node_modules/.bin"
+printf '#!/bin/sh\nexit 0\n' > "$WC/cache/walk-capture-1.62.0/node_modules/.bin/playwright"
+printf '#!/bin/sh\necho "$3 $4"\n' > "$WC/bin/node"
+chmod +x "$WC/bin/node" "$WC/cache/walk-capture-1.62.0/node_modules/.bin/playwright"; echo '[]' > "$WC/run/s.json"
+check "walk-capture.sh takes a relative out-dir and steps file" "$(cd "$WC/run" && pwd)/out $(cd "$WC/run" && pwd)/s.json" \
+  "$(cd "$WC/run" && PATH="$WC/bin:$PATH" NIGHT_SPRINT_CACHE="$WC/cache" WALK_LOGIN_PASSWORD=x bash "$REF/walk-capture.sh" http://localhost:1 out s.json 2>&1)"
+rm -rf "$WC"
+
 # context-nudge.sh: one message at each line, nothing for a subagent, nothing below the lines.
 CN="$(mktemp -d)"; mkdir -p "$CN/state" "$CN/home/.claude/projects/p"
 cp "$REF/context-nudge.sh" "$REF/context-used.sh" "$CN/"
