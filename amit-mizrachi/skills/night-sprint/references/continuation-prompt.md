@@ -89,6 +89,8 @@ Next to change: <paths, and what the change is>
    4. `echo "DONE" > <WS>/state/<CONT_TAG>.status` (or `BLOCKED: <reason>`). LAST.
    5. `bash <WS>/advance.sh <WS> <CONT_TAG>`
 
+READ IN SMALL BATCHES: at most two file reads in one response and about 30 KB between them; `grep -n` the symbol, then read its range. The first file you open in a tree also loads that tree's AGENTS.md (up to 28k tokens), so open it alone and measure. A batch of parallel reads can pass every line before the hook speaks.
+
 CONTEXT - NOBODY IS WATCHING YOUR WINDOW BUT YOU. A hook reports the gauge once at <WARN_AT_USED>% and once at <RELAY_AT_USED>%; it cannot hand your ticket on, and one big batch of reads can jump past both lines, so measure before a large read too. Measure with `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - the number counts UP, 0 is fresh and 100 is full - after each commit, after any fan-out returns, after any noisy build or search, before opening a group of unread files, and whenever you cannot remember the last check.
 
 At <WARN_AT_USED>% used, start nothing new: finish what you are on, stop widening your reading. At <RELAY_AT_USED>% used, hand this ticket on exactly the way it was handed to you - see the CONTEXT RELAY section of <WS>/PLAN.md - to <CONT_TAG> incremented by one. A ticket may take as many sessions as it needs; being third or fourth in a chain is not a sign anything is wrong.

@@ -150,6 +150,8 @@ Leave your `.next` EMPTY: the blocking chain ends with you, and the runner start
 
 ## CONTEXT
 
+READ IN SMALL BATCHES: at most two file reads in one response and about 30 KB between them; `grep -n` the symbol, then read its range. The first file you open in a tree also loads that tree's AGENTS.md (up to 28k tokens), so open it alone and measure. A batch of parallel reads can pass every line before the hook speaks.
+
 Measure, do not estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up.
 
 Check it every few fixes. At <WARN_AT_USED>% used, narrow: keep working the manifest one item at a time, each item read no further than it needs, and open no fresh line of investigation; <WARN_AT_USED>% is a narrowing line, so the items left are yours to fix. At <RELAY_AT_USED>% used, hand off per the CONTEXT RELAY section of <WS>/PLAN.md. Your continuation prompt must carry THE FULL MANIFEST WITH YOUR VERDICT ON EACH ITEM - fixed (and the sha), rejected (and why), deferred, or still to do - so your successor works only the remainder. Replying to external threads as you go rather than in a batch at the end is what makes that record durable.

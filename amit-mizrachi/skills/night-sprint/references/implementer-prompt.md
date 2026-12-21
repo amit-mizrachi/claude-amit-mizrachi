@@ -85,6 +85,8 @@ Measure, never estimate:
 
 The number counts UP: 0 is fresh, 100 is full, exactly as `/context` reports it. Believe it over your own sense of how much room is left; that sense is consistently wrong.
 
+**READ IN SMALL BATCHES.** Send at most two file reads in one response, and at most about 30 KB of output between them. Find the symbol with `grep -n` and read its range; read a file whole only when it is short. The first file you open in a tree also loads that tree's AGENTS.md, which can cost 28k tokens, so open it alone and measure. One night T04 went from 149k to 235k tokens on one batch of parallel reads and was auto-compacted two batches later with no file changed; six sessions of that night compacted.
+
 MEASURE AT EVERY ONE OF THESE: after each commit; after any subagent or fan-out returns; after any search, build or test that printed a lot; before opening a group of files you have not read; before starting the next acceptance criterion; whenever you cannot remember the last check.
 
 **<WARN_AT_USED>% used - START NOTHING NEW.** No new subsystem, no refactor past your ticket, no wide reading of files you have not opened. Drive what you are on right now to a committed state. The expensive mistake is not running out of window, it is running out halfway through something.

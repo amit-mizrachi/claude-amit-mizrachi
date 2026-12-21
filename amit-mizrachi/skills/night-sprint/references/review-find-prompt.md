@@ -170,6 +170,8 @@ DELETE THIS WHOLE SECTION when rendering a checkpoint review. It applies only to
 
 ## CONTEXT
 
+READ IN SMALL BATCHES: at most two file reads in one response and about 30 KB between them; `grep -n` the symbol, then read its range. The first file you open in a tree also loads that tree's AGENTS.md (up to 28k tokens), so open it alone and measure. A batch of parallel reads can pass every line before the hook speaks.
+
 Measure, do not estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up.
 
 Check it after the reviewers' reports return; that is where the number jumps, once per report. You do no fixing, so you should finish inside your window comfortably. If you somehow reach <RELAY_AT_USED>% before posting, WRITE THE MANIFEST AND POST IT FIRST - a review that dies holding un-posted findings has produced nothing - then relay per the CONTEXT RELAY section of <WS>/PLAN.md, carrying the un-triaged findings so your successor does not re-run the review.
