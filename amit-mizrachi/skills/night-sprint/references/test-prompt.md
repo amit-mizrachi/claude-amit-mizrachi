@@ -17,7 +17,7 @@ HOW TO EXERCISE IT - <pick exactly one at kickoff and delete the rest>:
 
 <W. WALK IT IN THE DEV ENV. The sprint's dev env is `<DEV_ENV>`, and <WS>/dev-env.md is its doc: read it first and follow it section by section (the contract is in <WS>/dev-envs/README.md). Start it or reuse it, wait until it serves, walk the golden path on it, record the walk (the RECORDING section below), and LEAVE IT UP. PLAN.md's `Dev env` row says which branches it serves and what it does NOT cover: a repo the env cannot run is "not covered" in your report, never a PASS. When the env will not come up, follow its `When it will not come up` section; its fallback is another doc in <WS>/dev-envs/. With `none`, there is no app: run what can run without one (the real entrypoint, curl against a deployed URL, targeted test files) and still publish the report Artifact.>
 
-<B. EVALS. Run the eval suite as PLAN.md specifies and report the run id, the pass rate, and every case that regressed against the baseline. Do NOT start an eval run the user has not already approved in PLAN.md - evals are never run without permission.>
+<B. EVALS. Run the eval suite as PLAN.md specifies and report the run id, the pass rate, and every case that regressed against the baseline. On a `cloud-box` dev env the boxes are the DUT, cases that exist only in an open PR included: follow <WS>/dev-env.md `Evals on it`. Do NOT start an eval run the user has not already approved in PLAN.md - evals are never run without permission.>
 
 <C. CUSTOM: <the exact command(s) the user asked for at kickoff>.>
 

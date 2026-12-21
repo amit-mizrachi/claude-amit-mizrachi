@@ -136,7 +136,8 @@ Decide that deliberately rather than discovering it in the morning.
    - **Dev env - one per sprint, pluggable** (`references/dev-envs/README.md`). `env:` from the
      invocation, else a `night-sprint dev env: <name | path>` line in `~/AGENTS.md`,
      `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, then the repo's `AGENTS.md` / `CLAUDE.md`, else
-     the default: **`cloud-box`**, for every sprint. The box preflight checks that a sprint repo
+     the default: **`cloud-box`**, for every sprint, eval tests included (a box runs cases that exist
+     only in an open PR: `dev-envs/cloud-box.md`, `Evals on it`). The box preflight checks that a sprint repo
      is one a box runs (`dreamteamapp/shapes-platform`, `dreamteamapp/shapes-machina`); when none
      is, it falls back to `local-stack` like any failed preflight. A name is a built-in doc in
      `references/dev-envs/`; a path is the user's own env doc, written to the contract in that
@@ -1073,6 +1074,7 @@ never bypass hooks with `--no-verify`.
 | "The test passed; the screenshots I looked at are enough." | The user was asleep. Record the walk with `walk-capture.sh` and publish it: screenshots, one video and the step table in an Artifact, linked in the report. |
 | "This is a Shapes repo, but the box is fiddly; I'll boot the laptop stack." | The env is the user's choice, made once in an instruction-file line or the invocation. Run the default unless its preflight fails, and log the fallback. |
 | "The box only fits Shapes repos, so I'll default to the laptop stack." | The default is `cloud-box` for every sprint. Only its preflight falls back, and it logs why. An env line in the user's AGENTS.md is the only other way to change it. |
+| "The eval cases are only in an open PR, so evals need the laptop stack." | A box runs them. eval-ops from the sprint's shapes-internal worktree grades the box with `box_id`, and the laptop runs eval-ops only (`dev-envs/cloud-box.md`, `Evals on it`). Two sprints booted the laptop stack for this (genui-eval-cases 2026-12-16, slack-review-form-limits 2026-12-17). |
 | "I'll DM the user for one real press and wait 10 minutes before I fake it." | The user is asleep. Two sessions once did this (a DM at 01:09, a classifier refusal, 10 idle minutes). Write the signed synthetic request into the ticket and PLAN.md as THE step, and log that the human tap stays unexercised. |
 | "Testing is optional; I'll skip it to finish sooner." | The test session is on unless the user said `test: none`. The Artifact is how the user sees the night's work. |
 | "Tickets 3 and 4 are independent, I'll run both." | In a serial sprint, serial is the contract - it is what removes conflicts and integration. Concurrency is blitz mode, and only the invocation turns it on. |

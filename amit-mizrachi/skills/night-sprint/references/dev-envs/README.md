@@ -8,7 +8,7 @@ tester never hard-codes one: it reads `<WS>/dev-env.md`, the doc of the chosen e
 
 | Name | Doc | Fits |
 |---|---|---|
-| `cloud-box` | `cloud-box.md` | Shapes repos (shapes-platform, shapes-machina). **The default for every sprint.** Nothing boots on this laptop, and the box stays up for the morning. Its preflight falls back to `local-stack` when no sprint repo is one a box runs. |
+| `cloud-box` | `cloud-box.md` | Shapes repos (shapes-platform, shapes-machina). **The default for every sprint**, eval tests included (cases only in an open PR too). Nothing boots on this laptop, and the box stays up for the morning. Its preflight falls back to `local-stack` when no sprint repo is one a box runs. |
 | `local-stack` | `local-stack.md` | Any repo whose stack boots on this laptop. Picked by an instruction-file line, or as the `cloud-box` fallback. |
 | `none` | - | No app to walk. The TEST session still runs its other checks and still publishes its report Artifact, without a recording. |
 
