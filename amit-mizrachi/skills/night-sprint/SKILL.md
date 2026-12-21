@@ -470,6 +470,7 @@ holds the sprint (and the user) for a run CI does anyway, on the commit that act
 | `references/repos.sh` | shared: the repo a tag works in, and that repo's worktree and branch. Prints nothing in a single-repo sprint |
 | `references/multi-repo.md` | **conductor, at kickoff, multi-repo only**: facts per repo, worktrees, cross-repo edges, per-repo tails, cross-linked PRs, the report |
 | `references/context-used.sh` | the gauge: percent of a window already USED |
+| `references/context-nudge.sh` | the PostToolUse hook of every sprint session: says once at `WARN_AT_USED` and once at `RELAY_AT_USED` that the session passed it |
 | `references/requeue.sh` | put a SKIPPED or BLOCKED tag, and every tag it skipped, back in the queue after its blocker is fixed; refuses a tag whose session is alive |
 | `references/keep-stack.sh` | start a dev stack detached from the session (own process group, no session id, `RECLAIM_KEEP=1`), so closing sessions and the memory reaper cannot stop it; `stop` and `list` for the user |
 | `references/rationale.md` | **maintainer only, never loaded at runtime**: the incident behind every rule here |

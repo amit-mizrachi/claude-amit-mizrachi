@@ -77,7 +77,7 @@ NEVER put a real secret value in that file, a commit, or your summary. Names and
 
 A ticket may take more than one session. That is the plan, not a failure: this sprint would rather run three fresh sessions on a ticket than one exhausted one.
 
-**Nobody is watching this number but you.** There is no way to send a message into a running session. No reminder is coming and no script will hand your ticket on for you. A session that does not measure itself runs until the harness auto-compacts it, losing the reasoning that mattered, and at worst dies mid-edit having written none of it down.
+**Nobody is watching this number but you.** A hook reports the gauge once at <WARN_AT_USED>% and once at <RELAY_AT_USED>%; it cannot hand your ticket on, and one big batch of reads can jump past both lines, so measure before a large read too. A session that does not measure itself runs until the harness auto-compacts it, losing the reasoning that mattered, and at worst dies mid-edit having written none of it down.
 
 Measure, never estimate:
 

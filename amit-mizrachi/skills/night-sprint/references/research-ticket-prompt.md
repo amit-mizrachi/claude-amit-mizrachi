@@ -74,7 +74,7 @@ VERIFY: `<VERIFY>` must PASS before you commit. It checks the format and that ev
 
 A ticket may take more than one session. That is the plan, not a failure.
 
-**Nobody is watching this number but you.** No reminder is coming and no script will hand your ticket on for you. Measure, never estimate:
+**Nobody is watching this number but you.** A hook reports the gauge once at <WARN_AT_USED>% and once at <RELAY_AT_USED>%; it cannot hand your ticket on, and one big batch of reads can jump past both lines, so measure before a large read too. Measure, never estimate:
 
   bash <WS>/context-used.sh --self <CONTEXT_WINDOW>
 

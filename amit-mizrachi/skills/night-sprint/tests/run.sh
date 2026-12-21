@@ -320,7 +320,7 @@ check "with facts.env: bootstrap succeeds" "0" "$rc"
 # agents.sh is sourced on the first line of four scripts. A workspace without it has a
 # launcher, a reviver, a runner and a closer that all fail before doing anything.
 for need in agents.sh repos.sh launch.sh advance.sh watch.sh runner.sh revive.sh classify-error.sh \
-            context-used.sh schedule.sh land.sh accept.sh ci-prompt.md render.sh continuation-prompt.md \
+            context-used.sh context-nudge.sh schedule.sh land.sh accept.sh ci-prompt.md render.sh continuation-prompt.md \
             retro-prompt.md retro-digest.sh; do
   [ -f "$BWS/$need" ] && ok "copied $need" || no "copied $need" "absent from $BWS"
 done
@@ -797,11 +797,14 @@ done
 sfc() { local m="$1"; shift; mkdir -p "$m"; MOCK_STATE="$m" PATH="$SFBIN:$PATH" "$@"; }
 settings_of() { awk -v n="$2" '$1 == n { sub(/^[^ ]+ /, ""); s = $0 } END { print s }' "$1/settings" 2>/dev/null; }
 launches_of() { awk -v n="$2" '$1 == n' "$1/launches" 2>/dev/null | wc -l | tr -d ' '; }
+# A bootstrapped workspace holds context-nudge.sh, so its sessions start with that hook too.
+hooked() { python3 -c 'import json,sys; d=json.loads(sys.argv[1]); d["hooks"]={"PostToolUse":[{"hooks":[{"type":"command","command":"bash "+sys.argv[2]+"/context-nudge.sh","timeout":10}]}]}; print(json.dumps(d,separators=(",",":")))' "$1" "$2"; }
 DEFWANT='{"remoteControlAtStartup":false,"model":"opus[1m]","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"30"}}'
 
 W="$(code_ws 'MODEL=sonnet[1m]' AUTOCOMPACT_PCT=40)"
 check "a non-default model and percent bootstrap" "0" "$(bs "$W")"
 WANT='{"remoteControlAtStartup":false,"model":"sonnet[1m]","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"40"}}'
+WANT="$(hooked "$WANT" "$W")"
 M="$SF/mock-sprint"
 printf 'go\n' > "$W/prompt-T01.txt"
 sfc "$M" bash "$W/launch.sh" "$W" T01 >/dev/null 2>&1; check "launch: exits 0" "0" "$?"
@@ -951,7 +954,7 @@ check "product-research: and starts no conductor" "0" "$(launches_of "$SF/mock-p
 printf 'go\n' > "$R/prompt-CONDUCTOR.txt"
 check "product-research: a resolved workspace launches" "0" "$(plaunch "$R")"
 check "product-research: on the resolved settings" \
-  '{"remoteControlAtStartup":false,"model":"sonnet","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"40"}}' \
+  "$(hooked '{"remoteControlAtStartup":false,"model":"sonnet","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"40"}}' "$R")" \
   "$(settings_of "$SF/mock-pr" ns-prx-CONDUCTOR)"
 
 # A workspace bootstrapped before MODEL existed keeps the settings it was built with, and sourcing
@@ -2434,6 +2437,23 @@ check "sprint sessions start on the pinned model and compact at the pinned perce
 printf %s "$got" | python3 -c 'import json,sys; json.load(sys.stdin)' \
   && ok "SESSION_SETTINGS is valid JSON" || no "SESSION_SETTINGS is valid JSON" "got: $got"
 rm -rf "$SS"
+
+# context-nudge.sh: one message at each line, nothing for a subagent, nothing below the lines.
+CN="$(mktemp -d)"; mkdir -p "$CN/state" "$CN/home/.claude/projects/p"
+cp "$REF/context-nudge.sh" "$REF/context-used.sh" "$CN/"
+echo 20 > "$CN/WARN_AT_USED"; echo 25 > "$CN/RELAY_AT_USED"; echo 1000 > "$CN/CONTEXT_WINDOW"
+at() { printf '{"type":"assistant","message":{"usage":{"input_tokens":%s}}}\n' "$1" > "$CN/home/.claude/projects/p/s-1.jsonl"; }
+nudge() { printf '%s' "$1" | HOME="$CN/home" bash "$CN/context-nudge.sh"; }
+MAIN='{"session_id":"s-1"}'
+at 100; check "context-nudge: silent below the first line" "" "$(nudge "$MAIN")"
+at 210; case "$(nudge "$MAIN")" in *"21% used, past the 20% line"*) ok "context-nudge: speaks at WARN_AT_USED" ;; *) no "context-nudge: speaks at WARN_AT_USED" "" ;; esac
+check "context-nudge: says it once" "" "$(nudge "$MAIN")"
+at 290; check "context-nudge: a subagent's call says nothing" "" "$(nudge '{"session_id":"s-1","agent_id":"a"}')"
+nudge "$MAIN" > "$CN/out"
+python3 -c 'import json,sys; assert "29% used, past the 25% handoff line" in json.load(open(sys.argv[1]))["hookSpecificOutput"]["additionalContext"]' "$CN/out" 2>/dev/null \
+  && ok "context-nudge: speaks at RELAY_AT_USED, as hook JSON" || no "context-nudge: speaks at RELAY_AT_USED, as hook JSON" "$(cat "$CN/out")"
+check "context-nudge: and then stays silent" "" "$(nudge "$MAIN")"
+rm -rf "$CN"
 
 # retro-digest.sh condenses each session's transcript; the retro never reads one whole.
 RD="$(mktemp -d)"; mkdir -p "$RD/state" "$RD/projects/p"

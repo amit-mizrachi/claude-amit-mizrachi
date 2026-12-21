@@ -205,9 +205,9 @@ one early, while it still has most of a window left to explain itself. `T03` bec
 `T03 -> T03c2 -> T03c3`: one ticket, several sessions, still strictly one at a time. That is the
 intended shape of this sprint, not a sign a ticket went wrong.
 
-**Every session manages its own window, and nothing else can.** The sprint cannot send a message
-into a running session - there is no interrupt, no reminder, no script that hands a ticket on from
-outside. A session that does not measure itself runs until the harness auto-compacts it and loses
+**Every session manages its own window, and nothing else can.** No script hands a ticket on from
+outside. A hook (`context-nudge.sh`) tells a session once at each line that it has passed it; the
+session does the rest. A session that does not measure itself runs until the harness auto-compacts it and loses
 the reasoning that mattered. So the handoff is the session's own job, and the same job for every
 role including the conductor.
 
