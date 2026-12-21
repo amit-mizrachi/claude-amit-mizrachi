@@ -77,6 +77,11 @@ on their Boxes page in Machina Studio.
    no Slack connection, and every Slack step ends NOT RUN (notifications-genui-test: steps 5, 9 and
    10). PLAN.md's safety rule still decides who a Slack send may reach. Nobody can answer the "you
    already have a box" question tonight, so `if_exists: "use"` is the answer. Write the id at once: `echo <id> > <WS>/state/ENV.id`.
+   A box exports no telemetry: `cloud_box_start` has no `WITH_TELEMETRY` switch. Prove a golden
+   step that checks spans or `agent.*` records from the box's own service log (`cloud_box_exec`, a
+   `grep` over the preview log). A record that only the OTel exporter sends stays `NOT RUN
+   (partial)`: name the record and the Coralogix query for a check after deploy in that row
+   (machina-webhook-channel: step 11, `agent.webhook.delivery`).
 3. Poll `cloud_box_status` every 60 seconds until `ready`: about 4 to 6 minutes, up to 25 on a fresh
    image snapshot. `failed`: read `cloud_box_logs`, record the error, and go to "When it will not
    come up".
