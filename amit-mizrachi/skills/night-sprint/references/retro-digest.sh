@@ -10,6 +10,7 @@
 #   - tool calls by name            -> tool economy
 #   - the largest tool results      -> expensive calls worth streamlining
 #   - files read three times or more -> a navigation pointer was missing
+#   - peak context and auto-compactions -> a session that never handed off
 #   - failed tool calls, with text  -> mistakes an automated check could have caught
 # It finds each session from state/<TAG>.session (full or short id) under the Claude projects
 # folder, `$CLAUDE_CONFIG_DIR/projects` (default `~/.claude/projects`). A tag whose transcript
@@ -56,11 +57,14 @@ for sf in sorted(glob.glob(os.path.join(state, "*.session")),
         continue
     path = max(hits, key=os.path.getmtime)
     calls, names, sizes, reads, errors, turns = {}, collections.Counter(), [], collections.Counter(), [], 0
+    peak, compactions = 0, []
     for raw in open(path, errors="replace"):
         try:
             rec = json.loads(raw)
         except ValueError:
             continue
+        if rec.get("subtype") == "compact_boundary":
+            compactions.append((rec.get("compactMetadata") or {}).get("preTokens") or 0)
         # Only the conversation's own records: an "api-request-blob" record repeats
         # earlier tool results, which listed the same call twice.
         if rec.get("type") not in ("user", "assistant"):
@@ -69,6 +73,10 @@ for sf in sorted(glob.glob(os.path.join(state, "*.session")),
         content = msg.get("content")
         if rec.get("type") == "assistant":
             turns += 1
+            use = msg.get("usage") or {}
+            if not rec.get("isSidechain"):
+                peak = max(peak, sum(use.get(k) or 0 for k in (
+                    "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")))
         if not isinstance(content, list):
             continue
         for b in content:
@@ -90,6 +98,10 @@ for sf in sorted(glob.glob(os.path.join(state, "*.session")),
     lines += ["## %s" % tag, "`%s` - %d assistant turns, %d tool calls, %d KB of tool results"
               % (path, turns, sum(names.values()), sum(s for s, _ in sizes) // 1024)]
     lines.append("- calls: " + (", ".join("%s %d" % kv for kv in names.most_common(8)) or "none"))
+    lines.append("- peak context: %dk tokens" % (peak // 1000))
+    if compactions:
+        lines.append("- AUTO-COMPACTED %d time(s), at %s: it never handed off"
+                     % (len(compactions), ", ".join("%dk" % (c // 1000) for c in compactions)))
     for size, what in sizes[:3]:
         lines.append("- large result: %d KB from `%s`" % (size // 1024, what))
     for f, n in sorted(reads.items(), key=lambda kv: -kv[1]):

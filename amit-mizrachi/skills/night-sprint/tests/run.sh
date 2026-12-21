@@ -2484,12 +2484,16 @@ rows = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id":
 rows += [{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t%d" % i, "content": "x" * 4096}]}} for i in range(3)]
 rows += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "b1", "name": "Bash", "input": {"command": "pnpm lint"}}]}},
          {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b1", "is_error": True, "content": "lint failed: no-floating-promises"}]}}]
+rows += [{"type": "assistant", "message": {"content": [], "usage": {"input_tokens": 1000, "cache_read_input_tokens": 290000}}},
+         {"type": "system", "subtype": "compact_boundary", "compactMetadata": {"trigger": "auto", "preTokens": 295490}}]
 open(sys.argv[1], "w").write("\n".join(json.dumps(r) for r in rows) + "\nnot json\n")
 PY2
 CLAUDE_CONFIG_DIR="$RD" bash "$REF/retro-digest.sh" "$RD" >/dev/null 2>&1
 check "retro-digest.sh writes its page" "0" "$?"
 DG="$(cat "$RD/state/RETRO.digest.md" 2>/dev/null)"
 printf '%s' "$DG" | grep -q 'calls: Read 3, Bash 1' && ok "it counts tool calls by name" || no "it counts tool calls by name" "$DG"
+printf '%s' "$DG" | grep -q 'peak context: 291k tokens' && printf '%s' "$DG" | grep -q 'AUTO-COMPACTED 1 time(s), at 295k' \
+  && ok "it names the peak context and an auto-compaction" || no "it names the peak context and an auto-compaction" "$DG"
 printf '%s' "$DG" | grep -q 'read 3 times: `/r/a.ts`' && ok "it names a file read three times" || no "it names a file read three times" "$DG"
 printf '%s' "$DG" | grep -q 'Bash pnpm lint -> lint failed: no-floating-promises' && ok "it quotes a failed call" || no "it quotes a failed call" "$DG"
 printf '%s' "$DG" | grep -q 'no transcript found for session `gone0000`' && ok "a missing transcript is one line, not a crash" \
