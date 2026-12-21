@@ -14,6 +14,20 @@ the box stays up after the sprint so the user can open it in the morning. Source
   If the box fails on start with `machina_fetch_failed ... 403`, the box service cannot read
   shapes-machina yet: start it again without `machina_branch`, and write the machina side as "not
   covered" with that error.
+- **Machina now lives in shapes-platform `machina/`, and a box does not serve it.** shapes-machina is
+  archived, yet every box boots Machina from `/workspace/shapes-machina` at that archived main
+  (`machina/apps/cloud-dev-env/src/image-constants.ts` `MACHINA_REPO`), `machina_estate: production`
+  included. So a platform branch's `machina/production` change (a toolkit, a skill, an agent spec) is
+  NOT on the box. Before the first step that needs it, overlay each changed file and re-prepare, as
+  one background `cloud_box_exec`, then check the new text is in the rendered `kv.json`:
+  copy `/workspace/shapes-platform/machina/<path>` over `/workspace/shapes-machina/<path>`; find the
+  Machina supervisor (`box-supervise.sh`) pid `S`; `kill -STOP $S`; stop its children's process
+  groups; from `/workspace/shapes-platform/scripts/dev` run `env $(tr '\0' '\n' < /proc/$S/environ |
+  grep -E '^(MACHINA_|CLOUD_)') AWS_MOCK_URL=http://127.0.0.1:5000 MACHINA_SHAPES_DB=dreamteam_io_db
+  MACHINA_SHAPES_DB_HOST=127.0.0.1 MACHINA_SHAPES_DB_PORT=5432 bash host-scripts/machina-worker.sh
+  prepare shapes-platform <port in /proc/$S/cmdline>`; `kill -CONT $S`. Write the overlay into the report. Without it the
+  walk tests the old text (agent-new-select-option TEST: found it only after booting, spent its window
+  on the overlay and relayed before step 1).
 - A `machina_branch` box starts with an EMPTY local Machina CONFIG KV for anything the boot does not
   seed. Gen UI is the case that bit: no `mcp-apps/policy` key, so every form is refused and the walk
   reads like a code bug (2026-12-13, TEST-1 blocked golden steps 1-6). Before the first Gen UI step,
