@@ -843,7 +843,7 @@ M="$SF/mock-research"
 printf 'go\n' > "$W/prompt-T01.txt"
 sfc "$M" bash "$W/launch.sh" "$W" T01 >/dev/null 2>&1; check "research launch: exits 0" "0" "$?"
 check "research launch: one new session named ns-sfr-T01" "1" "$(launches_of "$M" ns-sfr-T01)"
-check "research launch: the ticket starts on the default model and compaction line" "$DEFWANT" \
+check "research launch: the ticket starts on the default model and compaction line" "$(hooked "$DEFWANT" "$W")" \
   "$(settings_of "$M" ns-sfr-T01)"
 
 # The phase chain gets settings no other scenario uses, and its own mock, so its assertions can
@@ -954,7 +954,7 @@ check "product-research: and starts no conductor" "0" "$(launches_of "$SF/mock-p
 printf 'go\n' > "$R/prompt-CONDUCTOR.txt"
 check "product-research: a resolved workspace launches" "0" "$(plaunch "$R")"
 check "product-research: on the resolved settings" \
-  "$(hooked '{"remoteControlAtStartup":false,"model":"sonnet","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"40"}}' "$R")" \
+  '{"remoteControlAtStartup":false,"model":"sonnet","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"40"}}' \
   "$(settings_of "$SF/mock-pr" ns-prx-CONDUCTOR)"
 
 # A workspace bootstrapped before MODEL existed keeps the settings it was built with, and sourcing
@@ -1612,14 +1612,6 @@ wait_for() {
   kill "$1" 2>/dev/null; wait "$1" 2>/dev/null; return 124
 }
 
-out="$(rn start "$RN" 7 9)"
-case "$out" in "runner: running"*) ok "start brings the runner up" ;; *) no "start brings the runner up" "$out" ;; esac
-RPID="$(tr -d '[:space:]' < "$RN/state/runner.pid")"
-check "the runner is in its own process session" "own" \
-  "$(python3 -c 'import os,sys; print("own" if os.getsid(int(sys.argv[1])) != os.getsid(0) else "shared")' "$RPID" 2>/dev/null)"
-case "$(rn start "$RN")" in *"already running"*) ok "a second start starts no second runner" ;; *) no "a second start starts no second runner" "" ;; esac
-check "status says running" "0" "$(rn status "$RN" >/dev/null; echo $?)"
-
 # A runner the FOLLOWER started must not be its child: the harness kills a Monitor's process tree.
 RF="$(mktemp -d)"; mkdir -p "$RF/state"; cp "$REF/runner.sh" "$RF/"
 printf '#!/usr/bin/env bash\nsleep 20\n' > "$RF/watch.sh"
@@ -1630,6 +1622,14 @@ RFP="$(tr -d '[:space:]' < "$RF/state/runner.pid")"
 check "a runner the follower starts belongs to init, not to the follower" "1" "$(ps -o ppid= -p "$RFP" | tr -d ' ')"
 kill "$FF" "$RFP" 2>/dev/null; wait "$FF" 2>/dev/null
 rm -rf "$RF"
+
+out="$(rn start "$RN" 7 9)"
+case "$out" in "runner: running"*) ok "start brings the runner up" ;; *) no "start brings the runner up" "$out" ;; esac
+RPID="$(tr -d '[:space:]' < "$RN/state/runner.pid")"
+check "the runner is in its own process session" "own" \
+  "$(python3 -c 'import os,sys; print("own" if os.getsid(int(sys.argv[1])) != os.getsid(0) else "shared")' "$RPID" 2>/dev/null)"
+case "$(rn start "$RN")" in *"already running"*) ok "a second start starts no second runner" ;; *) no "a second start starts no second runner" "" ;; esac
+check "status says running" "0" "$(rn status "$RN" >/dev/null; echo $?)"
 
 # A follower killed after the first line, the way the harness kills a Monitor at its cap.
 FOLLOW_POLL=1 bash "$RN/runner.sh" follow "$RN" > "$RN/f1.out" 2>&1 &
