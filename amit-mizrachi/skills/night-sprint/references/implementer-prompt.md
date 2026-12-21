@@ -95,6 +95,8 @@ Two exceptions, only these two. **One command from green: FINISH IT** - a split 
 
 **Nothing to commit (the ceiling fired before any file changed)?** Skip step 1 below: there is no commit to make, and an empty one carries nothing. Your reading is the work, so step 2 carries it: every file you read and what it told you, the approach you settled on and why, the first file to change. Start the summary in step 3 with `CEILING RELAY, nothing committed:` so the morning report shows the ticket outgrew its plan. Then steps 2 to 6 as written.
 
+**A box, seed or walk ticket (its work lands in `<WS>/state/` files, not in the repo)?** A finished state-file row is your changed file: a box brought up, a seed recorded, a flow walked. Hand off at <RELAY_AT_USED>% like any ticket, carry every finished row and the next one to do, and start the summary in step 3 with `RELAY, <done> of <total> done:` (for example `RELAY, 7 of 10 flows done:`). Keep `CEILING RELAY, nothing committed:` for a session that finished no row at all.
+
 THE HANDOFF, in this order:
 {{^BLITZ}}
   1. Commit and push what you have. Not green? Commit as WIP whose body says `SIGNAL: <TAG>-RELAYED` and names the failing checks. Never stash, never revert.
