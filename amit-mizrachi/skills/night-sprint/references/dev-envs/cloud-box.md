@@ -145,6 +145,10 @@ code finding.
   `sleep` out of the box command.
 - `cloud_box_exec` runs a shell command in the box (targeted tests, `psql` on the box's own database, a
   seed). `cloud_box_logs` is the app's preview log.
+- **Read source for a seed or a walk on the box**, not in the local worktree: `cloud_box_exec` with
+  `sed -n` or `grep` under `/workspace/<repo>` (the box runs the same branch heads). A local read of a
+  file inside a tree with its own `AGENTS.md` loads that whole agent file into your window once: one
+  `sed` of an io-server file cost a box ticket about 44k tokens (io-server and io-client agent files).
 
 ### Evals on a box
 
