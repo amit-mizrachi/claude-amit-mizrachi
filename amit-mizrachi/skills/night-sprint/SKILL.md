@@ -229,7 +229,9 @@ Decide that deliberately rather than discovering it in the morning.
    and the 6th (`coralogix-registry`) failed in review and would have failed CI.
    Run `FORMAT_CHECK` once on the base before the first ticket: it must exit 0 on this laptop.
    Run it on zero files too, and on one file of each type the tickets will touch, also when
-   you copy an earlier sprint's gate. macOS ships bash 3.2, where `set -u` calls an empty array
+   you copy an earlier sprint's gate. A branch that runs only when some file changes is never
+   run by the base check, so `ls` every script path the gate names: one night's gate named
+   `node scripts/ci/boot-check.mjs`, which does not exist (boot checks are per MCP). macOS ships bash 3.2, where `set -u` calls an empty array
    unbound: guard every array loop with `[ ${#a[@]} -gt 0 ]`. One night's gate was copied from
    the night before with an unguarded `.hcl` loop and `tofu fmt` on `.hcl`; FIX-FINAL repaired
    it mid-sprint, through two hook-refused edits.
