@@ -156,7 +156,11 @@ follow() {
       fi
       date +%s >> "$RESTARTS"
       printf '%s runner died without SWEEP 0 - restarting it\n' "$(ts)" >> "$STATE/EVENTS.log"
-      if start_runner >/dev/null 2>&1; then
+      # Through a `start` of its own, never start_runner here: a runner forked by this shell is the
+      # follower's CHILD, and stopping the Monitor kills its whole process tree, setsid or not.
+      # `start` exits at once, which hands the runner to init. On 2026-12-21 conductor 1 stopped its
+      # Monitor and the runner that follower had started died with it, 77 seconds into the sprint.
+      if bash "$0" start "$WS" >/dev/null 2>&1; then
         echo "RUNNER-RESTARTED - the runner had died mid-run; it is running again (pid $(runner_pid))"
       fi
     fi

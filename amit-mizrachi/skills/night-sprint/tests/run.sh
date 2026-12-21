@@ -1620,6 +1620,17 @@ check "the runner is in its own process session" "own" \
 case "$(rn start "$RN")" in *"already running"*) ok "a second start starts no second runner" ;; *) no "a second start starts no second runner" "" ;; esac
 check "status says running" "0" "$(rn status "$RN" >/dev/null; echo $?)"
 
+# A runner the FOLLOWER started must not be its child: the harness kills a Monitor's process tree.
+RF="$(mktemp -d)"; mkdir -p "$RF/state"; cp "$REF/runner.sh" "$RF/"
+printf '#!/usr/bin/env bash\nsleep 20\n' > "$RF/watch.sh"
+FOLLOW_POLL=1 bash "$RF/runner.sh" follow "$RF" > /dev/null 2>&1 &
+FF=$!
+sleep 2.5
+RFP="$(tr -d '[:space:]' < "$RF/state/runner.pid")"
+check "a runner the follower starts belongs to init, not to the follower" "1" "$(ps -o ppid= -p "$RFP" | tr -d ' ')"
+kill "$FF" "$RFP" 2>/dev/null; wait "$FF" 2>/dev/null
+rm -rf "$RF"
+
 # A follower killed after the first line, the way the harness kills a Monitor at its cap.
 FOLLOW_POLL=1 bash "$RN/runner.sh" follow "$RN" > "$RN/f1.out" 2>&1 &
 F1=$!
