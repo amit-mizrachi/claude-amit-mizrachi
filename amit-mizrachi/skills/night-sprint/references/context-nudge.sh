@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # night-sprint context nudge - the PostToolUse hook of every sprint session (SESSION_SETTINGS in
 # agents.sh wires it). It measures the session's window after each tool call and tells the session
-# ONCE at WARN_AT_USED and ONCE at RELAY_AT_USED. Silent otherwise, and it never fails a call.
+# ONCE at WARN_AT_USED and ONCE at RELAY_AT_USED, and again after a compaction empties the window.
+# Silent otherwise, and it never fails a call.
 #
 # WHY: the prompts ask each session to measure itself, and two sessions of one night did not. On
 # 2026-12-21 T05 went from 7% to 29% in four minutes with no check, and TEST passed 25% unseen; the
@@ -25,9 +26,12 @@ num() { tr -cd '0-9' < "$WS/$1" 2>/dev/null; }
 WARN="$(num WARN_AT_USED)"; RELAY="$(num RELAY_AT_USED)"; WINDOW="$(num CONTEXT_WINDOW)"
 [ -n "$WARN" ] && [ -n "$RELAY" ] && [ -n "$WINDOW" ] || exit 0
 MARK="$WS/state/.nudge-$SID"
-[ -f "$MARK-relay" ] && exit 0
 USED="$(bash "$WS/context-used.sh" "$SID" "$WINDOW" 2>/dev/null)"
 case "$USED" in ''|*[!0-9]*) exit 0 ;; esac
+# Below the first line with a mark on disk: the harness compacted this session. The window fills a
+# second time, so speak a second time.
+if [ "$USED" -lt "$WARN" ]; then rm -f "$MARK-warn" "$MARK-relay"; exit 0; fi
+[ -f "$MARK-relay" ] && exit 0
 if [ "$USED" -ge "$RELAY" ]; then
   : > "$MARK-relay"
   MSG="Context gauge: $USED% used, past the $RELAY% handoff line. Stop reading and apply the $RELAY% rule of your prompt (CONTEXT RELAY in $WS/PLAN.md) now, before auto-compaction drops your reasoning."

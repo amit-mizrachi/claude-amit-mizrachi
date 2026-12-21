@@ -2473,6 +2473,8 @@ nudge "$MAIN" > "$CN/out"
 python3 -c 'import json,sys; assert "29% used, past the 25% handoff line" in json.load(open(sys.argv[1]))["hookSpecificOutput"]["additionalContext"]' "$CN/out" 2>/dev/null \
   && ok "context-nudge: speaks at RELAY_AT_USED, as hook JSON" || no "context-nudge: speaks at RELAY_AT_USED, as hook JSON" "$(cat "$CN/out")"
 check "context-nudge: and then stays silent" "" "$(nudge "$MAIN")"
+at 60; check "context-nudge: silent right after a compaction" "" "$(nudge "$MAIN")"
+at 270; case "$(nudge "$MAIN")" in *"27% used, past the 25% handoff line"*) ok "context-nudge: speaks again when a compacted session fills up" ;; *) no "context-nudge: speaks again when a compacted session fills up" "" ;; esac
 rm -rf "$CN"
 
 # retro-digest.sh condenses each session's transcript; the retro never reads one whole.
