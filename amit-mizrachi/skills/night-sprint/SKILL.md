@@ -240,6 +240,10 @@ Decide that deliberately rather than discovering it in the morning.
    unbound: guard every array loop with `[ ${#a[@]} -gt 0 ]`. One night's gate was copied from
    the night before with an unguarded `.hcl` loop and `tofu fmt` on `.hcl`; FIX-FINAL repaired
    it mid-sprint, through two hook-refused edits.
+   A check whose failure a bot repairs on the PR (a translation bot fills the other locales) stays
+   in the gate, with that one expected failure printed as a note and exit 0; any other failure of it
+   stays red. One night's gate was red on every ticket that added an `en.json` key, and each session
+   had to decide by eye that the red hid nothing else.
    A check that needs a CI secret stops without it (exit 2 on a missing token): swap it for its
    offline proxy, the test file that runs the same validator, and say so in PLAN.md. One night's
    gate named `check:production-specs`, which needs a repository secret, so the gate was red on
