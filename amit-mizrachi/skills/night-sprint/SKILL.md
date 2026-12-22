@@ -284,11 +284,12 @@ Decide that deliberately rather than discovering it in the morning.
    FIRST line of "What needs a human", while the user may still be at the keyboard, and into
    `LOG.md`. One night's three internal mirrors (T09c2, T10, FIX-FINAL-machina) each became a
    `.manual` step at 3am because machina-mcp wanted an interactive OAuth nobody could give.
-- **An unmerged retro PR means tonight repeats its incidents.** Bootstrap copies the templates of the
-  INSTALLED plugin, so a fix that waits on an open `night-sprint-retro/*` PR in the plugin's repo does not
-  run tonight. Look with `gh pr list -R <plugin repo> --state open --json headRefName,url,createdAt`. When
-  one is open, put this at the top of the kickoff summary: "Merge <url> and update the plugin: <n> sprint
-  fixes wait there since <date>; tonight runs without them." Then go on with the installed version.
+
+   **An unmerged retro PR means tonight repeats its incidents.** Bootstrap copies the templates of the
+   INSTALLED plugin, so a fix that waits on an open `night-sprint-retro/*` PR in the plugin's repo does not
+   run tonight. Look with `gh pr list -R <plugin repo> --state open --json headRefName,url,createdAt`. When
+   one is open, put this at the top of the kickoff summary: "Merge <url> and update the plugin: <n> sprint
+   fixes wait there since <date>; tonight runs without them." Then go on with the installed version.
 4. **Decide the review cadence and settle the reviewer roster** (both below) and state them. By
    default every review is one `deep-review` run. Look for a reviewer line in the invocation and in
    the AGENTS.md / CLAUDE.md files BEFORE you bootstrap, and write `<WS>/REVIEWERS.md` when you find
