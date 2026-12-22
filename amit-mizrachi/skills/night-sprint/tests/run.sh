@@ -372,6 +372,7 @@ grep -q 'writes its OWN state files: `TESTc2.summary`' "$REF/test-prompt.md" && 
 grep -q "You hadn't viewed the live version\" marks that version viewed" "$REF/test-prompt.md" && ok "a not-viewed banner publish is sent once more" || no "a not-viewed banner publish is sent once more" "rule missing"
 grep -q 'reads `$CLAUDE_JOB_DIR` when it runs, never a literal job id' "$REF/plan-template.md" && ok "a relay helper script reads the job dir at run time" || no "a relay helper script reads the job dir at run time" "rule missing"
 grep -q 'When it fails with `ERR_PNPM_NO_OFFLINE_TARBALL`' "$REF/dev-envs/cloud-box.md" && ok "a box install falls back to online when offline fails" || no "a box install falls back to online when offline fails" "rule missing"
+grep -q 'An unmerged retro PR means tonight repeats its incidents' "$REF/../SKILL.md" && ok "kickoff names an unmerged retro PR" || no "kickoff names an unmerged retro PR" "rule missing"
 grep -q 'Read source for a seed or a walk on the box' "$REF/dev-envs/cloud-box.md" && ok "a box ticket reads seed source on the box" || no "a box ticket reads seed source on the box" "rule missing"
 grep -q '\*\*FLAG-OFF PATH\*\* - when PLAN.md gates the feature on a flag' "$REF/review-find-prompt.md" && ok "a review lists what the flag-off path still shows" || no "a review lists what the flag-off path still shows" "rule missing"
 grep -q 'no `2>&1` and no `| tail`' "$REF/test-prompt.md" && ok "TEST pushes in a call of its own" || no "TEST pushes in a call of its own" "rule missing"
