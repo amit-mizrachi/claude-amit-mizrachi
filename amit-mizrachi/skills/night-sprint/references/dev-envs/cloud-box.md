@@ -255,6 +255,13 @@ Stop it:   ask Claude "cloud_box_stop <id>", or the Boxes page in Machina Studio
 The password is a committed test value the preview deploy already posts to Slack, so it goes in the
 block as plain text. The Access token never does.
 
+### "Shapes AI is temporarily unavailable" on every turn
+
+Read the boxes' shared model key before you debug the branch:
+`curl -s http://openrouter-internal.internal/api/v1/key | grep -oE '"limit(_remaining|_reset)?":[^,}]*'`
+in the box. A `limit_remaining` near 0 is a daily limit, back at 00:00 UTC: walk the steps that need
+no model, then the agent steps after the reset. A short model call can still pass, so it proves nothing.
+
 ## When it will not come up
 
 - The `cloud_box_*` tools are not in your tool list, or they answer 401: the MCP is not signed in.
