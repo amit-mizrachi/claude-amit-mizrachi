@@ -154,6 +154,12 @@ code finding.
   "Verify your time zone", "Say hi to the new Shapes AI"), and their X can close the app panel too.
   Start a walk with `["open","/home"],["wait","6000"]`, then `["hide","<popup phrase>"]` before a shot
   and `jsclick` for a control the overlay covers.
+- **Your own Playwright script** (only when `walk-capture` cannot do it, such as a stubbed third-party
+  script): clear both traps once per role before the first step. For the sign-in, add an init script that
+  runs `sessionStorage.setItem("__boxRoleSwitcherAutoLogin","1")`; the login form then stays. For the
+  popups, open `/home` and `/people`, and until 5 seconds pass with none, click the visible `Got it`
+  text, or the close X, which is sometimes a bare `svg` in `.ReactModalPortal` and not a `<button>`.
+  Then save `context.storageState()` and start each step from that file.
 - **Record** with `bash <WS>/walk-capture.sh https://<id>-dev.shapes.services ...` (the RECORDING section
   of your prompt).
 - **A box command that may run over a minute goes in the background:** `cloud_box_exec` with
