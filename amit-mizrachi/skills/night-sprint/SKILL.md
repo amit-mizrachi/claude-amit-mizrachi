@@ -148,7 +148,21 @@ Decide that deliberately rather than discovering it in the morning.
      what it does not cover. A `local-stack` preflight is where you find the boot command and the
      stacks already up (`dev-envs/local-stack.md`); no ticket you write says "restart the stack" or
      "rebuild the env". Write the golden path so each step names what a human should see: the
-     tester records it. A step that needs a person's hand (a tap in a chat client, an approval
+     tester records it. A step that reads a hop the sprint does not change (another service's
+     spans, a page this branch never touches) is backed by evidence from the sprint's own dev env:
+     evidence from a cloud box, an eval stack or production goes in as a plan risk until a
+     prototype ticket shows it in the dev env (2026-12-16: steps 3-4 FAILED because the laptop
+     stack drops mcp-py spans that the research had seen on another stack). Write every command in
+     a step, a pass condition or a GOTCHAS line exactly as it runs when pasted into zsh: an
+     argument holding a `$` the shell must not expand goes in single quotes or carries `\$`
+     (2026-12-16: an unescaped `cx ... "filter $l.x ..."` in the plan and T01's GOTCHAS was copied
+     into three repo docs, and review flagged it).
+     A GOTCHAS line that sends work to the workspace ("a scratch dir under `<WS>/state/`, never in
+     the repo") covers throwaway probes only: the script that generates a committed file goes in
+     the repo with that file (2026-12-18: T01's GOTCHAS put the TS golden-vector generator in
+     `state/t01-scratch`, the committed vectors named a laptop path as their generator, and
+     REVIEW-FINAL sent it back as MEDIUM F1).
+     A step that needs a person's hand (a tap in a chat client, an approval
      press) names the agent path that stands in for it, such as a signed synthetic request, and the
      session takes that path at once: the user is asleep.
    - **Plan artifact.** When the sprint was planned in a published artifact (night-marathon's plan
@@ -204,16 +218,32 @@ Decide that deliberately rather than discovering it in the morning.
    import boundaries, generated-twin parity): read the CI workflow's target list, not only its
    lint job. One night's ruff + biome gate was green and CI then failed `module-size` on three
    files just over 800 lines, a 0.4-second node script nobody ran.
+   That includes every `node scripts/...` assert of a bootstrap or guard workflow: one night's
+   platform gate skipped `assert-cross-project-test-edges.mjs` and CI failed a kit test that read
+   a contract file across projects. Copy a generated-file check WHOLE, its build step before its
+   compare (`pnpm catalog:build && pnpm check:catalog`): a compare against HEAD passes on any
+   committed tree, so one night's bare `pnpm check:catalog` was green while two new tools sat
+   outside the committed catalog, and CI failed it.
+   Add the guards that scan the SOURCE the tickets touch, although CI runs them as tests: a contract
+   script that greps the app trees, a unit test that reads its sibling files. One night's gate had
+   lint only, and CI failed two such guards (an endpoint-constant policy, a one-client-factory test)
+   that take seconds.
    When the repo ships ONE command that runs all of them (a `check:repo` script, a "before every
    commit" line in its build doc), `FORMAT_CHECK` names that command verbatim, never a subset of
    its checks: one night's gate named 2 of its 6 node checks "e.g.", a ticket deleted a Worker,
    and the 6th (`coralogix-registry`) failed in review and would have failed CI.
    Run `FORMAT_CHECK` once on the base before the first ticket: it must exit 0 on this laptop.
    Run it on zero files too, and on one file of each type the tickets will touch, also when
-   you copy an earlier sprint's gate. macOS ships bash 3.2, where `set -u` calls an empty array
+   you copy an earlier sprint's gate. A branch that runs only when some file changes is never
+   run by the base check, so `ls` every script path the gate names: one night's gate named
+   `node scripts/ci/boot-check.mjs`, which does not exist (boot checks are per MCP). macOS ships bash 3.2, where `set -u` calls an empty array
    unbound: guard every array loop with `[ ${#a[@]} -gt 0 ]`. One night's gate was copied from
    the night before with an unguarded `.hcl` loop and `tofu fmt` on `.hcl`; FIX-FINAL repaired
    it mid-sprint, through two hook-refused edits.
+   A check whose failure a bot repairs on the PR (a translation bot fills the other locales) stays
+   in the gate, with that one expected failure printed as a note and exit 0; any other failure of it
+   stays red. One night's gate was red on every ticket that added an `en.json` key, and each session
+   had to decide by eye that the red hid nothing else.
    A check that needs a CI secret stops without it (exit 2 on a missing token): swap it for its
    offline proxy, the test file that runs the same validator, and say so in PLAN.md. One night's
    gate named `check:production-specs`, which needs a repository secret, so the gate was red on
@@ -250,6 +280,20 @@ Decide that deliberately rather than discovering it in the morning.
    (regenerated on every run, so edit the lines above it), so `render.sh` fills `<CONTEXT_WINDOW>`
    and the rungs with the numbers the scripts use. The six are sprint-wide: a `repos/<key>.env` or
    a per-tag vars file that sets one is refused by `bootstrap.sh` and `render.sh`.
+
+   **Probe every login a ticket's write will need, now.** For each MCP server or CLI a ticket or a
+   repo rule will write through overnight (a machina `production/` edit the repo's AGENTS.md says
+   to mirror to internal over machina-mcp, a flag write, an eval seed write), make one read call
+   now. A login that asks for OAuth or answers `ExpiredToken` goes into the kickoff summary as the
+   FIRST line of "What needs a human", while the user may still be at the keyboard, and into
+   `LOG.md`. One night's three internal mirrors (T09c2, T10, FIX-FINAL-machina) each became a
+   `.manual` step at 3am because machina-mcp wanted an interactive OAuth nobody could give.
+
+   **An unmerged retro PR means tonight repeats its incidents.** Bootstrap copies the templates of the
+   INSTALLED plugin, so a fix that waits on an open `night-sprint-retro/*` PR in the plugin's repo does not
+   run tonight. Look with `gh pr list -R <plugin repo> --state open --json headRefName,url,createdAt`. When
+   one is open, put this at the top of the kickoff summary: "Merge <url> and update the plugin: <n> sprint
+   fixes wait there since <date>; tonight runs without them." Then go on with the installed version.
 4. **Decide the review cadence and settle the reviewer roster** (both below) and state them. By
    default every review is one `deep-review` run. Look for a reviewer line in the invocation and in
    the AGENTS.md / CLAUDE.md files BEFORE you bootstrap, and write `<WS>/REVIEWERS.md` when you find
@@ -441,6 +485,7 @@ holds the sprint (and the user) for a run CI does anyway, on the commit that act
 | `references/repos.sh` | shared: the repo a tag works in, and that repo's worktree and branch. Prints nothing in a single-repo sprint |
 | `references/multi-repo.md` | **conductor, at kickoff, multi-repo only**: facts per repo, worktrees, cross-repo edges, per-repo tails, cross-linked PRs, the report |
 | `references/context-used.sh` | the gauge: percent of a window already USED |
+| `references/context-nudge.sh` | the PostToolUse hook of every sprint session: says once at `WARN_AT_USED` and once at `RELAY_AT_USED` that the session passed it |
 | `references/requeue.sh` | put a SKIPPED or BLOCKED tag, and every tag it skipped, back in the queue after its blocker is fixed; refuses a tag whose session is alive |
 | `references/keep-stack.sh` | start a dev stack detached from the session (own process group, no session id, `RECLAIM_KEEP=1`), so closing sessions and the memory reaper cannot stop it; `stop` and `list` for the user |
 | `references/rationale.md` | **maintainer only, never loaded at runtime**: the incident behind every rule here |
@@ -609,6 +654,7 @@ waits and closing finished sessions itself, and logs all of them to `state/EVENT
 | `UNCLOSED <tags>` | The runner's last pass could not remove these finished sessions from the agent list. The work is not affected. Name them in the morning report so the user can `claude rm <id>` them. |
 | `CHAIN-DONE async=<tags>` | Every blocking tag has ended; only async tags (the `CI` ticket, then `RETRO`) still run. **Write the morning report now** - do not wait for CI or the retro - with the CI line as it stands. Keep the follower armed: the runner still revives the CI ticket and closes its session when it ends. |
 | `SWEEP 0 tags= all-sessions-terminal` | The runner **exited** and has removed every finished session, the CI ticket's included - nothing but you is on the agent list. Your follower exits with it. Tags left? Launch the next, `runner.sh start`, and **re-arm the follower**. Sprint complete? If you already wrote the report at `CHAIN-DONE`, post one short addendum: the final CI line from `state/CI.summary` (and `state/CI2.summary`) and the retro line from `state/RETRO.summary` with its PR links; otherwise write the morning report. Never leave the sprint with no running runner and work outstanding. |
+| `ON-BATTERY` | The Mac left AC power mid-sprint; a closed lid now sleeps every session. Tell the user at once (`PushNotification` when loaded): plug in and leave the lid open. Log it; the morning report names the `HOST-SLEPT` gaps in `state/EVENTS.log` as hours lost. |
 | `RUNNER-RESTARTED` | The runner had died mid-run (killed, a restart of the machine) and the follower started it again. Nothing to do. Name it in the morning report. |
 | `RUNNER-DOWN` | The runner died three times in 30 minutes. Nothing is advancing or reviving the sprint. Read `state/runner.log`, fix the cause, then `runner.sh start` and re-arm the follower. |
 | `AGENTS-UNREADABLE` | `claude agents` failed three sweeps in a row, so the runner cannot see any session and revives nothing. Run `claude agents --json --all` from `/` by hand. If that works, the runner's cwd is the problem (`lsof -a -d cwd -p $(cat <WS>/state/runner.pid)`): kill it and `runner.sh start <WS>` again. If it fails too, the CLI is the problem - report it. |

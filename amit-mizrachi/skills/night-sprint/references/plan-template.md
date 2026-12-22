@@ -205,9 +205,9 @@ one early, while it still has most of a window left to explain itself. `T03` bec
 `T03 -> T03c2 -> T03c3`: one ticket, several sessions, still strictly one at a time. That is the
 intended shape of this sprint, not a sign a ticket went wrong.
 
-**Every session manages its own window, and nothing else can.** The sprint cannot send a message
-into a running session - there is no interrupt, no reminder, no script that hands a ticket on from
-outside. A session that does not measure itself runs until the harness auto-compacts it and loses
+**Every session manages its own window, and nothing else can.** No script hands a ticket on from
+outside. A hook (`context-nudge.sh`) tells a session once at each line that it has passed it; the
+session does the rest. A session that does not measure itself runs until the harness auto-compacts it and loses
 the reasoning that mattered. So the handoff is the session's own job, and the same job for every
 role including the conductor.
 
@@ -246,7 +246,12 @@ At `<RELAY_AT_USED>`% used, the session:
    never stashes and never reverts;
 2. fills `<WS>/continuation-prompt.md` into `<WS>/prompt-<TAG>c2.txt` - what landed, criteria
    met and not met, real static check output, files changed and next, every decision and dead end,
-   and the `NEXT_TAG` to launch when the ticket is finally green;
+   and the `NEXT_TAG` to launch when the ticket is finally green. A helper script the successor
+   reruns lives in `<WS>/state/` and reads `$CLAUDE_JOB_DIR` when it runs, never a literal job id:
+   the successor then runs it as is. The prompt carries no command that rewrites a file in place
+   (2026-12-20 TESTc20: a relay's `open(f,"w").write(open(f).read()...)` one-liner, meant to
+   repoint a job id, emptied `nxt.py` and `step.sh`, and the session spent its start rebuilding
+   them from transcripts);
 3. writes `state/<TAG>.summary`, then `state/<TAG>.next`, then `state/<TAG>.status` =
    `RELAYED: <TAG>c2` - **`RELAYED`, never `DONE`**: the ticket is still in flight and `DONE`
    would release the next ticket;
@@ -297,6 +302,7 @@ in `state/EVENTS.log`, timestamped, which is the ledger the morning report is bu
 | `BUDGET-EXHAUSTED <tag>` | capacity never returned; report what did and did not land |
 | `NEEDS-PR` | open the draft PR - writing a PR body is not a script's job |
 | `REVIVE-REFUSED <tag>` | read `state/EVENTS.log` and decide |
+| `ON-BATTERY` | tell the user to plug in and open the lid; log it |
 | `CHAIN-DONE async=<tags>` | every blocking tag has ended and only async tags (the CI ticket) still run. Write the morning report NOW, with the CI state as it stands; keep the Monitor armed |
 | `SWEEP 0 ... all-sessions-terminal` | the watcher exited. Work left? Re-arm it. Sprint over? If the report is already written (CHAIN-DONE), add the final CI line from `state/CI.summary`; otherwise write the report |
 | `SWEEP <n> tags=...` | a heartbeat, and only after a full hour of silence. Nothing to do |

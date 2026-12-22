@@ -48,6 +48,16 @@ if [ -n "$_ns_model" ]; then SESSION_SETTINGS="$SESSION_SETTINGS"',"model":"'"$_
 if [ -n "$_ns_compact" ]; then
   SESSION_SETTINGS="$SESSION_SETTINGS"',"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"'"$_ns_compact"'"}'
 fi
+# The window nudge (context-nudge.sh) goes to every session of a workspace that holds it. A path that
+# JSON or the shell would have to escape gets no hook rather than broken settings.
+if [ -n "${WS:-}" ] && [ -f "$WS/context-nudge.sh" ]; then
+  case "$WS" in
+    /*) case "$WS" in
+          *[!A-Za-z0-9/._-]*) : ;;
+          *) SESSION_SETTINGS="$SESSION_SETTINGS"',"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":"bash '"$WS"'/context-nudge.sh","timeout":10}]}]}' ;;
+        esac ;;
+  esac
+fi
 SESSION_SETTINGS="$SESSION_SETTINGS}"
 unset _ns_model _ns_compact
 

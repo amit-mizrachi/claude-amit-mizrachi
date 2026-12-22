@@ -206,8 +206,9 @@ bash "$W/launch.sh" "$W" T01 >/dev/null 2>&1; check "a serial ticket launches" "
 grep -q "^ns-mr-T01 .* $T/alpha-wt\$" "$MOCK_STATE/launches" && ok "a serial ticket runs in its repo's tree" \
   || no "a serial ticket runs in its repo's tree" "$(cat "$MOCK_STATE/launches")"
 # facts.env pins only the 200k window, which resolves to the 200k model; compaction takes the default.
+# A bootstrapped workspace holds context-nudge.sh, so the hook is in the settings too.
 check "a multi-repo ticket starts on the sprint's settings" \
-  '{"remoteControlAtStartup":false,"model":"opus","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"30"}}' \
+  '{"remoteControlAtStartup":false,"model":"opus","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"30"},"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":"bash '"$W"'/context-nudge.sh","timeout":10}]}]}}' \
   "$(sed -n 's/^ns-mr-T01 //p' "$MOCK_STATE/settings" 2>/dev/null | tail -1)"
 bash "$W/launch.sh" "$W" T02 >/dev/null 2>&1
 check "a blitz ticket's tree sits beside its repo's" "$T/beta-wt-T02" "$(cat "$W/state/T02.cwd" 2>/dev/null)"

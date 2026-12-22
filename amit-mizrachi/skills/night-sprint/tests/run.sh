@@ -320,7 +320,7 @@ check "with facts.env: bootstrap succeeds" "0" "$rc"
 # agents.sh is sourced on the first line of four scripts. A workspace without it has a
 # launcher, a reviver, a runner and a closer that all fail before doing anything.
 for need in agents.sh repos.sh launch.sh advance.sh watch.sh runner.sh revive.sh classify-error.sh \
-            context-used.sh schedule.sh land.sh accept.sh ci-prompt.md render.sh continuation-prompt.md \
+            context-used.sh context-nudge.sh schedule.sh land.sh accept.sh ci-prompt.md render.sh continuation-prompt.md \
             retro-prompt.md retro-digest.sh; do
   [ -f "$BWS/$need" ] && ok "copied $need" || no "copied $need" "absent from $BWS"
 done
@@ -368,8 +368,21 @@ grep -q 'sleep_after_hours: 12' "$REF/dev-envs/cloud-box.md" "$REF/test-prompt.m
 # The test session is on by default and always ends with an Artifact.
 grep -q 'else \*\*`walk`\*\*' "$REF/../SKILL.md" && ok "the test session defaults to walk" || no "the test session defaults to walk" "SKILL.md default is not walk"
 grep -q 'Every TEST session ends with ONE Artifact' "$REF/test-prompt.md" && ok "every TEST session publishes an Artifact" || no "every TEST session publishes an Artifact" "rule missing"
+grep -q 'writes its OWN state files: `TESTc2.summary`' "$REF/test-prompt.md" && ok "a TEST continuation writes its own status file" || no "a TEST continuation writes its own status file" "rule missing"
+grep -q "You hadn't viewed the live version\" marks that version viewed" "$REF/test-prompt.md" && ok "a not-viewed banner publish is sent once more" || no "a not-viewed banner publish is sent once more" "rule missing"
+grep -q 'reads `$CLAUDE_JOB_DIR` when it runs, never a literal job id' "$REF/plan-template.md" && ok "a relay helper script reads the job dir at run time" || no "a relay helper script reads the job dir at run time" "rule missing"
+grep -q 'When it fails with `ERR_PNPM_NO_OFFLINE_TARBALL`' "$REF/dev-envs/cloud-box.md" && ok "a box install falls back to online when offline fails" || no "a box install falls back to online when offline fails" "rule missing"
+grep -q 'An unmerged retro PR means tonight repeats its incidents' "$REF/../SKILL.md" && ok "kickoff names an unmerged retro PR" || no "kickoff names an unmerged retro PR" "rule missing"
+grep -q 'is a REPEAT: count it' "$REF/retro-prompt.md" && ok "a retro reads the open retro PR first" || no "a retro reads the open retro PR first" "rule missing"
+grep -q '__boxRoleSwitcherAutoLogin' "$REF/dev-envs/cloud-box.md" && ok "an own Playwright walk clears sign-in and popups once per role" || no "an own Playwright walk clears sign-in and popups once per role" "rule missing"
+grep -q 'Read source for a seed or a walk on the box' "$REF/dev-envs/cloud-box.md" && ok "a box ticket reads seed source on the box" || no "a box ticket reads seed source on the box" "rule missing"
+grep -q '\*\*FLAG-OFF PATH\*\* - when PLAN.md gates the feature on a flag' "$REF/review-find-prompt.md" && ok "a review lists what the flag-off path still shows" || no "a review lists what the flag-off path still shows" "rule missing"
+grep -q 'no `2>&1` and no `| tail`' "$REF/test-prompt.md" && ok "TEST pushes in a call of its own" || no "TEST pushes in a call of its own" "rule missing"
+grep -q 'isBoxHost(new URL(request.url()).host)' "$REF/walk-capture.mjs" && ok "walk-capture sends the Access headers to the box's MCP Apps host too" || no "walk-capture sends the Access headers to the box's MCP Apps host too" "rule missing"
+grep -q 'ops.push({' "$REF/walk-capture.mjs" && grep -q 'case "jsclick":' "$REF/walk-capture.mjs" && grep -q 'check each claim against `ops`' "$REF/test-prompt.md" && ok "walk-capture logs GraphQL ops and clicks under overlays" || no "walk-capture logs GraphQL ops and clicks under overlays" "rule missing"
 grep -q 'NOT RUN - needs <that STEP>' "$REF/test-prompt.md" && ok "a step behind a post-merge human step is NOT RUN" || no "a step behind a post-merge human step is NOT RUN" "rule missing"
 grep -q "Read that workflow's \`on:\` triggers" "$REF/implementer-prompt.md" && ok "a deploy manual step names its workflow trigger" || no "a deploy manual step names its workflow trigger" "rule missing"
+grep -q 'start the summary in step 3 with `RELAY, <done> of <total> done:`' "$REF/implementer-prompt.md" && ok "a walk ticket's relay names its progress, not a ceiling" || no "a walk ticket's relay names its progress, not a ceiling" "rule missing"
 grep -q "Before step 1, \`git status --short\` lists nothing" "$REF/implementer-prompt.md" && ok "an implementer leaves a clean tree before DONE" || no "an implementer leaves a clean tree before DONE" "rule missing"
 grep -q 'take the agent path at once' "$REF/test-prompt.md" && grep -q 'takes that path at once: the user is asleep' "$REF/../SKILL.md" && ok "a person's press is the agent path, never a DM" || no "a person's press is the agent path, never a DM" "rule missing"
 # The dev env defaults to a cloud box for every sprint; only its preflight falls back.
@@ -787,11 +800,14 @@ done
 sfc() { local m="$1"; shift; mkdir -p "$m"; MOCK_STATE="$m" PATH="$SFBIN:$PATH" "$@"; }
 settings_of() { awk -v n="$2" '$1 == n { sub(/^[^ ]+ /, ""); s = $0 } END { print s }' "$1/settings" 2>/dev/null; }
 launches_of() { awk -v n="$2" '$1 == n' "$1/launches" 2>/dev/null | wc -l | tr -d ' '; }
+# A bootstrapped workspace holds context-nudge.sh, so its sessions start with that hook too.
+hooked() { python3 -c 'import json,sys; d=json.loads(sys.argv[1]); d["hooks"]={"PostToolUse":[{"hooks":[{"type":"command","command":"bash "+sys.argv[2]+"/context-nudge.sh","timeout":10}]}]}; print(json.dumps(d,separators=(",",":")))' "$1" "$2"; }
 DEFWANT='{"remoteControlAtStartup":false,"model":"opus[1m]","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"30"}}'
 
 W="$(code_ws 'MODEL=sonnet[1m]' AUTOCOMPACT_PCT=40)"
 check "a non-default model and percent bootstrap" "0" "$(bs "$W")"
 WANT='{"remoteControlAtStartup":false,"model":"sonnet[1m]","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"40"}}'
+WANT="$(hooked "$WANT" "$W")"
 M="$SF/mock-sprint"
 printf 'go\n' > "$W/prompt-T01.txt"
 sfc "$M" bash "$W/launch.sh" "$W" T01 >/dev/null 2>&1; check "launch: exits 0" "0" "$?"
@@ -830,7 +846,7 @@ M="$SF/mock-research"
 printf 'go\n' > "$W/prompt-T01.txt"
 sfc "$M" bash "$W/launch.sh" "$W" T01 >/dev/null 2>&1; check "research launch: exits 0" "0" "$?"
 check "research launch: one new session named ns-sfr-T01" "1" "$(launches_of "$M" ns-sfr-T01)"
-check "research launch: the ticket starts on the default model and compaction line" "$DEFWANT" \
+check "research launch: the ticket starts on the default model and compaction line" "$(hooked "$DEFWANT" "$W")" \
   "$(settings_of "$M" ns-sfr-T01)"
 
 # The phase chain gets settings no other scenario uses, and its own mock, so its assertions can
@@ -1368,6 +1384,28 @@ grep -q "STUCK BUILD api-error class=transient dns $DNS" "$P/state/EVENTS.log" \
      "$(grep "BUILD" "$P/state/EVENTS.log" | tail -2)"
 check "and it is resumed" "ns-pslug-BUILD-r1 $DNS" "$(lastl | cut -d' ' -f1-2)"
 
+# --- an API-error death that reads `working`/idle is revived after TRANSIENT_STALL_MIN, not STALL_MIN.
+#     On 2026-12-17 FIX-TEST died of ENOTFOUND, read idle, and sat 22 minutes until a human-like
+#     conductor revived it, because only a 25-minute stall made the runner look again.
+ago10() { python3 -c 'import os,sys,time; t=time.time()-600; os.utime(sys.argv[1],(t,t))' "$1"; }
+pw25() { PATH="$PBIN:$PATH" bash "$P/watch.sh" "$P" 0 25 --once >/dev/null 2>&1; }
+DNS2=f0f0f0f0-0000-4000-8000-000000000004
+cp "$FIX/dns-unreachable.jsonl" "$PROJ/$DNS2.jsonl"; ago10 "$PROJ/$DNS2.jsonl"
+printf '%s\n' "$DNS2" > "$P/state/BUILD.session"
+rm -f "$P/state/BUILD.revivals" "$P/state/.acted-BUILD"; : > "$P/state/.watch-seen"
+agent_s "$DNS2" ns-pslug-BUILD working idle
+pw25
+check "a working/idle session dead of ENOTFOUND 10 minutes ago is resumed under a 25-minute stall" \
+      "ns-pslug-BUILD-r1 $DNS2" "$(lastl | cut -d' ' -f1-2)"
+QUIET=f0f0f0f0-0000-4000-8000-000000000005
+cp "$FIX/clean.jsonl" "$PROJ/$QUIET.jsonl"; ago10 "$PROJ/$QUIET.jsonl"
+printf '%s\n' "$QUIET" > "$P/state/BUILD.session"
+rm -f "$P/state/BUILD.revivals" "$P/state/.acted-BUILD"; : > "$P/state/.watch-seen"
+agent_s "$QUIET" ns-pslug-BUILD working idle
+before="$(nlaunch)"
+pw25
+check "a session quiet for 10 minutes with no error still waits the full stall" "$before" "$(nlaunch)"
+
 # --- `blocked` after the laptop slept is its own cause, with its own resume key. On 2026-12-13
 #     four sleeps on battery read as permission prompts and abandoned T03 twice.
 SLP=f0f0f0f0-0000-4000-8000-000000000003
@@ -1577,6 +1615,17 @@ wait_for() {
   kill "$1" 2>/dev/null; wait "$1" 2>/dev/null; return 124
 }
 
+# A runner the FOLLOWER started must not be its child: the harness kills a Monitor's process tree.
+RF="$(mktemp -d)"; mkdir -p "$RF/state"; cp "$REF/runner.sh" "$RF/"
+printf '#!/usr/bin/env bash\nsleep 20\n' > "$RF/watch.sh"
+FOLLOW_POLL=1 bash "$RF/runner.sh" follow "$RF" > /dev/null 2>&1 &
+FF=$!
+sleep 2.5
+RFP="$(tr -d '[:space:]' < "$RF/state/runner.pid")"
+check "a runner the follower starts belongs to init, not to the follower" "1" "$(ps -o ppid= -p "$RFP" | tr -d ' ')"
+kill "$FF" "$RFP" 2>/dev/null; wait "$FF" 2>/dev/null
+rm -rf "$RF"
+
 out="$(rn start "$RN" 7 9)"
 case "$out" in "runner: running"*) ok "start brings the runner up" ;; *) no "start brings the runner up" "$out" ;; esac
 RPID="$(tr -d '[:space:]' < "$RN/state/runner.pid")"
@@ -1732,6 +1781,17 @@ check "the original stays in the session file" "$DSID" "$(cat "$D/state/T02.sess
 grep -q '^forked-stopped ' "$D/state/T02.revivals" && ok "the ledger says forked-stopped" \
   || no "the ledger says forked-stopped" "$(cat "$D/state/T02.revivals" 2>/dev/null)"
 rm -f "$DC/mock/fork-note"
+
+# A session that died before its first turn has no transcript: restart it, do not resume it.
+dreset; drow working idle null
+printf 'never-started-sid\n' > "$D/state/T02.session"; [ -f "$D/prompt-T02.txt" ] || printf 'go\n' > "$D/prompt-T02.txt"
+printf '[]' > "$DC/mock/agents.json"
+out="$(cd "$DC/wt" && denv bash "$D/revive.sh" "$D" T02 ended-without-signal 2>&1)"
+case "$out" in
+  *"rung=resume"*) no "a session with no transcript is restarted, not resumed" "$out" ;;
+  *"rung=restart"*) ok "a session with no transcript is restarted, not resumed" ;;
+  *) no "a session with no transcript is restarted, not resumed" "$out" ;;
+esac
 
 # A resume that started (rc=0) but whose id does not resolve must not fall through to a restart.
 dreset; drow working idle null; echo 0 > "$DC/mock/register"
@@ -2403,6 +2463,38 @@ printf %s "$got" | python3 -c 'import json,sys; json.load(sys.stdin)' \
   && ok "SESSION_SETTINGS is valid JSON" || no "SESSION_SETTINGS is valid JSON" "got: $got"
 rm -rf "$SS"
 
+# walk-capture.sh with a relative out-dir and steps file, run from the folder that holds them.
+WC="$(mktemp -d)"; mkdir -p "$WC/bin" "$WC/run" "$WC/cache/walk-capture-1.62.0/node_modules/playwright" "$WC/cache/walk-capture-1.62.0/node_modules/.bin"
+printf '#!/bin/sh\nexit 0\n' > "$WC/cache/walk-capture-1.62.0/node_modules/.bin/playwright"
+printf '#!/bin/sh\necho "$3 $4"\n' > "$WC/bin/node"
+chmod +x "$WC/bin/node" "$WC/cache/walk-capture-1.62.0/node_modules/.bin/playwright"; echo '[]' > "$WC/run/s.json"
+check "walk-capture.sh takes a relative out-dir and steps file" "$(cd "$WC/run" && pwd)/out $(cd "$WC/run" && pwd)/s.json" \
+  "$(cd "$WC/run" && PATH="$WC/bin:$PATH" NIGHT_SPRINT_CACHE="$WC/cache" WALK_LOGIN_PASSWORD=x bash "$REF/walk-capture.sh" http://localhost:1 out s.json 2>&1)"
+rm -rf "$WC"
+
+# context-nudge.sh: one message at each line, nothing for a subagent, nothing below the lines.
+CN="$(mktemp -d)"; mkdir -p "$CN/state" "$CN/home/.claude/projects/p"
+cp "$REF/context-nudge.sh" "$REF/context-used.sh" "$CN/"
+echo 20 > "$CN/WARN_AT_USED"; echo 25 > "$CN/RELAY_AT_USED"; echo 1000 > "$CN/CONTEXT_WINDOW"
+at() { printf '{"type":"assistant","message":{"usage":{"input_tokens":%s}}}\n' "$1" > "$CN/home/.claude/projects/p/s-1.jsonl"; }
+nudge() { printf '%s' "$1" | HOME="$CN/home" bash "$CN/context-nudge.sh"; }
+MAIN='{"session_id":"s-1"}'
+at 100; check "context-nudge: silent below the first line" "" "$(nudge "$MAIN")"
+at 210; case "$(nudge "$MAIN")" in *"21% used, past the 20% line"*) ok "context-nudge: speaks at WARN_AT_USED" ;; *) no "context-nudge: speaks at WARN_AT_USED" "" ;; esac
+check "context-nudge: says it once" "" "$(nudge "$MAIN")"
+at 290; check "context-nudge: a subagent's call says nothing" "" "$(nudge '{"session_id":"s-1","agent_id":"a"}')"
+nudge "$MAIN" > "$CN/out"
+python3 -c 'import json,sys; assert "29% used, past the 25% handoff line" in json.load(open(sys.argv[1]))["hookSpecificOutput"]["additionalContext"]' "$CN/out" 2>/dev/null \
+  && ok "context-nudge: speaks at RELAY_AT_USED, as hook JSON" || no "context-nudge: speaks at RELAY_AT_USED, as hook JSON" "$(cat "$CN/out")"
+check "context-nudge: and then stays silent" "" "$(nudge "$MAIN")"
+at 60; check "context-nudge: silent right after a compaction" "" "$(nudge "$MAIN")"
+at 270; case "$(nudge "$MAIN")" in *"27% used, past the 25% handoff line"*) ok "context-nudge: speaks again when a compacted session fills up" ;; *) no "context-nudge: speaks again when a compacted session fills up" "" ;; esac
+# context-used.sh: right after a compaction the last turn still holds the full window.
+CU="$(ls "$CN"/home/.claude/projects/*/s-1.jsonl | head -1)"
+at 290; echo '{"type":"system","subtype":"compact_boundary","compactMetadata":{"preTokens":290000,"postTokens":31000}}' >> "$CU"
+check "context-used: reads the compacted size, not the turn before it" "3" "$(HOME="$CN/home" bash "$CN/context-used.sh" s-1 1000000)"
+rm -rf "$CN"
+
 # retro-digest.sh condenses each session's transcript; the retro never reads one whole.
 RD="$(mktemp -d)"; mkdir -p "$RD/state" "$RD/projects/p"
 echo abcd1234 > "$RD/state/T01.session"; echo gone0000 > "$RD/state/T02.session"
@@ -2412,12 +2504,16 @@ rows = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id":
 rows += [{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t%d" % i, "content": "x" * 4096}]}} for i in range(3)]
 rows += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "b1", "name": "Bash", "input": {"command": "pnpm lint"}}]}},
          {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b1", "is_error": True, "content": "lint failed: no-floating-promises"}]}}]
+rows += [{"type": "assistant", "message": {"content": [], "usage": {"input_tokens": 1000, "cache_read_input_tokens": 290000}}},
+         {"type": "system", "subtype": "compact_boundary", "compactMetadata": {"trigger": "auto", "preTokens": 295490}}]
 open(sys.argv[1], "w").write("\n".join(json.dumps(r) for r in rows) + "\nnot json\n")
 PY2
 CLAUDE_CONFIG_DIR="$RD" bash "$REF/retro-digest.sh" "$RD" >/dev/null 2>&1
 check "retro-digest.sh writes its page" "0" "$?"
 DG="$(cat "$RD/state/RETRO.digest.md" 2>/dev/null)"
 printf '%s' "$DG" | grep -q 'calls: Read 3, Bash 1' && ok "it counts tool calls by name" || no "it counts tool calls by name" "$DG"
+printf '%s' "$DG" | grep -q 'peak context: 291k tokens' && printf '%s' "$DG" | grep -q 'AUTO-COMPACTED 1 time(s), at 295k' \
+  && ok "it names the peak context and an auto-compaction" || no "it names the peak context and an auto-compaction" "$DG"
 printf '%s' "$DG" | grep -q 'read 3 times: `/r/a.ts`' && ok "it names a file read three times" || no "it names a file read three times" "$DG"
 printf '%s' "$DG" | grep -q 'Bash pnpm lint -> lint failed: no-floating-promises' && ok "it quotes a failed call" || no "it quotes a failed call" "$DG"
 printf '%s' "$DG" | grep -q 'no transcript found for session `gone0000`' && ok "a missing transcript is one line, not a crash" \

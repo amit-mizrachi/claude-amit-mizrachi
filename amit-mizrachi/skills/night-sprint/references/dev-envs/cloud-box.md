@@ -14,6 +14,20 @@ the box stays up after the sprint so the user can open it in the morning. Source
   If the box fails on start with `machina_fetch_failed ... 403`, the box service cannot read
   shapes-machina yet: start it again without `machina_branch`, and write the machina side as "not
   covered" with that error.
+- **Machina now lives in shapes-platform `machina/`, and a box does not serve it.** shapes-machina is
+  archived, yet every box boots Machina from `/workspace/shapes-machina` at that archived main
+  (`machina/apps/cloud-dev-env/src/image-constants.ts` `MACHINA_REPO`), `machina_estate: production`
+  included. So a platform branch's `machina/production` change (a toolkit, a skill, an agent spec) is
+  NOT on the box. Before the first step that needs it, overlay each changed file and re-prepare, as
+  one background `cloud_box_exec`, then check the new text is in the rendered `kv.json`:
+  copy `/workspace/shapes-platform/machina/<path>` over `/workspace/shapes-machina/<path>`; find the
+  Machina supervisor (`box-supervise.sh`) pid `S`; `kill -STOP $S`; stop its children's process
+  groups; from `/workspace/shapes-platform/scripts/dev` run `env $(tr '\0' '\n' < /proc/$S/environ |
+  grep -E '^(MACHINA_|CLOUD_)') AWS_MOCK_URL=http://127.0.0.1:5000 MACHINA_SHAPES_DB=dreamteam_io_db
+  MACHINA_SHAPES_DB_HOST=127.0.0.1 MACHINA_SHAPES_DB_PORT=5432 bash host-scripts/machina-worker.sh
+  prepare shapes-platform <port in /proc/$S/cmdline>`; `kill -CONT $S`. Write the overlay into the report. Without it the
+  walk tests the old text (agent-new-select-option TEST: found it only after booting, spent its window
+  on the overlay and relayed before step 1).
 - A `machina_branch` box starts with an EMPTY local Machina CONFIG KV for anything the boot does not
   seed. Gen UI is the case that bit: no `mcp-apps/policy` key, so every form is refused and the walk
   reads like a code bug (2026-12-13, TEST-1 blocked golden steps 1-6). Before the first Gen UI step,
@@ -42,6 +56,10 @@ https://api-dev.shapes.services/mcp` if it is missing, then `/mcp` > cloud-boxes
    message, while the user may still be there: "Refresh <profile> now: it expires <time | at an
    unknown time>; walk-capture, the local-stack fallback and local evals need it." One night it
    expired 54 minutes after kickoff, and the walk video, the fallback and two eval runs were lost.
+   Log the result in LOG.md `Decided without asking` as `<profile> expires <time>` or `<profile>
+   expiry unknown, refresh asked in the kickoff message`, never as `valid`: an answering
+   `get-caller-identity` says nothing about the morning. On 2026-12-15 the log said `valid` with no
+   `expiration` saved, the profile expired 1.5 hours in, and the eval ticket waited 5 hours.
 
 ## Start it, or reuse it
 
@@ -59,6 +77,11 @@ on their Boxes page in Machina Studio.
    no Slack connection, and every Slack step ends NOT RUN (notifications-genui-test: steps 5, 9 and
    10). PLAN.md's safety rule still decides who a Slack send may reach. Nobody can answer the "you
    already have a box" question tonight, so `if_exists: "use"` is the answer. Write the id at once: `echo <id> > <WS>/state/ENV.id`.
+   A box exports no telemetry: `cloud_box_start` has no `WITH_TELEMETRY` switch. Prove a golden
+   step that checks spans or `agent.*` records from the box's own service log (`cloud_box_exec`, a
+   `grep` over the preview log). A record that only the OTel exporter sends stays `NOT RUN
+   (partial)`: name the record and the Coralogix query for a check after deploy in that row
+   (machina-webhook-channel: step 11, `agent.webhook.delivery`).
 3. Poll `cloud_box_status` every 60 seconds until `ready`: about 4 to 6 minutes, up to 25 on a fresh
    image snapshot. `failed`: read `cloud_box_logs`, record the error, and go to "When it will not
    come up".
@@ -99,7 +122,10 @@ background `cloud_box_exec`:
 
 1. `git pull --ff-only origin <branch>`.
 2. When the pull changed a lockfile, a `package.json` or a vendored tarball:
-   `pnpm install --frozen-lockfile --offline`.
+   `pnpm install --frozen-lockfile --offline`. When it fails with `ERR_PNPM_NO_OFFLINE_TARBALL`
+   (the box store predates a new package), run `pnpm install --frozen-lockfile` online, then touch
+   one source file of each Worker that the install changed, so it rebuilds against the new
+   `node_modules` (the pull-time rebuild ran before the install; 2026-12-18 T01c2).
 3. In shapes-platform, build every workspace package under `packages/` the pull changed, with its
    dependants: `pnpm --filter "<package name>..." run build`.
 4. Read the tail of `/workspace/shapes-platform/scripts/dev/.local-infra/cloud-preview.log` after
@@ -119,6 +145,21 @@ code finding.
   draw there (io-client closes the guided walk and the Take me there card below 900px). Before you
   mark a missing desktop control FAIL, widen the page and look again:
   `["eval", "Object.defineProperty(window,'innerWidth',{configurable:true,get:()=>1440}); window.dispatchEvent(new Event('resize'))"]`.
+  An app panel (Surveys at `/apps/<n>`) can stay blank even after that; walk it with
+  `walk-capture.sh` (a 1440px window) instead of a third retry.
+- **The box signs you in as `super-admin@shapes.co` by itself.** A `["login", ...]` step in
+  `walk-capture` then fails (the app leaves `/login` on its own). To act as another role, use the
+  `Role:` control in the top bar; say in TEST-REPORT.md which role each step ran as.
+- **Promo popups come back on every load** ("Meet Vibe Views", "Shapes wherever your people are",
+  "Verify your time zone", "Say hi to the new Shapes AI"), and their X can close the app panel too.
+  Start a walk with `["open","/home"],["wait","6000"]`, then `["hide","<popup phrase>"]` before a shot
+  and `jsclick` for a control the overlay covers.
+- **Your own Playwright script** (only when `walk-capture` cannot do it, such as a stubbed third-party
+  script): clear both traps once per role before the first step. For the sign-in, add an init script that
+  runs `sessionStorage.setItem("__boxRoleSwitcherAutoLogin","1")`; the login form then stays. For the
+  popups, open `/home` and `/people`, and until 5 seconds pass with none, click the visible `Got it`
+  text, or the close X, which is sometimes a bare `svg` in `.ReactModalPortal` and not a `<button>`.
+  Then save `context.storageState()` and start each step from that file.
 - **Record** with `bash <WS>/walk-capture.sh https://<id>-dev.shapes.services ...` (the RECORDING section
   of your prompt).
 - **A box command that may run over a minute goes in the background:** `cloud_box_exec` with
@@ -129,6 +170,37 @@ code finding.
   `sleep` out of the box command.
 - `cloud_box_exec` runs a shell command in the box (targeted tests, `psql` on the box's own database, a
   seed). `cloud_box_logs` is the app's preview log.
+- **Read source for a seed or a walk on the box**, not in the local worktree: `cloud_box_exec` with
+  `sed -n` or `grep` under `/workspace/<repo>` (the box runs the same branch heads). A local read of a
+  file inside a tree with its own `AGENTS.md` loads that whole agent file into your window once: one
+  `sed` of an io-server file cost a box ticket about 44k tokens (io-server and io-client agent files).
+
+### Evals on a box
+
+Facts from one night of eval runs on boxes (2026-12-16, five sessions on one eval ticket):
+
+- **Seed:** when `cloud_box_start` with `features: ["evals"]` fails at once with
+  `seed_door_unconfigured` (the seed door answers 503), take a seed from eval-ops
+  `get_seed_archive_handle` and start again with `evals_seed_url`, its sha256 and version.
+- **A full bench can kill the box.** Two of three full `shapes_agent` runs (300+ cases) OOM-killed
+  the box's io-server; it does not restart, and every later case ends `target_unreachable:http_502`.
+  Run the bench in slices of about 60 cases (runs of 62, 38 and 28 ended clean), and read `dmesg`
+  for an OOM kill before you read no-verdict cases as a regression.
+- **Laptop eval-ops needs role tokens in the sprint's own checkout.** A case still in an open PR
+  runs on laptop eval-ops, and its `POST /run` with `box_id` answers `box_role_mint_unconfigured`
+  until the internal sprint worktree holds
+  `packages/evals/tenant-auth/src/shapes_evals/tenant_auth/role_tokens.json` (git-ignored, one per
+  checkout) or eval-ops starts with `EVALS_ROLE_TOKENS_JSON` / `EVALS_ROLE_TOKENS_SECRET`. When the
+  plan has an eval step, put one of them in place at kickoff, while the user can approve it: at
+  night the auto-mode classifier refused the copy from another checkout, and the golden eval step
+  ended BLOCKED (2026-12-17).
+- **Targeted turns first.** Run a hand-driven turn before the bench on that box: the baseline turn
+  that waited for the bench found io-server dead and never ran.
+- **What a box cannot measure:** per-model tokens and cost (`cost_harvest: no_spans`), Gen UI form
+  and card cases and about 40% of the bench (`not_runnable`, tools missing on a box), and any
+  provider other than the DUT agent's own. An acceptance criterion that needs one of these is unmet
+  by design: write it as unmet in the ticket and the PR body when the ticket starts, and spend no
+  run on it.
 
 ### Evals on it
 

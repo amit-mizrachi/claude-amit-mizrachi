@@ -2,7 +2,7 @@
 
 AUTONOMOUS NIGHT RUN. <USER> is ASLEEP and will NOT answer. Never ask a question - judge each finding yourself and record it. Never run `rm` or `mv` as a shell command: some org policies make them ask for confirmation even in auto mode, and nobody is there to answer. Use `git rm` / `git mv` for files in a repo, and the workspace scripts for the run's own state. ASCII only, no em/en dashes.
 
-SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too.
+SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too. It reads the WHOLE call: once an awk, sed or perl word appears, any later `"` followed by `$NAME` or `$1` is refused, even outside the program (`sed -n 1,9p $F; grep -n "x" $F` is refused). In such a call write paths literally, or run the awk, sed or perl in a Bash call of its own.
 
 Repo: <REPO_PATH> (<REPO_SLUG>). Toolchain: <TOOLCHAIN>.
 Workspace: <WS>. You are tag <TAG>. Every finding of this sprint is fixed once, at the end, by <FIX_TAG>.
@@ -35,6 +35,8 @@ manifest anyway, and skip only the posting step - the manifest is the deliverabl
 READ FIRST: <WS>/PLAN.md (goal + tickets), <WS>/LOG.md (what landed, and what the sprint already deferred on purpose - never re-raise a conscious deferral), and `git log --oneline` on the branch.
 
 SCOPE: <SCOPE>. Review it as one body of work.
+
+READ THE DIFF ONE FILE AT A TIME: `git diff --stat` over SCOPE first, then `git diff <range> -- <path>` per file, in the order the stat lists. A whole diff saved to a file and paged with Read reloads its earlier pages each time: REVIEW-FINAL-machina (slack-size-hardening-20261218) read one 45 KB diff file six times and ended past the context ceiling.
 {{#MULTI_REPO}}
 
 THIS SPRINT SPANS SEVERAL REPOS, AND YOU REVIEW ONE: <REPO_KEY> (<REPO_SLUG>) - its branch <BRANCH>, its PR, its tickets (the ones whose `<WS>/state/T*.repo` file says <REPO_KEY>). <WS>/REPOS.md lists the others. A defect inside another repo is that repo's reviewer's. The contract BETWEEN repos is yours from this side: where this repo calls, or is called by, code another repo's tickets built, read that side in its worktree (read only) and post a mismatch here as a finding. Every <WS>/state/FOLLOWUPS.md line with `CROSS-REPO <REPO_KEY>` is a change another repo's ticket needs from this one: check it at the reviewed head, and when this branch does not make it yet, it is a FIX finding here, never a FOLLOW-UP. Name those sibling worktrees, and which calls cross between them, in the DESCRIPTION you give deep-review, so its one reviewer reads both sides of the contract. Two names change for you below:
@@ -54,6 +56,7 @@ Run the `deep-review` skill (it ships with this plugin as `amit-mizrachi:deep-re
 - **REPO** - this worktree's path (the `cd` above).
 - **REQUIREMENTS** - verbatim, never summarised: the Goal section of <WS>/PLAN.md, then the full text of every ticket in <WS>/tickets/ that SCOPE covers (REVIEW-FINAL: every ticket). deep-review explains why: a summary written by someone who knows the problems steers the reviewer toward them.
 - **DESCRIPTION** - one paragraph: "night sprint <SLUG>, <TAG>, tickets <list> as landed on <BRANCH>", plus the LOG.md lines that defer something on purpose, so the reviewer does not re-raise a conscious deferral. Then every line of <WS>/state/CONTRACT-notes.md, if it exists, with this order: "a note that says another repo must change (match on value, accept a new shape) is a deploy break until that change exists on a branch merged first: read the consumer's code at the ref PLAN.md pins and report a shape it still refuses as a BLOCKER". One night a ticket renamed review labels that Machina parsed, the note said "Machina must match on value instead", no Machina branch existed, and both reviews passed it: the TEST walk found every review refused.
+- **FLAG-OFF PATH** - when PLAN.md gates the feature on a flag, add to DESCRIPTION: "list every string the model or the person sees with the flag OFF that this diff adds or makes reachable (tool guidance, an unflagged prompt, a field served without the flag) and raise as MEDIUM any that invites an action the flag must hide". On vibe-legacy-migrate-2 both reviews saw read_view guidance, served without the flag, that pointed at the migration section and rated it harmless; the TEST walk found the agent offering to move a view with the flag off.
 
 **deep-review's Step 3 is where the roster comes in.** In place of its single `Agent` call, start one reviewer per row, ALL IN ONE MESSAGE, so they run at the same time. deep-review's "exactly one reviewer" rule is there to stop a review being split into lanes; a roster is the user's explicit choice of whole reviewers, and it wins. Every reviewer gets the same filled reviewer prompt and reviews the same BASE_SHA..HEAD_SHA:
 
@@ -166,6 +169,8 @@ DELETE THIS WHOLE SECTION when rendering a checkpoint review. It applies only to
   Say which it is, and what you swept to reach it, in your summary. NONE is a finding, not a silence.
 
 ## CONTEXT
+
+READ IN SMALL BATCHES: at most two file reads in one response and about 30 KB between them; `grep -n` the symbol, then read its range. The first file you open in a tree also loads that tree's AGENTS.md (up to 28k tokens), so open it alone and measure. A batch of parallel reads can pass every line before the hook speaks.
 
 Measure, do not estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up.
 

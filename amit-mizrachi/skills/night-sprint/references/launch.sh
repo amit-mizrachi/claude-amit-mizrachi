@@ -113,6 +113,19 @@ if [ ! -f "$STATE/$TAG.cwd" ] && { [ -f "$STATE/$TAG.isolate" ] || [ -f "$STATE/
   OWN="$WT-$TAG"
   if git -C "$OWN" rev-parse --git-dir >/dev/null 2>&1; then
     out="reused"
+    # A tree left by an EARLIER sprint on the same branch sits at that night's commit. A snapshot
+    # must read the tip as it stands now: a review finder at the old commit reviews old code.
+    if [ ! -f "$STATE/$TAG.isolate" ]; then
+      if moved="$(git -C "$OWN" checkout -q --detach "$BR" 2>&1)"; then
+        out="reused, moved to $(git -C "$OWN" rev-parse --short HEAD)"
+      else
+        echo "launch: could not move $TAG's reused worktree $OWN to $BR: $moved" >&2
+        echo "BLOCKED: could not create its worktree at $OWN (reused tree will not move to $BR)" > "$STATE/$TAG.status"
+        rmdir "$STATE/claim-$TAG" 2>/dev/null
+        note "FAILED reused worktree $OWN: $moved - claim released"
+        exit 1
+      fi
+    fi
   elif [ -f "$STATE/$TAG.isolate" ]; then
     if git -C "$WT" rev-parse -q --verify "refs/heads/$BR--$TAG" >/dev/null; then
       out="$(git -C "$WT" worktree add -q "$OWN" "$BR--$TAG" 2>&1)"

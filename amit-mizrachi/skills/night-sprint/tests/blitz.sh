@@ -131,6 +131,19 @@ bash "$W4/schedule.sh" "$W4" >/dev/null
 check "a running async tag holds no slot either" "T09" "$(launched)"
 
 echo
+echo "== a snapshot tree left by an earlier sprint moves to the branch tip =="
+# slack-size-hardening-20261218: REVIEW-C1-machina reused the earlier night's tree at 5f166d806
+# and reviewed an old commit until the finder noticed.
+W6="$T/ws6"; new_ws "$W6" 0; reset_mock
+old="$(git -C "$T/wt" rev-parse HEAD)"
+git -C "$T/wt" worktree add -q --detach "$T/wt-REVIEW-C7" "$old"
+( cd "$T/wt" && printf 'new\n' > new.txt && git add new.txt && git commit -q -m new )
+prompt "$W6" REVIEW-C7; : > "$W6/state/REVIEW-C7.snapshot"
+bash "$W6/launch.sh" "$W6" REVIEW-C7 >/dev/null 2>&1
+check "the reused finder tree is at the sprint branch tip" "$(git -C "$T/wt" rev-parse HEAD)" \
+  "$(git -C "$T/wt-REVIEW-C7" rev-parse HEAD 2>/dev/null)"
+
+echo
 echo "== advance.sh keeps a continuation in its ticket's tree =="
 W3="$T/ws3"; new_ws "$W3" 1; reset_mock
 prompt "$W3" T08c2

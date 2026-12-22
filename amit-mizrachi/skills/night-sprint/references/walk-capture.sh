@@ -60,7 +60,10 @@ if [ -z "${WALK_LOGIN_PASSWORD:-}" ] && [ "$IS_BOX" = 1 ] && grep -q '"login"' "
   export WALK_LOGIN_PASSWORD
 fi
 
+# Absolute BEFORE the cd below: a relative <out-dir> or <steps.json> is the caller's.
 mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)"
+STEPS="$(cd "$(dirname "$STEPS")" && pwd)/$(basename "$STEPS")"
 cp "$HERE/walk-capture.mjs" "$CACHE/walk-capture.mjs"
 cd "$CACHE"
-WALK_CAPTURE_TITLE="$TITLE" node "$CACHE/walk-capture.mjs" "$BASE" "$(cd "$OUT" && pwd)" "$(cd "$(dirname "$STEPS")" && pwd)/$(basename "$STEPS")"
+WALK_CAPTURE_TITLE="$TITLE" node "$CACHE/walk-capture.mjs" "$BASE" "$OUT" "$STEPS"
