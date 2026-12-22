@@ -224,6 +224,10 @@ Decide that deliberately rather than discovering it in the morning.
    compare (`pnpm catalog:build && pnpm check:catalog`): a compare against HEAD passes on any
    committed tree, so one night's bare `pnpm check:catalog` was green while two new tools sat
    outside the committed catalog, and CI failed it.
+   Add the guards that scan the SOURCE the tickets touch, although CI runs them as tests: a contract
+   script that greps the app trees, a unit test that reads its sibling files. One night's gate had
+   lint only, and CI failed two such guards (an endpoint-constant policy, a one-client-factory test)
+   that take seconds.
    When the repo ships ONE command that runs all of them (a `check:repo` script, a "before every
    commit" line in its build doc), `FORMAT_CHECK` names that command verbatim, never a subset of
    its checks: one night's gate named 2 of its 6 node checks "e.g.", a ticket deleted a Worker,
