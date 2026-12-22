@@ -115,8 +115,9 @@ after you have proved the failures are gone.
 2. **Re-run the golden-path steps that failed.** They are named in <WS>/state/TEST-REPORT.md
    along with how the tester got the stack or suite running. Do not re-walk steps that passed.
 3. Rewrite <WS>/state/GOLDEN.verdict with the honest result:
-     echo "PASS <n> steps (repaired by <TAG>)" > <WS>/state/GOLDEN.verdict
+     echo "PASS <n> of <total> steps (repaired by <TAG>)" > <WS>/state/GOLDEN.verdict
      echo "FAIL step <n>: <what still breaks>"  > <WS>/state/GOLDEN.verdict
+   Keep every `; NOT RUN step <n>: <why>` the tester's line or TEST-REPORT.md holds.
    Append what you re-ran, and its real output, to <WS>/state/TEST-REPORT.md.
 4. **Still failing? Stop.** You get one pass, not a loop. Leave the FAIL verdict, write
    `BLOCKED: golden path still failing - <step and error>` as your status, leave `.next` EMPTY,

@@ -90,10 +90,11 @@ Before you write your status, `git status --short --untracked-files=no` in every
 1. Write the per-step results to <WS>/state/TEST-REPORT.md.
 
 2. Write the acceptance verdict - the golden path's own result, one line:
-     echo "PASS <n> steps" > <WS>/state/GOLDEN.verdict
+     echo "PASS <n> of <total> steps" > <WS>/state/GOLDEN.verdict
      echo "FAIL step <n>: <what broke>" > <WS>/state/GOLDEN.verdict
      echo "UNKNOWN <why you could not run it>" > <WS>/state/GOLDEN.verdict
-   The morning report's headline is built from this file, not from your status.
+   The morning report's headline is built from this file, not from your status. When a step was
+   NOT RUN, end the line with `; NOT RUN step <n>: <why>`, whichever form you wrote.
 
 3. **Did an IN-SCOPE step fail?** That decides everything below, so settle it here.
    - Yes -> you get ONE bounded repair pass, and it is not yours to walk. Write each failure as
