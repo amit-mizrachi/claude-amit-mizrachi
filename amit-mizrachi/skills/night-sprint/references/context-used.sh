@@ -67,6 +67,11 @@ for line in sys.stdin:
         row = json.loads(line)
     except Exception:
         continue
+    # A compaction empties the window, and the turn before it still holds the full number. Until the
+    # next turn lands, the size the harness recorded is the reading.
+    if row.get("type") == "system" and row.get("subtype") == "compact_boundary":
+        used = (row.get("compactMetadata") or {}).get("postTokens") or used
+        continue
     if row.get("type") != "assistant" or row.get("isSidechain"):
         continue
     msg = row.get("message")

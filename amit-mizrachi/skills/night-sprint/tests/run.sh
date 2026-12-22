@@ -2489,6 +2489,10 @@ python3 -c 'import json,sys; assert "29% used, past the 25% handoff line" in jso
 check "context-nudge: and then stays silent" "" "$(nudge "$MAIN")"
 at 60; check "context-nudge: silent right after a compaction" "" "$(nudge "$MAIN")"
 at 270; case "$(nudge "$MAIN")" in *"27% used, past the 25% handoff line"*) ok "context-nudge: speaks again when a compacted session fills up" ;; *) no "context-nudge: speaks again when a compacted session fills up" "" ;; esac
+# context-used.sh: right after a compaction the last turn still holds the full window.
+CU="$(ls "$CN"/home/.claude/projects/*/s-1.jsonl | head -1)"
+at 290; echo '{"type":"system","subtype":"compact_boundary","compactMetadata":{"preTokens":290000,"postTokens":31000}}' >> "$CU"
+check "context-used: reads the compacted size, not the turn before it" "3" "$(HOME="$CN/home" bash "$CN/context-used.sh" s-1 1000000)"
 rm -rf "$CN"
 
 # retro-digest.sh condenses each session's transcript; the retro never reads one whole.
