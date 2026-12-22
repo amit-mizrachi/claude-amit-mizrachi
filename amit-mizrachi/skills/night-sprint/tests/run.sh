@@ -1779,6 +1779,17 @@ grep -q '^forked-stopped ' "$D/state/T02.revivals" && ok "the ledger says forked
   || no "the ledger says forked-stopped" "$(cat "$D/state/T02.revivals" 2>/dev/null)"
 rm -f "$DC/mock/fork-note"
 
+# A session that died before its first turn has no transcript: restart it, do not resume it.
+dreset; drow working idle null
+printf 'never-started-sid\n' > "$D/state/T02.session"; [ -f "$D/prompt-T02.txt" ] || printf 'go\n' > "$D/prompt-T02.txt"
+printf '[]' > "$DC/mock/agents.json"
+out="$(cd "$DC/wt" && denv bash "$D/revive.sh" "$D" T02 ended-without-signal 2>&1)"
+case "$out" in
+  *"rung=resume"*) no "a session with no transcript is restarted, not resumed" "$out" ;;
+  *"rung=restart"*) ok "a session with no transcript is restarted, not resumed" ;;
+  *) no "a session with no transcript is restarted, not resumed" "$out" ;;
+esac
+
 # A resume that started (rc=0) but whose id does not resolve must not fall through to a restart.
 dreset; drow working idle null; echo 0 > "$DC/mock/register"
 python3 -c 'import os,sys,time; t=time.time()-900; os.utime(sys.argv[1],(t,t))' "$DT"

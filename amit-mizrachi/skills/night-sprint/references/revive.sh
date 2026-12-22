@@ -451,7 +451,17 @@ print(" ".join(str(r.get("sessionId") or "") for r in rows if r.get("sessionId")
 }
 
 # ---------------------------------------------------------------- rung 1: resume
-if [ -n "$OLD_SID" ] && [ "$OLD_SID" != "unresolved" ] && [ "$resumes" -lt "$RESUME_BUDGET" ]; then
+# A session that died before its first turn left no transcript, so there is no conversation to
+# resume: that resume dies too, and the tag waits a second death out (2026-12-21, T01, 20 minutes).
+# Go straight to restart.
+NO_TRANSCRIPT=0
+if [ "$CAUSE" = "ended-without-signal" ] && [ -n "$OLD_SID" ] && [ "$OLD_SID" != "unresolved" ] \
+   && ! ls "$HOME"/.claude/projects/*/"$OLD_SID"*.jsonl >/dev/null 2>&1; then
+  NO_TRANSCRIPT=1
+  echo "revive: $TAG - $OLD_SID left no transcript, nothing to resume; going to restart"
+fi
+
+if [ "$NO_TRANSCRIPT" -eq 0 ] && [ -n "$OLD_SID" ] && [ "$OLD_SID" != "unresolved" ] && [ "$resumes" -lt "$RESUME_BUDGET" ]; then
   NAME="ns-$SLUG-$TAG-r$attempt"
 
   case "$CAUSE" in
