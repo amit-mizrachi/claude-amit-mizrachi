@@ -67,6 +67,8 @@ For every case: `<WS>/REPOS.md` lists the repos and `<WS>/repos/<key>.env` holds
 
 Read cheapest first, and stop reading when you have the candidates:
 
+0. When the plugin's repo has an open retro PR (case 2), clone it now and read its commit subjects: `git log --oneline origin/main..origin/<its branch>`. Those fixes did not run tonight. An incident one of them covers is a REPEAT: count it, and spend no transcript reading on it. If there are repeats, "merge <PR link>" is your first and most severe proposal, with the count. Look for new changes only in what the PR does not cover.
+
 1. `bash <WS>/retro-digest.sh <WS>` - one block per session of the night: tool calls by name, the largest tool results, files read three times or more, failed calls with their text. It reads the transcripts so you do not have to.
 2. `<WS>/LOG.md` (the conductor's `Decided without asking` and ledger) and `<WS>/state/EVENTS.log` (every launch, revive, relay and budget wait).
 3. `<WS>/state/*.status`, `*.summary` and `*.revivals`. A `BLOCKED`, an abandoned ticket, or a relay from `CEILING_USED` is an incident.
