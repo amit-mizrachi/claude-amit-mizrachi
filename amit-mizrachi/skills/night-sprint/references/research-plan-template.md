@@ -14,7 +14,7 @@
 | Worktree | `<WORKTREE>` - a local git repo on `<BRANCH>`, no remote, shared by every session |
 | Workspace | `<WS>` |
 | Verify | `<VERIFY>` - every findings file has its sections and every claim is cited |
-| Deliverable | one published artifact, written by `SYNTH` from the findings files |
+| Deliverable | what `## Deliverable` in BRIEF.md names (a page if nothing does), written by `SYNTH` from the findings files |
 
 ## 1. Goal
 
@@ -35,7 +35,7 @@ Frozen copies live in `<WS>/tickets/`. Each ticket answers one question into
 | T<NN> | `<NN>-<slug>.md` | <...> | REVIEW-FINAL |
 | REVIEW-FINAL | - | re-open the sources, find unsupported claims, contradictions, unanswered questions. Edits nothing | FIX-FINAL |
 | FIX-FINAL | - | correct the findings files from the manifest | SYNTH |
-| SYNTH | - | build, publish and check the artifact; write `state/ACCEPTANCE.verdict` | - |
+| SYNTH | - | build, publish and check the deliverable; write `state/ACCEPTANCE.verdict` | - |
 
 ## 4. Protocol (identical for every session)
 

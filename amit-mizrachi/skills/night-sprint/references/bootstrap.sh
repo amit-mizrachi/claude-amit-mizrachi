@@ -41,7 +41,7 @@ ENV_DOCS="README.md cloud-box.md local-stack.md"
 TEMPLATES="continuation-prompt.md implementer-prompt.md review-find-prompt.md review-fix-prompt.md test-prompt.md plan-template.md ci-prompt.md retro-prompt.md"
 # --- research mode (MODE=research in facts.env): the same runner, research templates. Copied in
 #     every mode so one list stays the truth; a code sprint simply never renders them.
-TEMPLATES="$TEMPLATES research-ticket-prompt.md research-continuation-prompt.md research-review-find-prompt.md research-review-fix-prompt.md research-synth-prompt.md research-plan-template.md"
+TEMPLATES="$TEMPLATES research-ticket-prompt.md research-continuation-prompt.md research-review-find-prompt.md research-review-fix-prompt.md research-synth-prompt.md research-plan-template.md research-output.md"
 
 missing=""
 for f in $SCRIPTS $TEMPLATES; do
@@ -271,18 +271,24 @@ for f in $TEMPLATES; do
   bash "$WS/render.sh" "$WS" --blocks "$WS/$f" || { echo "bootstrap: FAILED - $f has a broken {{block}}" >&2; exit 1; }
 done
 
-# --- research mode: the worktree is a local git repo with no remote. Sessions commit their
+# --- research mode: the worktree is a linked worktree of a local git repo with no remote. Sessions commit their
 #     findings there, which is what gives the runner a HEAD to diff and the reviver a log to
 #     read. There is no PR to open, so the runner's one-time NEEDS-PR ask is pre-answered.
 if [ "$(tr -d '[:space:]' < "$WS/MODE")" = "research" ]; then
   WT="$(tr -d '[:space:]' < "$WS/WORKTREE")"
   BR="$(tr -d '[:space:]' < "$WS/BRANCH")"
   if ! git -C "$WT" rev-parse --git-dir >/dev/null 2>&1; then
-    mkdir -p "$WT/findings" \
-      && git -C "$WT" init -q -b "$BR" \
-      && git -C "$WT" config user.name "night-sprint" \
-      && git -C "$WT" config user.email "night-sprint@localhost" \
-      && git -C "$WT" commit -q --allow-empty -m "research workspace" \
+    # A LINKED worktree, not a plain repo: Claude Code refuses file edits from a background
+    # session in a repo's main checkout, so sessions finished their research and could not save it.
+    # A code sprint's worktree is already a linked one.
+    BASE_REPO="$WS/work-repo"
+    mkdir -p "$BASE_REPO" \
+      && git -C "$BASE_REPO" init -q -b research-base \
+      && git -C "$BASE_REPO" config user.name "night-sprint" \
+      && git -C "$BASE_REPO" config user.email "night-sprint@localhost" \
+      && git -C "$BASE_REPO" commit -q --allow-empty -m "research workspace" \
+      && git -C "$BASE_REPO" worktree add -q -b "$BR" "$WT" \
+      && mkdir -p "$WT/findings" \
       || { echo "bootstrap: FAILED - could not create the research repo at $WT" >&2; exit 1; }
   fi
   # `claude --bg` refuses an untrusted folder, and <WS>/work is a new git root on every run, so no

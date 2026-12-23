@@ -2,7 +2,11 @@
 # night-sprint research verify - the research mode's VERIFY. Is every claim tied to a source?
 #
 #   research-check.sh <WORKSPACE>            # every findings file in the worktree
-#   research-check.sh <WORKSPACE> --final    # also the artifact and its published URL
+#   research-check.sh <WORKSPACE> --final    # also every deliverable and its published URL
+#
+# OUTPUT in facts.env lists the formats asked for (page, deck, doc, sheet, other), comma separated;
+# unset means page. When it is set, state/DELIVERABLES must have one line per format:
+#   <format> <https URL>      or      <format> LOCAL-ONLY <absolute path> (<why>)
 #
 # Exit 0 and a last line of PASS when everything holds; exit 1 and FAIL lines naming the file
 # and the rule otherwise.
@@ -88,8 +92,37 @@ for path in files:
         fails.append("%s: cites %s but '## Sources' does not define it" % (name, sid))
 
 if final:
+    outputs = None
+    facts = os.path.join(ws, "facts.env")
+    if os.path.isfile(facts):
+        for line in open(facts, encoding="utf-8"):
+            if line.startswith("OUTPUT="):
+                outputs = [o.strip().lower() for o in line.split("=", 1)[1].split(",") if o.strip()]
+    for o in outputs or []:
+        if o not in ("page", "deck", "doc", "sheet", "other"):
+            fails.append("OUTPUT names an unknown format %r (page, deck, doc, sheet, other)" % o)
+    if outputs:
+        made = {}
+        dfile = os.path.join(ws, "state", "DELIVERABLES")
+        if os.path.isfile(dfile):
+            for line in open(dfile, encoding="utf-8"):
+                kind, _, where = line.strip().partition(" ")
+                if kind:
+                    made[kind.lower()] = where.strip()
+        for o in outputs:
+            where = made.get(o, "")
+            local = re.match(r"LOCAL-ONLY\s+(/.+?)(?:\s+\(.*\))?$", where)
+            if not where:
+                fails.append("no %s in state/DELIVERABLES" % o)
+            elif local:
+                if not os.path.isfile(local.group(1)) or os.path.getsize(local.group(1)) == 0:
+                    fails.append("%s: no file at %s" % (o, local.group(1)))
+            elif not re.match(r"https?://\S+$", where):
+                fails.append("%s: state/DELIVERABLES needs an https URL or LOCAL-ONLY <absolute path>" % o)
     art = os.path.join(ws, "artifact", "index.html")
-    if not os.path.isfile(art) or os.path.getsize(art) == 0:
+    if outputs and "page" not in outputs:
+        pass
+    elif not os.path.isfile(art) or os.path.getsize(art) == 0:
         fails.append("no artifact at %s" % art)
     elif os.path.getsize(art) > 16 * 1024 * 1024:
         fails.append("artifact is over the 16MB page limit")
