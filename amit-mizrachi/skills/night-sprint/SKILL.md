@@ -232,6 +232,9 @@ Decide that deliberately rather than discovering it in the morning.
    commit" line in its build doc), `FORMAT_CHECK` names that command verbatim, never a subset of
    its checks: one night's gate named 2 of its 6 node checks "e.g.", a ticket deleted a Worker,
    and the 6th (`coralogix-registry`) failed in review and would have failed CI.
+   When a ticket adds a package that other trees bundle, `FORMAT_CHECK` builds that package once it
+   exists. One night's gate linted a new shared core and never built it, so a call missing from its
+   ES2022 lib left the build broken until FIX-FINAL.
    Run `FORMAT_CHECK` once on the base before the first ticket: it must exit 0 on this laptop.
    Run it on zero files too, and on one file of each type the tickets will touch, also when
    you copy an earlier sprint's gate. A branch that runs only when some file changes is never
