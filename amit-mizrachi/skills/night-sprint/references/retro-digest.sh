@@ -42,6 +42,13 @@ def brief(name, inp):
             return "%s %s" % (name, re.sub(r"\s+", " ", str(inp[key]))[:90])
     return name
 
+def failure(body):
+    # A hook refusal starts with the hook's own command line, often longer than the quote below;
+    # the reason comes after it.
+    body = re.sub(r"\x1b\[[0-9;]*m", "", re.sub(r"\s+", " ", body))
+    m = re.match(r"\S+ hook error: \[.*\]: (.*)", body)
+    return ("hook: " + m.group(1) if m else body)[:160]
+
 def natural(tag):
     return [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", tag)]
 
@@ -93,7 +100,7 @@ for sf in sorted(glob.glob(os.path.join(state, "*.session")),
                 what = calls.get(b.get("tool_use_id"), "?")
                 sizes.append((len(body), what))
                 if b.get("is_error"):
-                    errors.append("%s -> %s" % (what, re.sub(r"\s+", " ", body)[:160]))
+                    errors.append("%s -> %s" % (what, failure(body)))
     sizes.sort(reverse=True)
     lines += ["## %s" % tag, "`%s` - %d assistant turns, %d tool calls, %d KB of tool results"
               % (path, turns, sum(names.values()), sum(s for s, _ in sizes) // 1024)]
