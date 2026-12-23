@@ -996,11 +996,16 @@ check "it has no remote" "" "$(git -C "$QWS/work" remote 2>/dev/null)"
   || no "the runner's NEEDS-PR ask is pre-answered" "no state/.pr-asked"
 for need in research-check.sh research-ticket-prompt.md research-continuation-prompt.md \
             research-review-find-prompt.md research-review-fix-prompt.md research-synth-prompt.md \
-            research-plan-template.md; do
+            research-plan-template.md research-output.md; do
   [ -f "$QWS/$need" ] && ok "copied $need" || no "copied $need" "absent from $QWS"
 done
 out="$(bash "$REF/bootstrap.sh" "$QWS" "$REF" 2>&1)"; rc=$?
 check "re-running bootstrap keeps the existing repo" "0" "$rc"
+# Claude Code refuses file edits from a background session in a repo's MAIN checkout. In a linked
+# worktree the git dir and the common git dir differ.
+[ "$(git -C "$QWS/work" rev-parse --absolute-git-dir)" != "$(cd "$QWS/work" && cd "$(git rev-parse --git-common-dir)" && pwd -P)" ] \
+  && ok "the research worktree is a linked one, so background sessions may write in it" \
+  || no "the research worktree is a linked one, so background sessions may write in it" "it is the main checkout"
 check "and does not add a second root commit" "1" "$(git -C "$QWS/work" rev-list --count HEAD)"
 
 drop_fact QUESTION
@@ -1111,6 +1116,42 @@ mkdir -p "$QWS/artifact" && echo '<!doctype html><title>x</title>' > "$QWS/artif
 check "--final with an artifact but no URL: FAIL" "1" "$(rc_of --final)"
 echo "https://claude.ai/artifact/abc" > "$QWS/state/ARTIFACT.url"
 check "--final with an artifact and its URL: PASS" "0" "$(rc_of --final)"
+D="$QWS/state/DELIVERABLES"
+printf 'OUTPUT=deck, sheet\n' >> "$QWS/facts.env"
+check "OUTPUT with nothing delivered: FAIL" "1" "$(rc_of --final)"
+echo "deck https://claude.ai/artifact/deck1" > "$D"
+check "OUTPUT with one of two formats: FAIL" "1" "$(rc_of --final)"
+echo "sheet LOCAL-ONLY $QWS/artifact/my sheet.csv (upload refused)" >> "$D"
+check "a LOCAL-ONLY file that is not there: FAIL" "1" "$(rc_of --final)"
+echo "a,b" > "$QWS/artifact/my sheet.csv"
+mv "$QWS/artifact/index.html" "$QWS/artifact/index.off"
+check "a deck and a sheet need no page: PASS" "0" "$(rc_of --final)"
+drop_fact OUTPUT; printf 'OUTPUT=page\n' >> "$QWS/facts.env"
+echo "page https://claude.ai/artifact/p1" > "$D"
+check "OUTPUT=page still needs the page file: FAIL" "1" "$(rc_of --final)"
+mv "$QWS/artifact/index.off" "$QWS/artifact/index.html"
+check "OUTPUT=page with its file and URL: PASS" "0" "$(rc_of --final)"
+drop_fact OUTPUT; printf 'OUTPUT=poster\n' >> "$QWS/facts.env"; echo "poster https://x.example" > "$D"
+check "an unknown format: FAIL" "1" "$(rc_of --final)"
+drop_fact OUTPUT
+
+echo
+echo "== follow-run.sh: the result comes back to the user's session =="
+FR="$HERE/../../product-research/references/follow-run.sh"
+FW="$(mktemp -d)"; FC="$(mktemp -d)"; mkdir -p "$FW/state" "$FC/projects/p"
+fr() { out="$(CLAUDE_CONFIG_DIR="$FC" POLL_SECONDS=1 START_MINUTES="${SM:-0}" QUIET_MINUTES="${QM:-90}" bash "$FR" "$FW" "$1" 2>&1)"; echo $?; }
+echo "aaaa-1111" > "$FW/state/T01.session"
+check "a session id with no transcript is not a start" "1" "$(fr started)"
+echo '{"type":"user"}' > "$FC/projects/p/aaaa-1111.jsonl"
+check "a prompt nobody answered is not a start" "1" "$(fr started)"
+echo '{"type":"assistant"}' >> "$FC/projects/p/aaaa-1111.jsonl"
+check "a reply from the model is a start" "0" "$(fr started)"
+check "a run with no report that went quiet: exit 1" "1" "$(QM=0 fr finished)"
+echo "report" > "$FW/REPORT.md"; echo "deck https://claude.ai/artifact/deck1" > "$FW/state/DELIVERABLES"
+check "a report: exit 0" "0" "$(fr finished)"
+out="$(CLAUDE_CONFIG_DIR="$FC" POLL_SECONDS=1 bash "$FR" "$FW" finished 2>&1)"
+case "$out" in *"deck https://claude.ai/artifact/deck1"*) ok "it prints every deliverable" ;; *) no "it prints every deliverable" "got: $out" ;; esac
+rm -rf "$FW" "$FC"
 
 echo
 echo "== research templates render with nothing left unfilled =="

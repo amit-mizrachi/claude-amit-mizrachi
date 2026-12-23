@@ -193,9 +193,10 @@ published artifact instead of a PR. See `references/research-mode.md`.
 ### `product-research`
 
 Researches a product question with **one approval** and no supervision. In your session it
-asks what to research, what decision it informs, who reads it, which sources to use (it offers
-the connectors you actually have, plus the web) and how deep to go. Then it writes a one-page
-brief and asks you to approve it. **That is the last question.**
+asks what to research, what it is for, which sources to use (it offers the connectors you
+actually have, plus the web), what you want back - a page, a deck, a doc, a spreadsheet - and how
+deep to go. It tries each connector once, so a source that refuses shows up before you approve.
+Then it writes a one-page brief with the outline of the result and asks you to approve it. **That is the last question.**
 
 After the approval, a background conductor takes over:
 
@@ -207,14 +208,18 @@ After the approval, a background conductor takes over:
    refuses anything else.
 3. A final review re-opens the sources to check they say what the findings claim, and a fixer
    corrects what they do not.
-4. `SYNTH` writes one page - the answer and what it means for the decision, findings by theme
-   with confidence, where the evidence disagrees, the gaps, every source - and publishes it as
-   a private artifact. You get the link in a push notification and in `REPORT.md`.
+4. `SYNTH` builds what the brief asked for, in the shape you approved - answer first, current
+   state, request list, comparison, options, story, definition or collection - and publishes it
+   privately. The result comes back to the session you started from, in a push notification and in
+   `REPORT.md`.
+
+Put your team's standing rules in `~/claude-research/PREFERENCES.md` - the design system, which
+source holds what, how to search it - and every run follows them.
 
 Three rules hold everywhere in the run:
 
-- **Connectors are read only.** No session sends, posts, drafts, edits, comments or reacts. A
-  question only a person could answer becomes a gap in the report.
+- **Connectors are read only.** No session sends, posts, drafts, edits, comments or reacts. The
+  one thing it creates is your deliverable, as a new private file. A question only a person could answer becomes a gap in the report.
 - **Nothing is invented.** A source that would not open is a gap, not a citation.
 - **The workspace is `~/claude-research/<slug>/`, never under `~/.claude`.** Claude Code
   guards writes there, and a background session stops on that prompt with nobody awake to
