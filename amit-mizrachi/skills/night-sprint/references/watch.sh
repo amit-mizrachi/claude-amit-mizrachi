@@ -270,7 +270,13 @@ do_revive() {
     6) say "AUTH $tag - re-authenticate; no retry can fix this" ;;
     7) say "BUDGET-EXHAUSTED $tag - capacity never returned" ;;
     8) emit_once "$tag:DUP" "DUP $tag - a resume forked a live session and the copy would not stop; see EVENTS.log" ;;
-    1) emit_once "$tag:revive-refused" "REVIVE-REFUSED $tag - see EVENTS.log" ;;
+    1) # A refusal did nothing, so it starts no cooldown: a session whose connection just dropped
+       # still has a fresh transcript, and the next sweep can revive it. With the cooldown spent,
+       # the retry came minutes late and the conductor revived by hand (vibe-record-workflows-all:
+       # T05, TEST, TESTc2, TESTc4).
+       case "$out" in *"is still WORKING"*) rm -f "$STATE/.acted-$tag" ;; esac
+       emit_once "$tag:revive-refused" "REVIVE-REFUSED $tag - see EVENTS.log"
+       ;;
   esac
   return "$rc"
 }

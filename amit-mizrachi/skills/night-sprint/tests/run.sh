@@ -1180,6 +1180,19 @@ check "a session still working is refused" "1" "$(prv idle)"
 rows="$(cat "$P/state/BUILD.revivals" 2>/dev/null | wc -l | tr -d '[:space:]')"
 check "and the refusal writes no ledger row" "0" "$rows"
 
+# --- a refusal is not an action either: no cooldown, so the next sweep retries at once.
+FRESH=abababab-0000-4000-8000-000000000001
+reset_build "$FRESH"
+rm -f "$P/state/.acted-BUILD"; : > "$P/state/.watch-seen"
+cp "$FIX/connection-lost.jsonl" "$PROJ/$FRESH.jsonl"; touch "$PROJ/$FRESH.jsonl"
+printf '[{"sessionId":"%s","id":"abababab","name":"ns-pslug-BUILD","state":"blocked","status":"idle","pid":%s,"startedAt":1}]' \
+  "$FRESH" "$$" > "$MOCK_STATE/agents.json"
+pw
+grep -q "revive(BUILD,.*rc=1 .*is still WORKING ($FRESH" "$P/state/EVENTS.log" \
+  && ok "a fresh lost connection is refused first" || no "a fresh lost connection is refused first" \
+     "$(tail -3 "$P/state/EVENTS.log")"
+check "and the refusal starts no cooldown" "no" "$([ -f "$P/state/.acted-BUILD" ] && echo yes || echo no)"
+
 pkill -f 'sleep 317' 2>/dev/null
 printf '%s\n' "$WAIT" > "$P/state/BUILD.session"
 
