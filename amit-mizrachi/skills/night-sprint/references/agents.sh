@@ -4,6 +4,7 @@
 # Sourced, not run:  . "$WS/agents.sh"
 # Provides:          agents_json [WORKTREE]   -> a JSON array on stdout, never empty output
 #                    turn_ended SID|FILE      -> 0 if its last turn closed (it waits for a message)
+#                    ended_on_api_error SID|FILE -> 0 if its last message is an API error
 #                    session_pid SID          -> the pid of a LIVE session, or nothing
 #                    nothing_armed SID        -> 0 if it is alive and no tool can wake it
 #                    stop_session SID         -> stop it, and return 0 only once it is gone
@@ -118,6 +119,26 @@ for line in sys.stdin:
     if t in ("user","assistant"): last="turn"
     elif t=="system" and r.get("subtype")=="turn_duration": last="ended"
 sys.exit(0 if last=="ended" else 1)'
+}
+
+# ---------------------------------------------------------------- did it stop on an API error?
+#
+# ended_on_api_error SID|TRANSCRIPT -> 0 when the last user or assistant record of the main thread is
+# the harness's own API error message. Any later record, a tool-only one too, means the session went
+# on by itself, so it is 1. classify-error.sh answers another question: it wants TEXT after the error
+# before it says recovered, so it still names the error while a session recovers through tool calls.
+ended_on_api_error() {
+  local f="$1"
+  [ -f "$f" ] || f="$(ls -t "$HOME"/.claude/projects/*/"$1".jsonl 2>/dev/null | head -1)"
+  [ -n "$f" ] || return 1
+  tail -n 200 "$f" 2>/dev/null | python3 -c 'import json,sys
+err=False
+for line in sys.stdin:
+    try: r=json.loads(line)
+    except Exception: continue
+    if r.get("isSidechain"): continue
+    if r.get("type") in ("user","assistant"): err=bool(r.get("isApiErrorMessage"))
+sys.exit(0 if err else 1)'
 }
 
 # ---------------------------------------------------------------- stopping a session, for real

@@ -1382,6 +1382,22 @@ rc="$(cd "$DC/wt" && denv bash "$D/revive.sh" "$D" T02 idle >/dev/null 2>&1; ech
 check "revive.sh refuses a live session whose transcript is still growing, whatever its status" "1" "$rc"
 check "and launches nothing" "0" "$(dlaunches)"
 
+# The night of 2026-12-24: a dropped connection leaves a live pid and a fresh file, and the first
+# revive was refused as "still WORKING". The bookkeeping row after the error is what the harness
+# really writes. Asked of session_is_active itself: a whole revive would go on to stop $DPID.
+DERR='{"type":"assistant","isApiErrorMessage":true,"message":{"content":[{"type":"text","text":"API Error: Connection lost mid-response"}]}}'
+DTOOL='{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{}}]}}'
+sed -n '/^harness_status()/,/^}/p; /^GROWING_MIN=/p; /^session_is_active()/,/^}/p' "$REF/revive.sh" > "$DC/active.sh"
+dactive() { ( . "$D/agents.sh"; ACTIVE_STALL_MIN=20; . "$DC/active.sh"; denv session_is_active "$DSID" ) && echo working || echo dead; }
+dreset; drow working idle "$DPID"; printf '%s\n' "$DERR" '{"type":"last-prompt"}' >> "$DT"
+check "a live session whose last message is an API error is not working, however fresh its file" "dead" "$(dactive)"
+drow working busy "$DPID"
+check "the same session reading busy is left alone" "working" "$(dactive)"
+drow working idle "$DPID"; mkdir -p "${DT%.jsonl}/subagents"; : > "${DT%.jsonl}/subagents/agent-a.jsonl"
+check "and so is one with a subagent still writing" "working" "$(dactive)"
+rm -rf "${DT%.jsonl}"; printf '%s\n' "$DTOOL" >> "$DT"
+check "a tool call after the error means it recovered by itself" "working" "$(dactive)"
+
 # The harness says it in words when a resume finds the session still running.
 dreset; drow working idle null; echo 1 > "$DC/mock/fork-note"
 python3 -c 'import os,sys,time; t=time.time()-900; os.utime(sys.argv[1],(t,t))' "$DT"

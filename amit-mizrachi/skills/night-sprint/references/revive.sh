@@ -200,7 +200,15 @@ session_is_active() {
 
   # A LIVE PROCESS WITH A GROWING TRANSCRIPT IS WORKING, whatever `status` says - it reads `idle`
   # between model calls. Only a live pid counts: a session that just died also has a fresh file.
+  #
+  # Except when the fresh write IS the death. A session whose connection dropped keeps its pid, and
+  # its file is a minute or two old at the next sweep: on 2026-12-24 the first revive was refused for
+  # that on three tickets. Its last message is the error, it is not busy, and no subagent is writing.
   if [ "${hs#* }" = "live" ] && [ -n "$last" ] && [ $(( (now - last) / 60 )) -lt "$GROWING_MIN" ]; then
+    if [ "${hs%% *}" != "busy" ] && ended_on_api_error "$sid" \
+       && [ -z "$(find "$HOME"/.claude/projects/*/"$sid"/subagents -name '*.jsonl' -mmin "-$GROWING_MIN" 2>/dev/null | head -1)" ]; then
+      return 1
+    fi
     return 0
   fi
   [ "${hs%% *}" = "busy" ] || return 1
