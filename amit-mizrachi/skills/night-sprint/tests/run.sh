@@ -1393,7 +1393,7 @@ check "and launches nothing" "0" "$(dlaunches)"
 DERR='{"type":"assistant","isApiErrorMessage":true,"message":{"content":[{"type":"text","text":"API Error: Connection lost mid-response"}]}}'
 DTOOL='{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{}}]}}'
 sed -n '/^harness_status()/,/^}/p; /^GROWING_MIN=/p; /^session_is_active()/,/^}/p' "$REF/revive.sh" > "$DC/active.sh"
-dactive() { ( . "$D/agents.sh"; ACTIVE_STALL_MIN=20; . "$DC/active.sh"; denv session_is_active "$DSID" ) && echo working || echo dead; }
+dactive() { ( . "$D/agents.sh"; WT="$DC/wt"; ACTIVE_STALL_MIN=20; . "$DC/active.sh"; denv session_is_active "$DSID" ) && echo working || echo dead; }
 dreset; drow working idle "$DPID"; printf '%s\n' "$DERR" '{"type":"last-prompt"}' >> "$DT"
 check "a live session whose last message is an API error is not working, however fresh its file" "dead" "$(dactive)"
 drow working busy "$DPID"
