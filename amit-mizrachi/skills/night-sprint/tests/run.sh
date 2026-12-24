@@ -1181,18 +1181,23 @@ rows="$(cat "$P/state/BUILD.revivals" 2>/dev/null | wc -l | tr -d '[:space:]')"
 check "and the refusal writes no ledger row" "0" "$rows"
 
 # --- a refusal is not an action either: no cooldown, so the next sweep retries at once.
+# The pid is a stand-in, never $$: a revive that gets through stops it.
 FRESH=abababab-0000-4000-8000-000000000001
+sleep 318 & FPID=$!
 reset_build "$FRESH"
 rm -f "$P/state/.acted-BUILD"; : > "$P/state/.watch-seen"
-cp "$FIX/connection-lost.jsonl" "$PROJ/$FRESH.jsonl"; touch "$PROJ/$FRESH.jsonl"
+# A tool call after the error: classify-error.sh still names the error, revive.sh sees it working.
+cp "$FIX/connection-lost.jsonl" "$PROJ/$FRESH.jsonl"
+echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{}}]}}' >> "$PROJ/$FRESH.jsonl"
 printf '[{"sessionId":"%s","id":"abababab","name":"ns-pslug-BUILD","state":"blocked","status":"idle","pid":%s,"startedAt":1}]' \
-  "$FRESH" "$$" > "$MOCK_STATE/agents.json"
+  "$FRESH" "$FPID" > "$MOCK_STATE/agents.json"
 pw
 grep -q "revive(BUILD,.*rc=1 .*is still WORKING ($FRESH" "$P/state/EVENTS.log" \
-  && ok "a fresh lost connection is refused first" || no "a fresh lost connection is refused first" \
+  && ok "a session working again after a lost connection is refused" || no "a session working again after a lost connection is refused" \
      "$(tail -3 "$P/state/EVENTS.log")"
 check "and the refusal starts no cooldown" "no" "$([ -f "$P/state/.acted-BUILD" ] && echo yes || echo no)"
 
+kill "$FPID" 2>/dev/null
 pkill -f 'sleep 317' 2>/dev/null
 printf '%s\n' "$WAIT" > "$P/state/BUILD.session"
 
