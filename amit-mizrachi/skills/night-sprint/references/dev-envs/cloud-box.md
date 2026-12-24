@@ -82,7 +82,12 @@ Vite hot-reloads the client; restart one server only when PLAN.md says it does n
   `["eval", "Object.defineProperty(window,'innerWidth',{configurable:true,get:()=>1440}); window.dispatchEvent(new Event('resize'))"]`.
 - **Record** with `bash <WS>/walk-capture.sh https://<id>-dev.shapes.services ...` (the RECORDING section
   of your prompt).
-- **A box command that may run over a minute goes in the background:** `cloud_box_exec` with
+- **Every box call is cut at 60 seconds, the round trip included** (`cloud_box_exec`, and a
+  `cloud_box_browser` step too): `timeout 55` in the command was still cut. Keep a foreground wait
+  to 30 seconds, and an `eval` that waits in the page to 10: a loaded box adds the rest.
+- **Build generated pages one at a time.** Four side by side ran a box out of memory and the
+  kernel killed io-server.
+- **A box command that may run over 30 seconds goes in the background:** `cloud_box_exec` with
   `background: true` returns a job id at once, and `cloud_box_job` reads its state and log. A long
   call in the foreground (a seed, a walk script, `timeout 540 ...`, a `sleep` loop that polls a log)
   ends in "The operation timed out" while the command keeps running, and the next call cannot
