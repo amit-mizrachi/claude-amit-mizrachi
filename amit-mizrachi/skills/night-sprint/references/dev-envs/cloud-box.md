@@ -93,6 +93,13 @@ Vite hot-reloads the client; restart one server only when PLAN.md says it does n
   ends in "The operation timed out" while the command keeps running, and the next call cannot
   tell. Between `cloud_box_job` reads, do other work or wait with a Monitor until-loop; keep every
   `sleep` out of the box command.
+- **App-draft tools answer 502 `catalog_unavailable`:** look for `EADDRINUSE` in
+  `/workspace/shapes-platform/scripts/dev/.local-infra/cloud-preview.log`. With the `integrations`
+  feature on, Integrations Studio's CSS helper (a node process with `pool_entry` in its command) can
+  take a random local port that one of the Workers needs, and then the whole `wr` service, every
+  Worker, keeps dying. What worked: write `26320-36400,47500-48000` to
+  `/proc/sys/net/ipv4/ip_local_reserved_ports`, stop that helper, and start the `wr` supervisor
+  again with its original command.
 - `cloud_box_exec` runs a shell command in the box (targeted tests, `psql` on the box's own database, a
   seed). `cloud_box_logs` is the app's preview log.
 
