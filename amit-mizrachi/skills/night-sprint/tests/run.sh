@@ -1950,15 +1950,23 @@ import json, sys
 rows = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t%d" % i, "name": "Read", "input": {"file_path": "/r/a.ts"}}]}} for i in range(3)]
 rows += [{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t%d" % i, "content": "x" * 4096}]}} for i in range(3)]
 rows += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "b1", "name": "Bash", "input": {"command": "pnpm lint"}}]}},
-         {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b1", "is_error": True, "content": "lint failed: no-floating-promises"}]}}]
+         {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b1", "is_error": True, "content": "lint failed: no-floating-promises"}]}},
+         {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "b2", "name": "Bash", "input": {"command": "sed x"}}]}},
+         {"type": "system", "subtype": "compact_boundary"}]
+rows += [{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b2", "is_error": True,
+          "content": "PreToolUse:Bash hook error: [" + "x" * 300 + "]: BLOCKED: quoted program"}]}}] * 2
 open(sys.argv[1], "w").write("\n".join(json.dumps(r) for r in rows) + "\nnot json\n")
 PY2
 CLAUDE_CONFIG_DIR="$RD" bash "$REF/retro-digest.sh" "$RD" >/dev/null 2>&1
 check "retro-digest.sh writes its page" "0" "$?"
 DG="$(cat "$RD/state/RETRO.digest.md" 2>/dev/null)"
-printf '%s' "$DG" | grep -q 'calls: Read 3, Bash 1' && ok "it counts tool calls by name" || no "it counts tool calls by name" "$DG"
+printf '%s' "$DG" | grep -q 'calls: Read 3, Bash 2' && ok "it counts tool calls by name" || no "it counts tool calls by name" "$DG"
 printf '%s' "$DG" | grep -q 'read 3 times: `/r/a.ts`' && ok "it names a file read three times" || no "it names a file read three times" "$DG"
 printf '%s' "$DG" | grep -q 'Bash pnpm lint -> lint failed: no-floating-promises' && ok "it quotes a failed call" || no "it quotes a failed call" "$DG"
+printf '%s' "$DG" | grep -q 'Bash sed x -> hook BLOCKED: quoted program' && ok "it quotes a hook's reason, not its command line" \
+  || no "it quotes a hook's reason, not its command line" "$DG"
+printf '%s' "$DG" | grep -q 'failed calls: 2' && ok "a result stored twice counts once" || no "a result stored twice counts once" "$DG"
+printf '%s' "$DG" | grep -q 'compactions: 1' && ok "it reports a compaction" || no "it reports a compaction" "$DG"
 printf '%s' "$DG" | grep -q 'no transcript found for session `gone0000`' && ok "a missing transcript is one line, not a crash" \
   || no "a missing transcript is one line, not a crash" "$DG"
 rm -rf "$RD"
