@@ -362,14 +362,14 @@ Same style rules as `wait-what` (ASD-STE100, `GLOSSARY.md` terms). Slash command
 
 ### `fable-astra-review`
 
-`/fable-astra-review [PR | branch]` runs `deep-review` with **two reviewers side by side**: one
-Fable subagent (`model: fable`, the latest Fable) and Astra 6.2 (Codex `gpt-6.2-astra` at `xhigh`
-effort through `codex-bridge`), instead of one Opus. Neither sees the other's report. It waits for
-both, then addresses them in the main session: it merges the two reports, verifies each finding,
-fixes the confirmed ones, runs targeted checks and re-reviews the fix diff once with both
-reviewers. If one reviewer is unavailable it goes on with the other and says so. Uncommitted work
-stays uncommitted; a branch or PR gets a commit and a push. Slash command only, because it spawns
-a subagent.
+`/fable-astra-review [PR | branch] [N rounds]` runs `deep-review` with **three reviewers side by
+side**: a Fable subagent (`model: fable`), an Opus subagent (`model: opus`) and Astra 6.3 (Codex
+`gpt-6.3-astra` at `xhigh` effort through `codex-bridge`). None sees another's report. It waits for
+all of them, then addresses them in the main session: it merges the reports, verifies each finding,
+fixes the confirmed ones, runs targeted checks and re-reviews the fix diff with the same reviewers.
+Two rounds by default; name a number for more. If a reviewer is unavailable it goes on with the
+others and says so. Uncommitted work stays uncommitted; a branch or PR gets a commit and a push.
+Slash command only, because it spawns subagents.
 
 ### `review-and-fix`
 
@@ -484,7 +484,7 @@ Nothing below is required. Where a skill is missing, the caller degrades and say
 | `to-spec`, `to-tickets` | `night-sprint` | cutting a feature into tickets when none exist yet - ships here |
 | `deep-review` | `night-sprint` | the FIND half of each review pair - ships here |
 | `address-review` | `night-sprint` | replies on external bot and human PR threads - ships here |
-| `deep-review` | `fable-astra-review` | the review the Fable and Astra reviewers run - ships here |
+| `deep-review` | `fable-astra-review` | the review the Fable, Opus and Astra reviewers run - ships here |
 | `deep-review`, `agent-skills:simplify` | `review-and-fix` | the review and the simplify pass of each round - `deep-review` ships here |
 | `codex-bridge` MCP server | `review-and-fix` | the Astra 6.2 reviewer of each round (Opus without it) - ships here |
 | a dev-environment skill | `night-sprint` | the optional test session that boots the stack |
