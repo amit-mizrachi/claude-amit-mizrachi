@@ -65,7 +65,7 @@ SAY WHOSE GAP IT IS, because you are also the session most likely to record one 
 
 ## CONTEXT
 
-Starting an env and driving a browser eats context fast, so you are one of the sessions most likely to relay. Measure, never estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up.
+Starting an env and driving a browser eats context fast, so you are one of the sessions most likely to relay. Measure, never estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up. Run it after EVERY golden-path step, in the same call that writes the step's result: one TEST session measured only at its start, passed the relay line unseen and was compacted at 29% in the middle of the walk.
 
 At <WARN_AT_USED>% used, start nothing new: do not open a new investigation into a failure you already recorded, and do not go reading source to explain a FAIL. Your job is to report what happened, not to diagnose it - a one-line hypothesis is the most you owe. Walk the next golden-path step instead.
 
