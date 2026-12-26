@@ -114,6 +114,12 @@ background `cloud_box_exec`:
 4. Read the tail of `/workspace/shapes-platform/scripts/dev/.local-infra/cloud-preview.log` after
    the rebuild: a `No matching export`, `Build failed` or `ERROR` line after the pull means that
    server still serves the old code. Fix the install or build first; never walk on it.
+5. In shapes-platform, when the pull changed `apps/dreamteam-io-server`: compare the start time of
+   the io-server process (it listens on 26320, whatever `PORT` its env file says) with the pull. An
+   older process missed the pull: `touch apps/dreamteam-io-server/src/index.js`, and stop the old
+   process when it hangs. Walk once the start time is later than the pull.
+6. `app-draft-mcp` answers 502 or `catalog_unavailable`: its `wr` supervisor has used up its
+   restarts. `kill -USR1 <supervisor pid>` starts it again.
 
 Vite hot-reloads the client; restart one server only when PLAN.md says it does not reload. A step
 that behaves like the code before the sprint is checked against this list before it is filed as a
