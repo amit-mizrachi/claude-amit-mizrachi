@@ -5,7 +5,9 @@
 #
 # Run once at kickoff, AFTER writing <WORKSPACE>/facts.env. It:
 #   1. copies every script and template into the workspace and makes the scripts executable;
-#   2. derives the one-value files the scripts read from facts.env, so the two can never drift;
+#   2. resolves the model, its window and the context lines once (session-facts.py), writing
+#      any that facts.env left out into its generated block, then derives the one-value files the scripts read from
+#      facts.env, so the two can never drift;
 #   3. verifies every script the sprint depends on is present and every required fact is set,
 #      and fails loudly if not.
 # In a multi-repo sprint (MULTI_REPO=1) step 2 also reads <WORKSPACE>/repos/<key>.env for every
@@ -30,7 +32,7 @@ mkdir -p "$WS/state" "$WS/tickets"
 
 # --- the scripts the sprint runs. agents.sh is sourced by five of them; classify-error.sh is
 #     what makes recovery correct rather than merely persistent.
-SCRIPTS="agents.sh repos.sh launch.sh advance.sh watch.sh runner.sh revive.sh close.sh retire.sh requeue.sh classify-error.sh context-used.sh schedule.sh land.sh accept.sh render.sh research-check.sh trust.sh keep-stack.sh retro-digest.sh walk-capture.sh walk-capture.mjs"
+SCRIPTS="agents.sh repos.sh launch.sh advance.sh watch.sh runner.sh revive.sh close.sh retire.sh requeue.sh classify-error.sh context-used.sh schedule.sh land.sh accept.sh render.sh research-check.sh trust.sh keep-stack.sh retro-digest.sh walk-capture.sh walk-capture.mjs session-facts.py"
 # --- the dev env docs (dev-envs/README.md): every built-in is copied, and the chosen one becomes
 #     <WS>/dev-env.md below, so the tester reads one file whatever the env.
 ENV_DOCS="README.md cloud-box.md local-stack.md"
@@ -39,7 +41,7 @@ ENV_DOCS="README.md cloud-box.md local-stack.md"
 TEMPLATES="continuation-prompt.md implementer-prompt.md review-find-prompt.md review-fix-prompt.md test-prompt.md plan-template.md ci-prompt.md retro-prompt.md"
 # --- research mode (MODE=research in facts.env): the same runner, research templates. Copied in
 #     every mode so one list stays the truth; a code sprint simply never renders them.
-TEMPLATES="$TEMPLATES research-ticket-prompt.md research-continuation-prompt.md research-review-find-prompt.md research-review-fix-prompt.md research-synth-prompt.md research-plan-template.md"
+TEMPLATES="$TEMPLATES research-ticket-prompt.md research-continuation-prompt.md research-review-find-prompt.md research-review-fix-prompt.md research-synth-prompt.md research-plan-template.md research-output.md"
 
 missing=""
 for f in $SCRIPTS $TEMPLATES; do
@@ -69,13 +71,25 @@ chmod +x "$WS"/*.sh
 #     accept on the user's behalf.
 [ -f "$WS/facts.env" ] || { echo "bootstrap: no $WS/facts.env - write it before bootstrapping" >&2; exit 1; }
 
+# --- the model, its window and the context lines, resolved by the one resolver phase-chain.sh and
+#     the research kickoffs share, and written into facts.env so render.sh fills the same numbers.
+#     It refuses a window that disagrees with the model, a malformed percent, and rungs that do
+#     not all sit below the compaction line.
+python3 "$REF/session-facts.py" "$WS/facts.env" >/dev/null || { echo "bootstrap: FAILED - see session-facts above" >&2; exit 1; }
+#     A multi-repo sprint's repos/<key>.env is read after facts.env by render.sh, so it may not
+#     carry any of those six: it would override the values just validated, for one repo's tickets.
+set -- "$WS"/repos/*.env
+if [ -f "$1" ]; then
+  python3 "$REF/session-facts.py" --reserved "$@" || { echo "bootstrap: FAILED - see session-facts above" >&2; exit 1; }
+fi
+
 python3 - "$WS" <<'PY'
 import os, re, sys
 
 ws = sys.argv[1]
 # Read by the scripts as bare one-value files.
 derive = ["WORKTREE", "SLUG", "BRANCH", "VERIFY", "FORMAT_CHECK", "PERMISSION_MODE", "MODE", "DEV_ENV",
-          "CONTEXT_WINDOW", "WARN_AT_USED", "RELAY_AT_USED", "CEILING_USED", "BLITZ", "MAX_PARALLEL"]
+          "MODEL", "AUTOCOMPACT_PCT", "CONTEXT_WINDOW", "WARN_AT_USED", "RELAY_AT_USED", "CEILING_USED", "BLITZ", "MAX_PARALLEL"]
 # Needed by the prompt templates; an unset one is a session that cannot do its job.
 required = ["REPO", "REPO_PATH", "REPO_SLUG", "SLUG", "USER", "WS", "WORKTREE", "BRANCH",
             "BASE", "TOOLCHAIN", "VERIFY", "FORMAT_CHECK", "CONTEXT_WINDOW",
@@ -98,9 +112,10 @@ per_repo = ["REPO", "REPO_PATH", "REPO_SLUG", "WORKTREE", "BRANCH", "BASE", "TOO
 derive_repo = ["WORKTREE", "BRANCH", "BASE", "REPO_SLUG", "VERIFY", "FORMAT_CHECK"]
 # DEV_ENV is where TEST runs the app: a built-in name (dev-envs/<name>.md), an absolute path to a
 # custom env doc, or none. The conductor picks it at kickoff (dev-envs/README.md).
-defaults = {"PERMISSION_MODE": "auto", "MODE": "code", "CONTEXT_WINDOW": "200000", "DEV_ENV": "none",
-            "BLITZ": "0", "MAX_PARALLEL": "3",
-            "WARN_AT_USED": "20", "RELAY_AT_USED": "30", "CEILING_USED": "60"}
+# MODEL, AUTOCOMPACT_PCT, CONTEXT_WINDOW and the three rungs have no default here: session-facts.py
+# resolved them above and wrote them into facts.env, so they are already in vals.
+defaults = {"PERMISSION_MODE": "auto", "MODE": "code", "DEV_ENV": "none",
+            "BLITZ": "0", "MAX_PARALLEL": "3"}
 
 def read_env(path):
     out = {}
@@ -219,6 +234,36 @@ case "$DEV_ENV" in
     cp "$WS/dev-envs/$DEV_ENV.md" "$WS/dev-env.md" ;;
 esac
 
+# --- the AWS profile the night reads secrets with (cloud-box.md Preflight step 3), checked here for
+#     EVERY dev env except none. It lived only in the box preflight, so a sprint whose box preflight
+#     failed early (a repo no box runs) fell back to local-stack and never checked it: one night the
+#     profile had already expired at kickoff, and the before/after judge measurement of three
+#     sessions (T01, T03, TEST) was lost. A warning, never a stop: the conductor puts it at the top of
+#     the kickoff message while the user may still be there.
+AWS_WARN=""
+if [ "$DEV_ENV" != "none" ] && [ -z "${NIGHT_SPRINT_SKIP_AWS_CHECK:-}" ] && command -v aws >/dev/null 2>&1; then
+  AWS_P="$(sed -n 's/^BOX_AWS_PROFILE=//p' "$WS/facts.env" | tail -1 | tr -d "\"' ")"
+  AWS_P="${AWS_P:-shapes-admin-session}"
+  TO=""; command -v timeout >/dev/null 2>&1 && TO="timeout 20"
+  if ! AWS_PROFILE="$AWS_P" $TO aws sts get-caller-identity --query Arn --output text >/dev/null 2>&1; then
+    AWS_WARN="AWS profile $AWS_P does not answer (expired or missing): refresh it NOW, before the user leaves - local stacks, secrets and local evals need it"
+  elif [ -z "$(aws configure get expiration --profile "$AWS_P" 2>/dev/null)" ]; then
+    AWS_WARN="AWS profile $AWS_P answers but saves no expiration: it may expire tonight - refresh it now if it is over 2 hours old"
+  fi
+  if [ -n "$AWS_WARN" ]; then echo "bootstrap: WARNING - $AWS_WARN" >&2; fi
+fi
+
+# --- power. The plugin's caffeinate hook runs `caffeinate -i -s`, and `-s` holds only on AC: on
+#     battery a closed lid or a low charge still sleeps the Mac, and every session, the runner and
+#     the CI wait stop with it (2026-12-12, CI ticket: asleep on battery at 22% from 01:31 to 07:07,
+#     misread as a permission prompt). Same rule as AWS: a warning for the kickoff message.
+POWER_WARN=""
+if [ "$(uname)" = "Darwin" ] && command -v pmset >/dev/null 2>&1 \
+   && pmset -g batt 2>/dev/null | head -1 | grep -q "Battery Power"; then
+  POWER_WARN="the Mac runs on battery: plug it in to AC and leave the lid open, or it sleeps mid-night and the sprint stops with it"
+  echo "bootstrap: WARNING - $POWER_WARN" >&2
+fi
+
 # Resolve the {{#BLITZ}} / {{^BLITZ}} blocks in every copied template once, now that facts.env
 # says which mode this is. A session that fills a template by hand (a continuation) then never
 # sees a marker, and render.sh finds nothing left to decide.
@@ -226,18 +271,24 @@ for f in $TEMPLATES; do
   bash "$WS/render.sh" "$WS" --blocks "$WS/$f" || { echo "bootstrap: FAILED - $f has a broken {{block}}" >&2; exit 1; }
 done
 
-# --- research mode: the worktree is a local git repo with no remote. Sessions commit their
+# --- research mode: the worktree is a linked worktree of a local git repo with no remote. Sessions commit their
 #     findings there, which is what gives the runner a HEAD to diff and the reviver a log to
 #     read. There is no PR to open, so the runner's one-time NEEDS-PR ask is pre-answered.
 if [ "$(tr -d '[:space:]' < "$WS/MODE")" = "research" ]; then
   WT="$(tr -d '[:space:]' < "$WS/WORKTREE")"
   BR="$(tr -d '[:space:]' < "$WS/BRANCH")"
   if ! git -C "$WT" rev-parse --git-dir >/dev/null 2>&1; then
-    mkdir -p "$WT/findings" \
-      && git -C "$WT" init -q -b "$BR" \
-      && git -C "$WT" config user.name "night-sprint" \
-      && git -C "$WT" config user.email "night-sprint@localhost" \
-      && git -C "$WT" commit -q --allow-empty -m "research workspace" \
+    # A LINKED worktree, not a plain repo: Claude Code refuses file edits from a background
+    # session in a repo's main checkout, so sessions finished their research and could not save it.
+    # A code sprint's worktree is already a linked one.
+    BASE_REPO="$WS/work-repo"
+    mkdir -p "$BASE_REPO" \
+      && git -C "$BASE_REPO" init -q -b research-base \
+      && git -C "$BASE_REPO" config user.name "night-sprint" \
+      && git -C "$BASE_REPO" config user.email "night-sprint@localhost" \
+      && git -C "$BASE_REPO" commit -q --allow-empty -m "research workspace" \
+      && git -C "$BASE_REPO" worktree add -q -b "$BR" "$WT" \
+      && mkdir -p "$WT/findings" \
       || { echo "bootstrap: FAILED - could not create the research repo at $WT" >&2; exit 1; }
   fi
   # `claude --bg` refuses an untrusted folder, and <WS>/work is a new git root on every run, so no
@@ -300,4 +351,6 @@ fi
 : > "$WS/state/EVENTS.log"
 printf '%s bootstrap workspace ready\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$WS/state/EVENTS.log"
 if [ -n "$CODEX_WARN" ]; then printf '%s bootstrap WARNING %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$CODEX_WARN" >> "$WS/state/EVENTS.log"; fi
+if [ -n "$AWS_WARN" ]; then printf '%s bootstrap WARNING %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$AWS_WARN" >> "$WS/state/EVENTS.log"; fi
+if [ -n "$POWER_WARN" ]; then printf '%s bootstrap WARNING %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$POWER_WARN" >> "$WS/state/EVENTS.log"; fi
 echo "bootstrap: $WS ready - $(printf '%s\n' $SCRIPTS | wc -l | tr -d ' ') scripts, $(printf '%s\n' $TEMPLATES | wc -l | tr -d ' ') templates"

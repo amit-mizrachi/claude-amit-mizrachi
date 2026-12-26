@@ -136,7 +136,8 @@ Decide that deliberately rather than discovering it in the morning.
    - **Dev env - one per sprint, pluggable** (`references/dev-envs/README.md`). `env:` from the
      invocation, else a `night-sprint dev env: <name | path>` line in `~/AGENTS.md`,
      `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, then the repo's `AGENTS.md` / `CLAUDE.md`, else
-     the default: **`cloud-box`**, for every sprint. The box preflight checks that a sprint repo
+     the default: **`cloud-box`**, for every sprint, eval tests included (a box runs cases that exist
+     only in an open PR: `dev-envs/cloud-box.md`, `Evals on it`). The box preflight checks that a sprint repo
      is one a box runs (`dreamteamapp/shapes-platform`, `dreamteamapp/shapes-machina`); when none
      is, it falls back to `local-stack` like any failed preflight. A name is a built-in doc in
      `references/dev-envs/`; a path is the user's own env doc, written to the contract in that
@@ -176,42 +177,96 @@ Decide that deliberately rather than discovering it in the morning.
 
        REPO, REPO_PATH, REPO_SLUG, SLUG, USER, WS, WORKTREE, BRANCH, BASE, TOOLCHAIN,
        VERIFY, FORMAT_CHECK, CONVENTIONS, TOTAL,
-       CONTEXT_WINDOW, WARN_AT_USED, RELAY_AT_USED, CEILING_USED,
+       MODEL, AUTOCOMPACT_PCT, CONTEXT_WINDOW, WARN_AT_USED, RELAY_AT_USED, CEILING_USED,
        BLITZ, MAX_PARALLEL
 
    A multi-repo sprint keeps every per-repo fact in `repos/<key>.env` instead (`multi-repo.md`).
 
    **`VERIFY` is what PR CI runs, recorded for the `CI` ticket - never run it locally**, not even to
    check it resolves: the full suite runs only on the PR. **`FORMAT_CHECK` is the formatter or
-   lint gate CI runs that the static checks would otherwise miss**; find it now, because local
-   green that is not CI green is how a sprint reports 21 finished stages over a red PR. Pin the
-   repo's own affected command (`pnpm lint:affected --base=origin/<BASE>`, `nx affected -t
-   lint,typecheck`) over a hand-picked project list, and add the repo's fast structural validators
-   CI gates on (an inventory or registry check that runs in seconds): a hand list names the
-   projects the plan expects, not the ones a ticket ends up touching. Take every step of the CI job
-   a validator comes from, its fast tests included: one night's gate ran `validate-root.mjs`, green,
+   lint gate CI runs that the static checks would otherwise miss**, written to take the changed files
+   through `xargs -0` (zsh keeps an unquoted list as one word), calling each tool from the
+   repo's own install by its `node_modules/.bin/<tool>` path and naming the install step a fresh
+   worktree with no `node_modules` needs: there `npx` fetched the latest eslint, which failed on
+   the repo's config, and `pnpm exec` (pnpm 11) refuses to run in a stack, snapshot or retro tree
+   that shares `node_modules` through a symlink (`confirmModulesPurge`); find it now, because local
+   green that is not CI green is how a sprint reports 21 finished stages over a red PR.
+   Pin the repo's own affected command (`pnpm lint:affected --base=origin/<BASE>`, `nx affected -t
+   lint,typecheck`) over a hand-picked project list: a hand list names the projects the plan
+   expects, not the ones a ticket ends up touching. Then read the nested AGENTS.md of every tree
+   the tickets touch and add each "before you push, run" command it names: an affected run can skip
+   a parent project's lint for a child project's files (one night's gate missed
+   `nx run shapes-vibe:lint`, and a ticket hit an import-order error only CI ran). Pass changed
+   files to `eslint` with `--no-warn-ignored`, or `--max-warnings=0` reads every file the config
+   ignores as red. A gate that installs dependencies ends with `git diff --exit-code` on the
+   lockfile: one night's filtered `pnpm install --frozen-lockfile` left `pnpm-lock.yaml` modified,
+   one `git add -A` from shipping. Pin every cached typecheck with the build tool's cache bypass
+   (`--skip-nx-cache` on Nx): one night's Nx cache answered green for
+   `dreamteam-io-server:typecheck` over edited source twice, and the TS2698 it hid came back from
+   CI as a red lane.
+   When the sprint edits DATA that a package's tests validate as a whole (a case corpus,
+   fixtures, schemas), `FORMAT_CHECK` runs that package's whole test directory: a hand-picked
+   subset of 7 of 16 corpus test files let two red files through to review and CI.
+   Name one gate per language the tickets will touch in that repo: list the file types the
+   tickets name and match each to the lint job CI runs for it (a Python package under a mostly
+   TypeScript repo needs its `ruff check` and `ruff format --check` too; one night's
+   `biome check` missed a ruff E501 that CI then failed). Match the formatter to the extension
+   too: `tofu fmt -check` takes `.tf` only and exits 1 on any `.hcl`, so route `.hcl` (Terragrunt)
+   to `terragrunt hcl format --check` (one night's gate failed on every ticket that touched an
+   `.hcl` and two implementers reported it instead of their ticket).
+   Add every repo-wide structural check CI runs that finishes in seconds (a file-size ceiling,
+   import boundaries, generated-twin parity): read the CI workflow's target list, not only its
+   lint job. One night's ruff + biome gate was green and CI then failed `module-size` on three
+   files just over 800 lines, a 0.4-second node script nobody ran. Take every step of the CI job a
+   check comes from, its fast tests included: another night's gate ran `validate-root.mjs`, green,
    but not the same job's `nx run shapes-platform:test`, whose release-set test failed CI on the
-   ticket that added a project. Then read the nested
-   AGENTS.md of every tree the tickets touch and add each "before you push, run" command it names:
-   an affected run can skip a parent project's lint for a child project's files (one night's gate
-   missed `nx run shapes-vibe:lint`, the Biome check that tree's AGENTS.md names, and a ticket hit
-   an import-order error only CI ran). Pass changed files to `eslint` with `--no-warn-ignored`, or
-   `--max-warnings=0` reads every file the config ignores as red. A gate that installs
-   dependencies ends with `git diff --exit-code` on the lockfile: one night's filtered
-   `pnpm install --frozen-lockfile` left `pnpm-lock.yaml` modified, one `git add -A` from shipping.
-   Pin every cached typecheck with the build tool's cache bypass (`--skip-nx-cache` on Nx): one
-   night's Nx cache answered green for `dreamteam-io-server:typecheck` over edited source twice, and
-   the TS2698 it hid came back from CI as a red lane.
-   Call each tool by its `node_modules/.bin/<tool>` path, not `pnpm exec`: a stack, snapshot or
-   retro tree shares the sprint's `node_modules` through a symlink, and pnpm 11 refuses to run
-   there (`confirmModulesPurge`). One night's gate went red on T17's stack tree for no code reason.
+   ticket that added a project.
+   When the repo ships ONE command that runs all of them (a `check:repo` script, a "before every
+   commit" line in its build doc), `FORMAT_CHECK` names that command verbatim, never a subset of
+   its checks: one night's gate named 2 of its 6 node checks "e.g.", a ticket deleted a Worker,
+   and the 6th (`coralogix-registry`) failed in review and would have failed CI.
+   Run `FORMAT_CHECK` once on the base before the first ticket: it must exit 0 on this laptop.
+   Run it on zero files too, and on one file of each type the tickets will touch, also when
+   you copy an earlier sprint's gate. macOS ships bash 3.2, where `set -u` calls an empty array
+   unbound: guard every array loop with `[ ${#a[@]} -gt 0 ]`. One night's gate was copied from
+   the night before with an unguarded `.hcl` loop and `tofu fmt` on `.hcl`; FIX-FINAL repaired
+   it mid-sprint, through two hook-refused edits.
+   A check that needs a CI secret stops without it (exit 2 on a missing token): swap it for its
+   offline proxy, the test file that runs the same validator, and say so in PLAN.md. One night's
+   gate named `check:production-specs`, which needs a repository secret, so the gate was red on
+   all three building sessions and each found the vitest proxy on its own.
+   **`CONVENTIONS`** carries the repo's commit, naming and file rules only. Leave out every rule
+   on when to run tests or a typecheck: the prompt templates own that, and a second rule beside
+   them contradicts them (one night's implementer prompt said both "run other tests locally by
+   file path" and "not one test file").
 
-   **`CONTEXT_WINDOW`** is `200000` normally and `1000000` on a 1M model. It cannot be inferred
-   later - a 1M model records the same name in the transcript as the 200k one - and getting it
-   wrong fires every rung at the wrong moment. Then the three thresholds, **all percent USED**,
-   counting up from 0 exactly as `/context` reports it: **`WARN_AT_USED`** (`20`) the session
-   starts nothing new; **`RELAY_AT_USED`** (`30`) the session hands its tag on; **`CEILING_USED`**
-   (`60`) it hands off even with nothing to show. Defaults unless the user says otherwise.
+   **`MODEL`** is the model every sprint session runs on, **`opus[1m]` by default**, whatever
+   model you yourself run on: `launch.sh` and `revive.sh` pass it in `--settings`, so a session
+   never falls back to the user's default model. **The one exception is you, when the user invoked
+   this skill in their own session**: nothing can change the model or compaction line of a
+   session already running, so you stay on whatever the user started, and you measure yourself
+   against your own window (see "The conductor holds itself to the same two rungs"). Every
+   session a script or a relay starts, your successors included, runs on these settings. On the 200k model a fresh session with a full tool
+   and skill list starts about 40% full, past the relay line, and the ticket goes on handoffs all
+   night. **`AUTOCOMPACT_PCT`** (`30`) is where Claude Code compacts a session
+   (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, passed the same way). **`CONTEXT_WINDOW`** follows `MODEL`
+   (`1000000` for an `[1m]` model, else `200000`); leave it out and it is derived, set it and it
+   must agree. It cannot be inferred later - a 1M model records the same name in the transcript as
+   the 200k one - and getting it wrong fires every rung at the wrong moment. One legacy rule: a
+   `facts.env` that sets `CONTEXT_WINDOW=200000` and no `MODEL` gets `MODEL=opus`, the 200k model
+   it always meant. Then the three rungs, **all percent USED**, counting up from 0 exactly as
+   `/context` reports it: **`WARN_AT_USED`** (`20`) the session starts nothing new;
+   **`RELAY_AT_USED`** (`25`) the session hands its tag on; **`CEILING_USED`** (`28`) it hands off
+   even with nothing to show. **Every rung sits below `AUTOCOMPACT_PCT`**: compaction is only the
+   backstop for a session that missed its line, and a session that compacts first loses the
+   reasoning its handoff was meant to write down. Defaults unless the user says otherwise; values
+   the user gives win if `WARN_AT_USED <= RELAY_AT_USED <= CEILING_USED < AUTOCOMPACT_PCT`.
+   `bootstrap.sh` resolves all six through `references/session-facts.py`, refuses a set that breaks
+   that order, a window that disagrees with the model or a percent that is not plain digits from 1
+   to 100, and writes every value `facts.env` left out into a generated block at its end
+   (regenerated on every run, so edit the lines above it), so `render.sh` fills `<CONTEXT_WINDOW>`
+   and the rungs with the numbers the scripts use. The six are sprint-wide: a `repos/<key>.env` or
+   a per-tag vars file that sets one is refused by `bootstrap.sh` and `render.sh`.
 4. **Decide the review cadence and settle the reviewer roster** (both below) and state them. By
    default every review is one `deep-review` run. Look for a reviewer line in the invocation and in
    the AGENTS.md / CLAUDE.md files BEFORE you bootstrap, and write `<WS>/REVIEWERS.md` when you find
@@ -341,7 +396,7 @@ holds the sprint (and the user) for a run CI does anyway, on the commit that act
 | Thing | Convention |
 |---|---|
 | Workspace | `~/.claude/night-sprint/<slug>/` - `facts.env`, `PLAN.md`, `tickets/`, `prompt-<TAG>.txt`, `vars-<TAG>.env`, `state/`, `LOG.md` |
-| Pinned facts | `facts.env`, plus one-value files the scripts read: `WORKTREE`, `SLUG`, `PERMISSION_MODE`, `BRANCH`, `VERIFY`, `CONTEXT_WINDOW`, `WARN_AT_USED`, `RELAY_AT_USED`, `CEILING_USED` |
+| Pinned facts | `facts.env`, plus one-value files the scripts read: `WORKTREE`, `SLUG`, `PERMISSION_MODE`, `BRANCH`, `VERIFY`, `MODEL`, `AUTOCOMPACT_PCT`, `CONTEXT_WINDOW`, `WARN_AT_USED`, `RELAY_AT_USED`, `CEILING_USED` |
 | Tags | `T01`..`TNN`, async finders `REVIEW-C1`.., then `REVIEW-FINAL` + `FIX-FINAL`, then `TEST` and `FIX-TEST` if the tester finds an in-scope failure, plus continuations `<TAG>c2`, `<TAG>c3`. Off the chain, async: `CI`, and `CI2` if FIX-TEST pushed, then `RETRO` last. Multi-repo: the review, fix and CI tags take a repo suffix, `REVIEW-FINAL-<key>` |
 | Repo of a tag | multi-repo only: `state/<TAG>.repo` = its key; a continuation inherits its ticket's. `repos.sh` resolves it for `launch.sh`, `revive.sh`, `land.sh`, `accept.sh` and the runner |
 | Successors | `state/<TAG>.next`, written at setup, rewritable by the session **before** its status |
@@ -586,7 +641,14 @@ for debugging a sprint by hand; never what a night run wants.
 **The conductor holds itself to the same two rungs.** You are the longest-lived session with the
 most events to absorb, so your death costs the most. Measure, do not estimate:
 
-    bash <WS>/context-used.sh --self <CONTEXT_WINDOW>
+    bash <WS>/context-used.sh --self <YOUR_WINDOW>
+
+`<YOUR_WINDOW>` is the window of the model YOU run on, which is not always `CONTEXT_WINDOW`. A
+conductor a script, a skill or a relay launched runs on the sprint's settings: use
+`CONTEXT_WINDOW`. The session the user invoked the skill in runs on whatever they started, and
+the gauge cannot read the window off a transcript: use `1000000` only if your own model is a 1M
+one (its id ends in `[1m]`, or `/context` shows a 1M window), else `200000`. When unsure, use
+`200000`: it reads high, so you relay early rather than compact.
 
 Run it **at every event you receive**. At **`WARN_AT_USED`% used**, narrow yourself: no reading
 the PR diff to understand a finding, no opening a ticket file out of curiosity, no investigating
@@ -599,7 +661,11 @@ through:
    what you were about to do.
 2. `/next-prompt` a fresh conductor whose prompt points at the workspace and says: read
    `PLAN.md` + `LOG.md` + `state/`, check `runner.sh status`, arm its Monitor on
-   `runner.sh follow`, resume the monitor loop, hold itself to the same two rungs.
+   `runner.sh follow`, resume the monitor loop, hold itself to the same two rungs. Print the
+   workspace's session settings first with `bash <WS>/agents.sh settings` and pass the JSON it
+   prints, with the mode in `<WS>/PERMISSION_MODE`, as `/next-prompt --settings '<JSON>'
+   --permission-mode <mode>`, so your successor runs on the sprint's model, compaction line and
+   permission mode rather than the user's defaults.
 3. Record the relay as its own ledger row, stop your own Monitor, then stop. Do **not** stop the
    running sessions or the runner - the new conductor adopts them.
 
@@ -635,7 +701,12 @@ sessions on a ticket than one exhausted one.
 | Rung | Reading | The session does | You do |
 |---|---|---|---|
 | **Narrow** | `WARN_AT_USED`, 20 | Starts nothing new: no new subsystem, no refactor past the ticket, no wide reading. Drives what it is on to a committed state | nothing |
-| **Hand off** | `RELAY_AT_USED`, 30 | Consolidates, writes a filled continuation prompt, launches its own successor | nothing |
+| **Hand off** | `RELAY_AT_USED`, 25 | Consolidates, writes a filled continuation prompt, launches its own successor | nothing |
+
+Claude Code compacts the session at `AUTOCOMPACT_PCT` (30), above every rung and above
+`CEILING_USED` (28). Compaction is the backstop, not a rung: the relay sits below it so the
+session writes its handoff while it still holds the reasoning, and the ceiling sits below it so
+even a session with nothing to show hands off before compaction throws that reasoning away.
 
 **Both rungs belong to the session and only to the session.** You have no command for either and
 there must not be one. The whole mechanism lives in the prompt: every template carries the gauge,
@@ -710,8 +781,9 @@ conductors - `night-marathon` runs a research conductor, then one build conducto
 conductors and the hops between them get a runner of their own: `phase-chain.sh` sets up a
 workspace whose tags are PHASES (a `PHASE_CHAIN` marker, a `state/<PHASE>.cwd` each, `.next`
 wiring) and starts ONE `watch.sh` over it, detached through `runner.sh` like every runner. Pass
-the run's `CONTEXT_WINDOW` to `phase-chain.sh init`, or the runner measures every conductor
-against 200k. A conductor writes `DONE` to its phase status as its last action and the runner
+the run's `MODEL` and `AUTOCOMPACT_PCT` to `phase-chain.sh init` as `KEY=VALUE` arguments: it
+resolves them through the same `session-facts.py` bootstrap uses, so every conductor starts on
+that model and compaction line and the runner measures it against the matching window. A conductor writes `DONE` to its phase status as its last action and the runner
 launches the next phase. A conductor that dies is classified and resumed in its own cwd, and the
 session file is repointed.
 
@@ -914,8 +986,8 @@ relay**:
 
 A ticket that took three sessions and two relays is exactly what the user wants to see. Read it
 carefully though: **relays are the normal shape, not a signal.** A ticket that relayed twice is
-ordinary; one whose relay came from `CEILING_USED` - a session that burned 60% of a window
-without producing anything - says the breakdown was wrong. Say which kind each was. **Name every
+ordinary; one whose relay came from `CEILING_USED` - a session that burned 28% of a window
+(the default) without producing anything - says the breakdown was wrong. Say which kind each was. **Name every
 budget wait with its duration**: that is usually the largest single line item in the night's
 wall-clock, and it is not a failure of the work.
 
@@ -987,6 +1059,7 @@ never bypass hooks with `--no-verify`.
 | "The test passed; the screenshots I looked at are enough." | The user was asleep. Record the walk with `walk-capture.sh` and publish it: screenshots, one video and the step table in an Artifact, linked in the report. |
 | "This is a Shapes repo, but the box is fiddly; I'll boot the laptop stack." | The env is the user's choice, made once in an instruction-file line or the invocation. Run the default unless its preflight fails, and log the fallback. |
 | "The box only fits Shapes repos, so I'll default to the laptop stack." | The default is `cloud-box` for every sprint. Only its preflight falls back, and it logs why. An env line in the user's AGENTS.md is the only other way to change it. |
+| "The eval cases are only in an open PR, so evals need the laptop stack." | A box runs them. eval-ops from the sprint's shapes-internal worktree grades the box with `box_id`, and the laptop runs eval-ops only (`dev-envs/cloud-box.md`, `Evals on it`). Two sprints booted the laptop stack for this (genui-eval-cases 2026-12-16, slack-review-form-limits 2026-12-17). |
 | "I'll DM the user for one real press and wait 10 minutes before I fake it." | The user is asleep. Two sessions once did this (a DM at 01:09, a classifier refusal, 10 idle minutes). Write the signed synthetic request into the ticket and PLAN.md as THE step, and log that the human tap stays unexercised. |
 | "Testing is optional; I'll skip it to finish sooner." | The test session is on unless the user said `test: none`. The Artifact is how the user sees the night's work. |
 | "Tickets 3 and 4 are independent, I'll run both." | In a serial sprint, serial is the contract - it is what removes conflicts and integration. Concurrency is blitz mode, and only the invocation turns it on. |
@@ -1025,9 +1098,9 @@ never bypass hooks with `--no-verify`.
 | "T05 relayed, so T05 is finished - launch T06." | `RELAYED` is not `DONE`. The ticket is still being built under `T05c2`. `advance.sh` knows; nothing else gets to decide. |
 | "I'll launch the next tag myself off this DONE event." | `advance.sh` is the only transition owner. Two things deciding off two files is what once launched a fixer before its finder had decided there was anything to fix. |
 | "I'm at `RELAY_AT_USED` but I'll see this event through first." | Relay now. A conductor that dies mid-night strands every session it was watching. |
-| "30% used is barely anything, the session is fine." | The threshold is not a health check, it is a handoff point chosen so the handoff is GOOD. A session with 70% of its window left writes a successor prompt worth reading; one at 90% writes a shrug. |
+| "25% used is barely anything, the session is fine." | The threshold is not a health check, it is a handoff point chosen so the handoff is GOOD, and it sits below the 30% compaction line on purpose. A session that hands off before compacting writes a successor prompt worth reading; one that compacted first writes a shrug. |
 | "A session is past its line and has not handed off - I'll do it for it." | You cannot. There is no way to message a running session, and the scripts that faked it forked sessions into duplicates. It is a log line, not a lever. |
-| "The window is 1M, close enough to leave `CONTEXT_WINDOW` at the default." | Then every session relays after its first big read and the night goes on handoffs. It cannot be inferred from a transcript. |
+| "The window is 1M, close enough to leave `CONTEXT_WINDOW` at the default." | Then every session relays after its first big read and the night goes on handoffs. It cannot be inferred from a transcript. Set `MODEL` and let `bootstrap.sh` derive the window. |
 | "`acceptEdits` is the safe default for an unattended run." | It is the mode that stalls: it still prompts on shell commands, and a background session cannot answer. Use `auto`. |
 | "They named `bypassPermissions`; I'll ask them to accept the disclaimer." | Asking is off the table. If `T01` stalls on the disclaimer, switch to `auto`, relaunch, and log it. |
 | "I'll write the prompts by hand, it's more precise." | 22 prompts and 29,266 words once came out of one kickoff, mostly retyped facts. `render.sh` fills them from `facts.env` and fails on an unfilled slot. You author the judgement only. |

@@ -340,17 +340,27 @@ two agents in one worktree**, and the lever was never reliable anyway.
 The expensive mistake is not running out of window, it is running out *halfway through
 something*. A session that opens a new front at 22% used arrives at the handoff line holding work
 nobody can pick up, and its successor inherits a half-finished thing plus a description of it.
-Told at 20% to start nothing new, that same session arrives at 30% holding a completed unit, and
+Told at 20% to start nothing new, that same session arrives at 25% holding a completed unit, and
 the handoff is a paragraph instead of an archaeology report.
 
 ### Why the handoff has a floor
 
-At 30% used, the handoff line sits close to a session's startup cost - `PLAN.md`, the ticket,
+At 25% used, the handoff line sits close to a session's startup cost - `PLAN.md`, the ticket,
 `LOG.md`, `git log`, the two or three files whose pattern it must mirror - especially on a 200k
 window. Handing off at that point gives the successor nothing but a list of files, which it then
 reads again. Do that twice and the ticket never gets built. So: **if you have not changed a single
 file, do not hand off.** Past `CEILING_USED` the guard expires, and the fact that it expired is
 itself something the morning report should carry.
+
+### Why every rung sits below the compaction line
+
+Sprint sessions compact at `AUTOCOMPACT_PCT` (30% by default, passed in `--settings`). The first
+cut of that pin relayed at 30% and held a no-progress session to 60%, so compaction landed on the
+relay line and far below the ceiling: a session that checked its gauge a little late, or had not
+changed a file yet, compacted first and lost the reasoning its handoff was meant to write down.
+So the defaults are 20 / 25 / 28 against 30, `session-facts.py` refuses any set where
+`WARN <= RELAY <= CEILING < AUTOCOMPACT_PCT` does not hold, and compaction is only the backstop
+for a session that missed every line.
 
 ### Why the gauge counts up
 
@@ -991,3 +1001,23 @@ The decisions behind `retire.sh` (first drafted in PR #35 for 1.25.0, never merg
   BUILD report names every PR of the run, since it is the only row left.
 - **Interactive sessions are never removed.** `claude rm` only removes background sessions, and an
   interactive conductor or launcher is the user's own terminal.
+- **A bot commit stranded two serial tickets (2026-12-08, decks-via-genui-shapes-ui).** The i18n
+  bot pushed a locale commit to the sprint branch after T06. The serial implementer and
+  continuation prompts said "never rebase, never merge", so T06c2 left three commits unpushed and
+  T07 ended `BLOCKED`; the auto-mode classifier also refused `git pull --rebase` the prompt had not
+  named. The conductor merged by hand. FIX-FINAL hit the same bot commit and got through only
+  because its prompt names `git pull --rebase`. Now the serial implementer, continuation and plan
+  texts name that one rebase of a session's own unpushed commits, as the fix prompts already did.
+
+## An implementer runs its own new test files (2026-12-10)
+
+The implementer used to run no test at all ("not one test file"). Four nights in a row
+(decks-via-genui BUILD-A and BUILD-B, slack-teams-agent-errors-telemetry,
+genui-performance-review-form) tickets committed new tests that could never pass: a runner test
+without its `@vitest-environment jsdom` directive, an expectation the reader cannot produce, stale
+expectations. Review found them (REVIEW-FINAL-platform F11, F12; REVIEW-C1 F6) and FIX-FINAL fixed
+them. The user's own rule also says to run the few test files that cover the change, by path.
+
+Now the implementer runs only the test files it created or edited, by path. That is one file or
+two per ticket, not the suite, so the cost the "Tests run once" trade avoided stays avoided. Every
+other test is still CI's.

@@ -8,7 +8,7 @@ tester never hard-codes one: it reads `<WS>/dev-env.md`, the doc of the chosen e
 
 | Name | Doc | Fits |
 |---|---|---|
-| `cloud-box` | `cloud-box.md` | Shapes repos (shapes-platform, shapes-machina). **The default for every sprint.** Nothing boots on this laptop, and the box stays up for the morning. Its preflight falls back to `local-stack` when no sprint repo is one a box runs. |
+| `cloud-box` | `cloud-box.md` | Shapes repos (shapes-platform, shapes-machina). **The default for every sprint**, eval tests included (cases only in an open PR too). Nothing boots on this laptop, and the box stays up for the morning. Its preflight falls back to `local-stack` when no sprint repo is one a box runs. |
 | `local-stack` | `local-stack.md` | Any repo whose stack boots on this laptop. Picked by an instruction-file line, or as the `cloud-box` fallback. |
 | `none` | - | No app to walk. The TEST session still runs its other checks and still publishes its report Artifact, without a recording. |
 
@@ -47,7 +47,7 @@ literally, so each one names commands and tools, not ideas.
 | `## Preflight` | one check the conductor runs at kickoff (a tool is connected, a command exists) and the fallback when it fails |
 | `## Start it, or reuse it` | how to find one already up for this branch and reuse it, else start one; where its id or name is written (`<WS>/state/ENV.id`) |
 | `## The app` | the base URL, how to sign in (roles, where the password comes from, never a secret value), and any headers `walk-capture.sh` needs |
-| `## After a push` | how to bring it up to date in place (pull + hot reload), never a full rebuild |
+| `## After a push` | how to bring it up to date in place (pull, reinstall and package build when the pull needs them, a check that every server rebuilt), never a full rebuild |
 | `## Walk it` | the tools to explore the app and find selectors, and how to run `walk-capture.sh` against it |
 | `## Leave it up` | how it stays up for the user after the sprint, and the `## Env left up` block to write to `<WS>/state/ENV.md` |
 | `## When it will not come up` | what to record, and when to fall back |

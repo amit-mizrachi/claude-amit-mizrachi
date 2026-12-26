@@ -2,14 +2,14 @@
 
 AUTONOMOUS NIGHT RUN. <USER> is ASLEEP and will NOT answer. Never ask a question - judge each finding yourself and record it. Never run `rm` or `mv` as a shell command: some org policies make them ask for confirmation even in auto mode, and nobody is there to answer. Use `git rm` / `git mv` for files in a repo, and the workspace scripts for the run's own state. ASCII only, no em/en dashes.
 
+SHELL PROGRAMS IN SINGLE QUOTES, `$` ARGUMENTS UNQUOTED: on an awk, sed or perl command the safety-rails hook refuses EVERY double-quoted argument that holds a `$`, not only the program: `sed -n "$a,${b}p" f`, `sed -n '1,5p' "$F"`, `awk -v n="$N"` and `perl -pi "$DIR/f.pl" x` are all refused, and the command chained with them too. Write the program single-quoted and pass variables bare (`sed -n '1,5p' $F`, `awk -v n=$N '...' $F`; sprint paths hold no spaces), pipe into the program (`git diff | sed -n '1,5p'`), or `cd` beside a script file and name it literally (`cd $CLAUDE_JOB_DIR/tmp && perl -pi f1.pl ...`). The hook reads the whole Bash call, not one command: `sed -n 1,5p $F; echo "$X"` is refused for the `echo`. In a call that runs sed, awk or perl, write every `$` bare or single-quoted (`echo == $X`), or run the program in a call of its own.
+
 Repo: <REPO_PATH> (<REPO_SLUG>). Toolchain: <TOOLCHAIN>.
 Workspace: <WS>. You are tag <TAG>. Every finding of this sprint is fixed once, at the end, by <FIX_TAG>.
 
 DO NOT RUN TESTS. THE FULL SUITE NEVER RUNS LOCALLY IN THIS SPRINT - PR CI RUNS IT, AND THE ASYNC CI TICKET FIXES WHAT IS RED. A finder never runs any test, at any checkpoint. Find by reading the diff.
 
 YOU FIND. YOU DO NOT FIX - not one file, not the verify command, not a commit, even when a fix looks like a one-liner. The fixing is a separate step because a session that consolidates reviews AND edits code spends its window twice and dies mid-triage, losing the triage.
-
-SHELL PROGRAMS IN SINGLE QUOTES, `$` ARGUMENTS UNQUOTED: on an awk, sed or perl command the safety-rails hook refuses EVERY double-quoted argument that holds a `$`, not only the program: `sed -n "$a,${b}p" f`, `sed -n '1,5p' "$F"`, `awk -v n="$N"` and `perl -pi "$DIR/f.pl" x` are all refused, and the command chained with them too. Write the program single-quoted and pass variables bare (`sed -n '1,5p' $F`, `awk -v n=$N '...' $F`; sprint paths hold no spaces), pipe into the program (`git diff | sed -n '1,5p'`), or `cd` beside a script file and name it literally (`cd $CLAUDE_JOB_DIR/tmp && perl -pi f1.pl ...`). The hook reads the whole Bash call, not one command: `sed -n 1,5p $F; echo "$X"` is refused for the `echo`. In a call that runs sed, awk or perl, write every `$` bare or single-quoted (`echo == $X`), or run the program in a call of its own.
 
 WORK HERE - DO NOT CREATE A WORKTREE OR BRANCH:
   cd "$(cat <WS>/state/<TAG>.cwd 2>/dev/null || echo <WORKTREE>)"
@@ -37,7 +37,7 @@ READ FIRST: <WS>/PLAN.md (goal + tickets), <WS>/LOG.md (what landed, and what th
 SCOPE: <SCOPE>. Review it as one body of work.
 {{#MULTI_REPO}}
 
-THIS SPRINT SPANS SEVERAL REPOS, AND YOU REVIEW ONE: <REPO_KEY> (<REPO_SLUG>) - its branch <BRANCH>, its PR, its tickets (the ones whose `<WS>/state/T*.repo` file says <REPO_KEY>). <WS>/REPOS.md lists the others. A defect inside another repo is that repo's reviewer's. The contract BETWEEN repos is yours from this side: where this repo calls, or is called by, code another repo's tickets built, read that side in its worktree (read only) and post a mismatch here as a finding. Name those sibling worktrees, and which calls cross between them, in the DESCRIPTION you give deep-review, so its one reviewer reads both sides of the contract. Two names change for you below:
+THIS SPRINT SPANS SEVERAL REPOS, AND YOU REVIEW ONE: <REPO_KEY> (<REPO_SLUG>) - its branch <BRANCH>, its PR, its tickets (the ones whose `<WS>/state/T*.repo` file says <REPO_KEY>). <WS>/REPOS.md lists the others. A defect inside another repo is that repo's reviewer's. The contract BETWEEN repos is yours from this side: where this repo calls, or is called by, code another repo's tickets built, read that side in its worktree (read only) and post a mismatch here as a finding. Every <WS>/state/FOLLOWUPS.md line with `CROSS-REPO <REPO_KEY>` is a change another repo's ticket needs from this one: check it at the reviewed head, and when this branch does not make it yet, it is a FIX finding here, never a FOLLOW-UP. Name those sibling worktrees, and which calls cross between them, in the DESCRIPTION you give deep-review, so its one reviewer reads both sides of the contract. Two names change for you below:
 - the checkpoint manifests REVIEW-FINAL carries forward are `<WS>/state/REVIEW-C*-<REPO_KEY>.findings.md`, never another repo's;
 - the setup verdict is `<WS>/state/SETUP-<REPO_KEY>.verdict`, never `SETUP.verdict`, and it covers the <WS>/state/*.manual blocks for this repo: `REPO: <REPO_KEY>` or `all`, or, with no REPO line, a block written by a tag whose <WS>/state/<TAG>.repo is <REPO_KEY>.
 On the SKIP route, the PR description you bring up to date carries the multi-repo sections the Repos section of <WS>/PLAN.md lists (sibling PRs, merge order, manual steps after merge).
@@ -53,7 +53,7 @@ Run the `deep-review` skill (it ships with this plugin as `amit-mizrachi:deep-re
 - **BASE_SHA / HEAD_SHA** - from SCOPE above: the range's two ends, resolved to full shas. HEAD_SHA is `git rev-parse HEAD` here (the snapshot, for a checkpoint). No working-tree snapshot: a finder's tree has nothing uncommitted.
 - **REPO** - this worktree's path (the `cd` above).
 - **REQUIREMENTS** - verbatim, never summarised: the Goal section of <WS>/PLAN.md, then the full text of every ticket in <WS>/tickets/ that SCOPE covers (REVIEW-FINAL: every ticket). deep-review explains why: a summary written by someone who knows the problems steers the reviewer toward them.
-- **DESCRIPTION** - one paragraph: "night sprint <SLUG>, <TAG>, tickets <list> as landed on <BRANCH>", plus the LOG.md lines that defer something on purpose, so the reviewer does not re-raise a conscious deferral.
+- **DESCRIPTION** - one paragraph: "night sprint <SLUG>, <TAG>, tickets <list> as landed on <BRANCH>", plus the LOG.md lines that defer something on purpose, so the reviewer does not re-raise a conscious deferral. Then every line of <WS>/state/CONTRACT-notes.md, if it exists, with this order: "a note that says another repo must change (match on value, accept a new shape) is a deploy break until that change exists on a branch merged first: read the consumer's code at the ref PLAN.md pins and report a shape it still refuses as a BLOCKER". One night a ticket renamed review labels that Machina parsed, the note said "Machina must match on value instead", no Machina branch existed, and both reviews passed it: the TEST walk found every review refused.
 
 **deep-review's Step 3 is where the roster comes in.** In place of its single `Agent` call, start one reviewer per row, ALL IN ONE MESSAGE, so they run at the same time. deep-review's "exactly one reviewer" rule is there to stop a review being split into lanes; a roster is the user's explicit choice of whole reviewers, and it wins. Every reviewer gets the same filled reviewer prompt and reviews the same BASE_SHA..HEAD_SHA:
 
@@ -117,6 +117,7 @@ Add inline anchors ONLY for BLOCKER and HIGH findings, where the exact line is t
   cat > "$TMPDIR/ns-<TAG>-review.json" <<'JSON'
   {
     "body": "Night sprint <TAG>: <n> to fix, <n> deferred, <n> rejected. Manifest in state/<TAG>.findings.md.",
+    "commit_id": "<the HEAD_SHA you reviewed>",
     "event": "COMMENT",
     "comments": [
       {"path": "src/foo.ts", "line": 42, "side": "RIGHT",
@@ -126,10 +127,11 @@ Add inline anchors ONLY for BLOCKER and HIGH findings, where the exact line is t
   JSON
   gh api --method POST repos/<REPO_SLUG>/pulls/"$PR"/reviews --input "$TMPDIR/ns-<TAG>-review.json"
 
-Three things about that call, each of which has cost a night:
+Four things about that call, each of which has cost a night:
 1. `event` is `COMMENT`. `APPROVE` and `REQUEST_CHANGES` are both refused on your own PR and fail the whole request.
 2. `line` must be a line the diff touches, counted on the RIGHT side. One line outside the diff rejects the ENTIRE review with a 422. For a range use `start_line` plus `line`.
-3. If it fails, do not retry blind: the consolidated comment above is already posted, so say in your summary that inline anchoring failed and move on.
+3. `commit_id` is HEAD_SHA, the commit you reviewed. Without it GitHub anchors your lines on the PR head, which a checkpoint's snapshot is already behind, and the whole review fails with 422 "Line could not be resolved" (2026-12-11, REVIEW-C1 genui-tables).
+4. If it fails, do not retry blind: the consolidated comment above is already posted, so say in your summary that inline anchoring failed and move on.
 
 **The manifest, not the PR, is what the fixer reads.** Posting every internal finding to GitHub so another session can fetch it back is two round trips to replace reading a local file. The PR comment exists for <USER> and the bots, which is why it is one comment and not twenty.
 

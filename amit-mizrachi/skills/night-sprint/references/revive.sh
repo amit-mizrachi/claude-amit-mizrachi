@@ -3,7 +3,7 @@
 #
 #   revive.sh <WORKSPACE> <TAG> [CAUSE]
 #
-# CAUSE is the watcher's second field: api-error | ended-without-signal | idle |
+# CAUSE is the watcher's second field: api-error | host-sleep | ended-without-signal | idle |
 # permission-prompt | unarmed (default: ended-without-signal), plus two the CALLER uses to say
 # "I have already dealt with the reason this stopped, try again now": budget-retry and auth-retry.
 # `unarmed` is phase chains only: a conductor that closed its turn with nothing left to wake it.
@@ -145,8 +145,13 @@ RESUME_BUDGET=1
 RESUME_KEY="resume"
 case "$CAUSE" in
   budget-retry) RESUME_KEY="resume-budget"; RESUME_BUDGET=99 ;;
+  # The laptop slept mid-call. The conversation is intact and the session did nothing wrong;
+  # on 2026-12-13 four sleeps on battery spent T03's whole ladder and abandoned it twice.
+  host-sleep)   RESUME_KEY="resume-sleep";  RESUME_BUDGET=12 ;;
   auth-retry)   RESUME_KEY="resume-auth";   RESUME_BUDGET=99 ;;
 esac
+# A sleep resume counts only against its own key, so the 12 bounds sleeps and nothing else.
+[ "$CAUSE" = "host-sleep" ] && resumes="$(count_rungs resume-sleep)"
 
 # The watcher must be able to report this tag's next failure too.
 clear_seen() {
@@ -237,7 +242,7 @@ session_is_active() {
 # re-arm between the watcher's look and this one. One that has a tool running again is waiting.
 if [ "$PHASE" -eq 1 ] && [ -n "$OLD_SID" ] && [ "$OLD_SID" != "unresolved" ]; then
   case "$CAUSE" in
-    budget-retry|auth-retry) : ;;
+    budget-retry|auth-retry|host-sleep) : ;;
     unarmed)
       if [ -n "$(session_pid "$OLD_SID")" ] && ! nothing_armed "$OLD_SID"; then
         echo "revive: $TAG ($OLD_SID) has a Monitor or background command running again - waiting, not reviving it"
@@ -458,6 +463,7 @@ if [ -n "$OLD_SID" ] && [ "$OLD_SID" != "unresolved" ] && [ "$resumes" -lt "$RES
   NAME="ns-$SLUG-$TAG-r$attempt"
 
   case "$CAUSE" in
+    host-sleep) WHY="the computer went to sleep mid-call - nothing to do with your work. Your conversation is intact; carry on from where you were." ;;
     api-error) WHY="an API error - the connection dropped or the model call failed. That is infrastructure, not something you did wrong." ;;
     permission-prompt) WHY="a permission prompt. Nobody is awake to answer it, so do not wait for approval: decide it yourself, and if an action stays refused, route around it and say so in your summary." ;;
     idle) WHY="a stall - you went quiet for a long time and the sprint could not tell whether you were still working." ;;

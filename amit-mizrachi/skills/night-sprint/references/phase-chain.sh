@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # night-sprint phase chain - one runner over a whole multi-conductor run.
 #
-#   phase-chain.sh init   <PWS> <SKILL_REFERENCES_DIR> <SLUG> [CONTEXT_WINDOW]
+#   phase-chain.sh init   <PWS> <SKILL_REFERENCES_DIR> <SLUG> [KEY=VALUE ...]
+#                                            KEY is MODEL, AUTOCOMPACT_PCT, CONTEXT_WINDOW,
+#                                            WARN_AT_USED, RELAY_AT_USED or CEILING_USED; each
+#                                            left out takes the sprint default (session-facts.py).
+#                                            A bare number is the legacy CONTEXT_WINDOW argument.
+#                                            Quote each one: "MODEL=opus[1m]" unquoted is a glob,
+#                                            and zsh fails it with `no matches found`
 #   phase-chain.sh add    <PWS> <PHASE> <CWD> [NEXT_PHASE]
 #   phase-chain.sh start  <PWS> <PHASE>      launch the first phase, then start the runner
 #   phase-chain.sh runner <PWS>              start the detached runner unless one is running
@@ -53,10 +59,28 @@ start_runner() {
 
 case "$CMD" in
   init)
-    REF="${3:?usage: phase-chain.sh init <PWS> <SKILL_REFERENCES_DIR> <SLUG> [CONTEXT_WINDOW]}"
-    SLUG="${4:?usage: phase-chain.sh init <PWS> <SKILL_REFERENCES_DIR> <SLUG> [CONTEXT_WINDOW]}"
-    WINDOW="${5:-}"
+    USAGE="usage: phase-chain.sh init <PWS> <SKILL_REFERENCES_DIR> <SLUG> [KEY=VALUE ...]"
+    REF="${3:?$USAGE}"
+    SLUG="${4:?$USAGE}"
+    shift 4
     mkdir -p "$PWS/state"
+    # The conductors run on the model and compaction line a sprint session runs on, from the same
+    # resolver bootstrap.sh uses: agents.sh puts MODEL and AUTOCOMPACT_PCT in every launch's
+    # --settings, and the runner measures every conductor against CONTEXT_WINDOW. Without them a
+    # conductor started on the user's default model, and watch.sh assumed 200k - a 1M conductor
+    # read as 90% used a minute after launch, one false OVERDUE per conductor in every report.
+    # facts.env here is the phase chain's own, rewritten on every init.
+    : > "$PWS/facts.env"
+    for kv in "$@"; do
+      case "$kv" in
+        MODEL=*|AUTOCOMPACT_PCT=*|CONTEXT_WINDOW=*|WARN_AT_USED=*|RELAY_AT_USED=*|CEILING_USED=*)
+          printf '%s\n' "$kv" >> "$PWS/facts.env" ;;
+        *[!0-9]*|"") echo "phase-chain: FAILED - init takes KEY=VALUE, got '$kv'" >&2; exit 1 ;;
+        *) printf 'CONTEXT_WINDOW=%s\n' "$kv" >> "$PWS/facts.env" ;;
+      esac
+    done
+    python3 "$REF/session-facts.py" "$PWS/facts.env" --derive "$PWS" >/dev/null \
+      || { echo "phase-chain: FAILED - the model and context facts above were refused" >&2; exit 1; }
     missing=""
     for f in agents.sh repos.sh launch.sh advance.sh watch.sh revive.sh close.sh retire.sh classify-error.sh context-used.sh phase-chain.sh runner.sh trust.sh; do
       if [ -f "$REF/$f" ]; then cp "$REF/$f" "$PWS/$f"; else missing="$missing $f"; fi
@@ -65,10 +89,6 @@ case "$CMD" in
     chmod +x "$PWS"/*.sh
     printf '%s\n' "$SLUG" > "$PWS/SLUG"
     [ -f "$PWS/PERMISSION_MODE" ] || printf 'auto\n' > "$PWS/PERMISSION_MODE"
-    # The runner measures every conductor against this window. Without it watch.sh assumes 200k,
-    # and a 1M conductor reads as 90% used a minute after launch - one false OVERDUE per conductor
-    # in every morning report.
-    [ -n "$WINDOW" ] && printf '%s\n' "$WINDOW" > "$PWS/CONTEXT_WINDOW"
     : > "$PWS/PHASE_CHAIN"
     printf '%s phase chain ready\n' "$(ts)" >> "$PWS/state/EVENTS.log"
     echo "phase-chain: $PWS ready"

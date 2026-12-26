@@ -19,10 +19,10 @@
 | Verify | `<VERIFY>` - the full check, tests included, as CI runs it. It is NEVER run locally, by any session: PR CI runs it, and the async `CI` ticket fixes what is red while nothing waits for it. Recorded so the `CI` ticket knows which lanes CI runs |
 | Format / CI parity | `<FORMAT_CHECK>` - the formatter or lint gate CI runs that `Verify` does not. Every session runs this (plus a typecheck or compile if the repo has one) instead of the test suite; FIX-FINAL and FIX-TEST may add a few targeted test files. Local green is not CI green, and that gap has turned a green report into a red PR |
 | Permission mode | `<auto - the default; only something else if the user asked for it>` |
-| Context window | `<200000 | 1000000>` - the sprint model's window, pinned because it cannot be read off a transcript |
+| Model / context window | `<MODEL, e.g. opus[1m]>` / `<1000000 | 200000>` - every session the sprint launches starts on this model (`--settings`), and the window is pinned because it cannot be read off a transcript. Compaction at `<AUTOCOMPACT_PCT>`%. The session the user invoked the skill in keeps its own settings and measures its own window |
 | Warn at | `<20>`% of the window USED - the session is nudged to start nothing new |
-| Relay at | `<30>`% of the window USED - the session hands its tag to a fresh one |
-| Ceiling | `<60>`% used - the relay is held until a session has produced work, but never past this |
+| Relay at | `<25>`% of the window USED - the session hands its tag to a fresh one, below the compaction line so it still holds what the handoff writes down |
+| Ceiling | `<28>`% used - the relay is held until a session has produced work, but never past this; it sits below `<AUTOCOMPACT_PCT>`%, where compaction is only the backstop |
 | Review cadence | `<final only | checkpoints after T<NN>, T<NN>, plus final>` - and why. Each review is a FIND step and a FIX step |
 | Reviewers | the roster in `<WS>/REVIEWERS.md`: `<R1 engine/model/effort/skill, R2 ...>`, from `<the source line and file, or "default">`. Default: one `deep-review` on Opus at high effort. Every row runs at once in each FIND step, fed the scope's tickets verbatim. No lanes, no squad, no fallback |
 | Test session | `<walk | none | evals | custom: <cmd>>` - `walk` unless the invocation or a `night-sprint test:` line says otherwise |
@@ -111,8 +111,9 @@ row, an eval score.>
 ## 5. Protocol (identical for every session)
 
 {{^BLITZ}}
-1. Work in `<WORKTREE>` on `<BRANCH>`. Never create a branch or worktree. Never rebase,
-   force-push, or merge. A review finder works in the worktree named in `state/<TAG>.cwd` when
+1. Work in `<WORKTREE>` on `<BRANCH>`. Never create a branch or worktree. Never force-push or
+   merge. Rebase only your own unpushed commits, and only when a push is rejected because the
+   branch moved: `git pull --rebase origin <BRANCH>`, then push again. A review finder works in the worktree named in `state/<TAG>.cwd` when
    it has one (a checkpoint snapshot), and only reads.
 {{/BLITZ}}
 {{#BLITZ}}
@@ -174,6 +175,13 @@ call <USER> may want to reverse. Anything an agent could simply have done - addi
 found it either does it, or writes one line to `state/FOLLOWUPS.md` for the morning report to
 turn into a ticket.
 
+**An apply the shipped code needs is planned as an ORDER, not a step.** Before you write "apply
+unit X before merge" into a ticket, read the repo's apply rules (who applies, and from which
+ref) and its deploy-order note. A repo that applies only from fresh `main` cannot apply a
+resource that exists only on the sprint branch. A service that reads config once at boot breaks
+until a restart when the resource arrives later. Then the infra is its own PR, merged and applied
+first: name it here, and keep the sprint PR's merge blocked on it.
+
 Known from kickoff, before a single session runs:
 
 - <anything the conductor already knows will need the user - a key, an apply, a flag>
@@ -218,7 +226,15 @@ session **one command from green finishes instead of handing off**. And a sessio
 changed a single file does not hand off at all** - its successor would start exactly where it did,
 minus the reading, which is how a ticket loops all night without being built. Past
 `<CEILING_USED>`% used that second guard expires: hand off anyway and say in the continuation
-prompt that the ticket was bigger than the plan thought.
+prompt that the ticket was bigger than the plan thought. With no file changed there is nothing to
+commit, so that relay skips step 1 below, carries its reading (files read, the approach chosen, the
+first file to change) in the continuation prompt instead, and starts its summary with
+`CEILING RELAY, nothing committed:`.
+
+Claude Code compacts every session the sprint launches at `<AUTOCOMPACT_PCT>`% used. Both rungs and the ceiling
+sit below that line on purpose: compaction is only the backstop for a session that missed its
+check, and a session that compacts before it hands off has lost the reasoning its continuation
+prompt was meant to carry.
 
 The conductor does not drive any of this. `watch.sh` reads the same number only to raise
 `OVERDUE` when a session is far past its own line and still has not handed off - a report for the
@@ -290,7 +306,11 @@ does not want one: a live session owns its own window and its own handoff. The c
 only on sessions that are already gone and on tags that never started.
 
 It holds itself to the same two rungs as everyone else, measured with
-`bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` at every event it does receive: at
-`<WARN_AT_USED>`% used it stops taking on anything beyond watching, and at `<RELAY_AT_USED>`%
-used it flushes `LOG.md` and `/next-prompt`s a fresh conductor. Never merges and never
+`bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` at every event it does receive (the session
+the user invoked the skill in is the one exception: it runs on the user's own model and measures
+against that model's window, as SKILL.md says): at `<WARN_AT_USED>`% used it stops taking on
+anything beyond watching, and at `<RELAY_AT_USED>`% used it flushes `LOG.md` and `/next-prompt`s
+a fresh conductor, passing `--settings` the JSON `bash <WS>/agents.sh settings` prints and
+`--permission-mode` the mode in `<WS>/PERMISSION_MODE`, so the successor runs on the sprint's
+model, compaction line and permission mode. Never merges and never
 deploys - those are <USER>'s.

@@ -100,12 +100,15 @@ The parts that make it survive an unattended night:
   watcher following only one. Both scripts are deleted. The failure was removed rather than
   guarded.
 - **So every session manages its own window.** It measures itself with `context-used.sh --self`
-  at named checkpoints, narrows its scope at 20% USED, and at 30% writes its own continuation
+  at named checkpoints, narrows its scope at 20% USED, and at 25% writes its own continuation
   prompt and launches its own successor - one ticket becoming `T03 -> T03c2 -> T03c3`, still
-  strictly one session at a time. The handoff line is early on purpose: a session with 70% of
+  strictly one session at a time. The handoff line is early on purpose: a session with 75% of
   its window left writes a successor prompt worth reading. A floor holds the handoff back until
-  the session has actually changed a file, so an early relay never buys a pure re-read; a 60%
-  ceiling expires that floor.
+  the session has actually changed a file, so an early relay never buys a pure re-read; a 28%
+  ceiling expires that floor. Every session the sprint launches runs on its configured model and
+  compaction line, `opus[1m]` and 30% by default, so all three lines fire before compaction can
+  throw away what a handoff should carry. The session you invoke the skill in keeps its own
+  settings and measures its own window.
 - **A permission mode that cannot stall.** `acceptEdits` still prompts on shell commands, and
   a background session cannot answer a prompt - it just sits there. `bypassPermissions` needs
   a one-time interactive disclaimer nobody is awake to accept. So the default is `auto`: risky
@@ -190,9 +193,10 @@ published artifact instead of a PR. See `references/research-mode.md`.
 ### `product-research`
 
 Researches a product question with **one approval** and no supervision. In your session it
-asks what to research, what decision it informs, who reads it, which sources to use (it offers
-the connectors you actually have, plus the web) and how deep to go. Then it writes a one-page
-brief and asks you to approve it. **That is the last question.**
+asks what to research, what it is for, which sources to use (it offers the connectors you
+actually have, plus the web), what you want back - a page, a deck, a doc, a spreadsheet - and how
+deep to go. It tries each connector once, so a source that refuses shows up before you approve.
+Then it writes a one-page brief with the outline of the result and asks you to approve it. **That is the last question.**
 
 After the approval, a background conductor takes over:
 
@@ -204,14 +208,18 @@ After the approval, a background conductor takes over:
    refuses anything else.
 3. A final review re-opens the sources to check they say what the findings claim, and a fixer
    corrects what they do not.
-4. `SYNTH` writes one page - the answer and what it means for the decision, findings by theme
-   with confidence, where the evidence disagrees, the gaps, every source - and publishes it as
-   a private artifact. You get the link in a push notification and in `REPORT.md`.
+4. `SYNTH` builds what the brief asked for, in the shape you approved - answer first, current
+   state, request list, comparison, options, story, definition or collection - and publishes it
+   privately. The result comes back to the session you started from, in a push notification and in
+   `REPORT.md`.
+
+Put your team's standing rules in `~/claude-research/PREFERENCES.md` - the design system, which
+source holds what, how to search it - and every run follows them.
 
 Three rules hold everywhere in the run:
 
-- **Connectors are read only.** No session sends, posts, drafts, edits, comments or reacts. A
-  question only a person could answer becomes a gap in the report.
+- **Connectors are read only.** No session sends, posts, drafts, edits, comments or reacts. The
+  one thing it creates is your deliverable, as a new private file. A question only a person could answer becomes a gap in the report.
 - **Nothing is invented.** A source that would not open is a gap, not a citation.
 - **The workspace is `~/claude-research/<slug>/`, never under `~/.claude`.** Claude Code
   guards writes there, and a background session stops on that prompt with nobody awake to
@@ -274,7 +282,8 @@ research citation check.
 ### `codex-bridge` (MCP server)
 
 A local stdio MCP server that drives the OpenAI Codex CLI, so you can ask Codex questions from
-Claude Code: `codex_ask` blocks for an answer, `codex_start` runs longer work in the background,
+Claude Code: `codex_advise` takes no arguments and gets advice on the current conversation,
+`codex_ask` blocks for an answer, `codex_start` runs longer work in the background,
 `codex_check` / `codex_reply` / `codex_list` / `codex_cancel` poll, continue, list and stop
 runs, and `codex_status` checks that `codex` is installed and logged in. Every run is a normal Codex session, so `codex resume <session_id>` takes it over in a
 terminal. It registers itself from the plugin's `.mcp.json` as

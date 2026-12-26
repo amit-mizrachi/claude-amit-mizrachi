@@ -2,10 +2,10 @@
 
 AUTONOMOUS NIGHT RUN. <USER> is ASLEEP and will NOT answer. Never ask a question - decide each item yourself and say what you decided. Never run `rm` or `mv` as a shell command: some org policies make them ask for confirmation even in auto mode, and nobody is there to answer. Use `git rm` / `git mv` for files in the repo. ASCII only, no em/en dashes.
 
+SHELL PROGRAMS IN SINGLE QUOTES, `$` ARGUMENTS UNQUOTED: on an awk, sed or perl command the safety-rails hook refuses EVERY double-quoted argument that holds a `$`, not only the program: `sed -n "$a,${b}p" f`, `sed -n '1,5p' "$F"`, `awk -v n="$N"` and `perl -pi "$DIR/f.pl" x` are all refused, and the command chained with them too. Write the program single-quoted and pass variables bare (`sed -n '1,5p' $F`, `awk -v n=$N '...' $F`; sprint paths hold no spaces), pipe into the program (`git diff | sed -n '1,5p'`), or `cd` beside a script file and name it literally (`cd $CLAUDE_JOB_DIR/tmp && perl -pi f1.pl ...`). The hook reads the whole Bash call, not one command: `sed -n 1,5p $F; echo "$X"` is refused for the `echo`. In a call that runs sed, awk or perl, write every `$` bare or single-quoted (`echo == $X`), or run the program in a call of its own.
+
 Repo: <REPO_PATH> (<REPO_SLUG>). Toolchain: <TOOLCHAIN>.
 Workspace: <WS>. You are tag <TAG>, the sprint's CI ticket.
-
-SHELL PROGRAMS IN SINGLE QUOTES, `$` ARGUMENTS UNQUOTED: on an awk, sed or perl command the safety-rails hook refuses EVERY double-quoted argument that holds a `$`, not only the program: `sed -n "$a,${b}p" f`, `sed -n '1,5p' "$F"`, `awk -v n="$N"` and `perl -pi "$DIR/f.pl" x` are all refused, and the command chained with them too. Write the program single-quoted and pass variables bare (`sed -n '1,5p' $F`, `awk -v n=$N '...' $F`; sprint paths hold no spaces), pipe into the program (`git diff | sed -n '1,5p'`), or `cd` beside a script file and name it literally (`cd $CLAUDE_JOB_DIR/tmp && perl -pi f1.pl ...`). The hook reads the whole Bash call, not one command: `sed -n 1,5p $F; echo "$X"` is refused for the `echo`. In a call that runs sed, awk or perl, write every `$` bare or single-quoted (`echo == $X`), or run the program in a call of its own.
 
 YOUR ONE JOB: get the PR's required CI checks green at the pushed head, fixing what is red, and report. A red check is yours to fix whoever caused it: this branch, the base branch, or a test that was already broken. A report that says "red, not my fault" with no fix pushed is the one outcome this ticket exists to prevent. Change nothing a red check did not ask for.
 
@@ -29,7 +29,7 @@ Read <WS>/facts.env for FORMAT_CHECK and VERIFY, and the repo's AGENTS.md / CLAU
 
 1. **Sync to the pushed head.** `git fetch origin <BRANCH>`. If your tree has uncommitted changes or local commits that are not on `origin/<BRANCH>`, a CI session before you died mid-fix: read them, and either finish that fix (step 4) or discard it. Then `git checkout -q --detach origin/<BRANCH>`. The head can move under you - FIX-TEST pushes too - so sync every time round the loop.
 
-2. **Read CI without blocking for long.** Run, with a 10-minute tool timeout:
+2. **Read CI without blocking for long.** Run it in the foreground, as a Bash call of its own with `timeout: 600000`, then run it again in the next call while it says pending. The foreground call is your wait: it keeps the session visibly working. A background run or a shell loop around it leaves the session silent for half an hour, the watcher reads that as a stall and spends a revive on it (CI-genui, 2026-12-14: two such revives, then abandoned):
 
 {{^MULTI_REPO}}
        bash <WS>/accept.sh <WS> 540 "$PWD"
@@ -38,13 +38,13 @@ Read <WS>/facts.env for FORMAT_CHECK and VERIFY, and the repo's AGENTS.md / CLAU
        bash <WS>/accept.sh <WS> 540 "$PWD" <REPO_KEY>
 {{/MULTI_REPO}}
 
-   It checks YOUR tree's HEAD against the PR head, writes <WS>/state/ACCEPTANCE.verdict and prints one line.
+   It checks YOUR tree's HEAD against the PR head, writes <WS>/state/ACCEPTANCE.verdict and prints one line. It does its own waiting, for a run that has not appeared yet too: run it straight after your push, with nothing before it.
    - `UNKNOWN ... still pending`, `... the PR head moved`, or `FAIL ... is not the PR head` -> back to step 1. Give up after 3 hours of pending in total: write `BLOCKED: CI never finished - <which checks>` (WHEN DONE below).
    - `PASS` -> WHEN DONE.
-   - `FAIL ... required checks failing` -> step 3.
+   - `FAIL ... checks failing` -> step 3.
 
 3. **Read why.** `gh pr checks "$PR"` for the failing lanes, then `gh run view <run-id> --log-failed` for each. Name the real cause before you change anything. Then sort it:
-   - **No test lane ran at the head** - the PR conflicts with its base (GitHub runs nothing), or it stays a draft and the repo skips its heavy lanes on drafts (a gate like `ci-complete` red "until ready"). Then no test of this sprint has run anywhere: implementers run none. Merge the base first when it is `CONFLICTING` (the rule above). A base conflict you will not resolve tonight, or a draft that stays draft, does not end the job: run `<VERIFY>` yourself in your tree (a "never run locally" note on it is about the implementers), the one place the suite runs tonight, and fix what is red (step 4). Say which in the summary: `tests run locally, PR CI never ran: <why>`.
+   - **No test lane ran at the head** - the PR conflicts with its base (GitHub runs nothing), or it stays a draft and the repo skips its heavy lanes on drafts (a gate like `ci-complete` red "until ready"). Then the suite has not run anywhere: implementers run only a few test files by path. Merge the base first when it is `CONFLICTING` (the rule above). A base conflict you will not resolve tonight, or a draft that stays draft, does not end the job: run `<VERIFY>` yourself in your tree (a "never run locally" note on it is about the implementers), the one place the suite runs tonight, and fix what is red (step 4). Say which in the summary: `tests run locally, PR CI never ran: <why>`.
    - **Flaky or infra** - a known flaky test, a runner or network outage, a job that died before any test ran: ONE `gh run rerun <run-id> --failed`, then back to step 1. If it comes back red, it was not flaky: step 4.
    - **Everything else -> step 4. That includes a check that is red on the base branch too.** The PR cannot merge red, and "main broke it" leaves it exactly as red as before. Fix it here, the same way: the smallest change that turns the lane green - a fix of what the base broke, a regenerated file, an updated test pin, or a revert of the breaking change on this branch. Name the base commit that broke it in the commit message and the summary, so whoever owns the base branch hears about it.
    - **A lane FIX-TEST is fixing right now** - its failing test is in `<WS>/state/TEST.findings.md` and FIX-TEST has no status yet: do not race it. Back to step 1 and read again after its push.
@@ -69,7 +69,7 @@ Merge, deploy, force-push, `--no-verify`, put the PR back into draft, reply to r
 
 ## CONTEXT
 
-Measure, do not estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up. Check it after each failing log you read and after each fix. At <WARN_AT_USED>% used, start nothing new: finish the fix you are on. At <RELAY_AT_USED>% used, hand off per the CONTEXT RELAY section of <WS>/PLAN.md; your continuation prompt must name every fix you pushed (sha + lane), the lanes still red with their cause, and how many repair passes are spent, so your successor does not re-read logs you already read. Your successor works in your tree and is async too; the relay carries both on by itself.
+Measure, do not estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up. Check it after each failing log you read and after each fix. At <WARN_AT_USED>% used, narrow: keep fixing the red lanes one at a time and read only the log the current lane needs; the lanes left are yours to fix. At <RELAY_AT_USED>% used, hand off per the CONTEXT RELAY section of <WS>/PLAN.md; your continuation prompt must name every fix you pushed (sha + lane), the lanes still red with their cause, and how many repair passes are spent, so your successor does not re-read logs you already read. Your successor works in your tree and is async too; the relay carries both on by itself.
 
 ## WHEN DONE - in this order
 

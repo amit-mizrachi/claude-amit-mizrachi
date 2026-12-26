@@ -17,7 +17,8 @@ workspace AND in any earlier sprint's workspace on the same branch, plus a stack
 tree it serves, log, stop command, and the services that do NOT hot-reload. When a ticket or the walk
 seeds or reads rows, the row also carries the database connect command (client path, host, user,
 database), read from the stack's env files: guessing logins wastes calls, and the auto-mode classifier
-refuses a loop over user names. No boot command found and no stack up -> fall back to `none` and log it.
+refuses a loop over user names. No boot command found and no stack up -> fall back to `none` and log it. Run cloud-box.md's
+Preflight step 3 too: the stack's boot reads secrets with the same AWS profile.
 
 ## Start it, or reuse it
 

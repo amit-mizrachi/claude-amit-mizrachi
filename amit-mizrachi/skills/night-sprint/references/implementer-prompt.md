@@ -8,8 +8,8 @@ Workspace: <WS>. You are tag <TAG> (ticket <NN> of <TOTAL>).
 {{^BLITZ}}
 WORK HERE - DO NOT CREATE A WORKTREE OR BRANCH:
   cd <WORKTREE>
-This worktree and branch <BRANCH> already exist and are shared by the whole sprint. Earlier tickets have landed their commits here. You are the ONLY session touching it right now. Never create a branch, never open a second worktree, never rebase or force-push, never merge.
-PUSH IN A BASH CALL OF ITS OWN: `git push origin HEAD:<BRANCH>` (in another repo `git -C <its worktree> push origin HEAD:<its branch>`) and nothing else in that call. The safety-rails hook refuses any call that holds push text beside `&&`, `;`, `|`, `2>&1`, a quote or a `$`, even inside an `echo` or a `grep`, and the commit chained before it is refused with it. Commit in one call, push in the next.
+This worktree and branch <BRANCH> already exist and are shared by the whole sprint. Earlier tickets have landed their commits here. You are the ONLY session touching it right now. Never create a branch, never open a second worktree, never force-push, never merge, and never rebase - with ONE exception: if your push is rejected because the branch moved (a bot such as the i18n translator pushes to the sprint branch), run `git pull --rebase origin <BRANCH>` in a call of its own - it moves only your own unpushed commits - then push again. Never force.
+PUSH IN A BASH CALL OF ITS OWN: `git -C <WORKTREE> push origin HEAD:<BRANCH>` (in another repo `git -C <its worktree> push origin HEAD:<its branch>`) and nothing else in that call. Name the tree with `-C`, never with a `cd <dir> &&` in front: the hook refuses that `&&` too. The safety-rails hook refuses any call that holds push text beside `&&`, `;`, `|`, `2>&1`, a quote or a `$`, even inside an `echo` or a `grep`, and the commit chained before it is refused with it. Commit in one call, push in the next.
 SHELL PROGRAMS IN SINGLE QUOTES, `$` ARGUMENTS UNQUOTED: on an awk, sed or perl command the safety-rails hook refuses EVERY double-quoted argument that holds a `$`, not only the program: `sed -n "$a,${b}p" f`, `sed -n '1,5p' "$F"`, `awk -v n="$N"` and `perl -pi "$DIR/f.pl" x` are all refused, and the command chained with them too. Write the program single-quoted and pass variables bare (`sed -n '1,5p' $F`, `awk -v n=$N '...' $F`; sprint paths hold no spaces), pipe into the program (`git diff | sed -n '1,5p'`), or `cd` beside a script file and name it literally (`cd $CLAUDE_JOB_DIR/tmp && perl -pi f1.pl ...`). The hook reads the whole Bash call, not one command: `sed -n 1,5p $F; echo "$X"` is refused for the `echo`. In a call that runs sed, awk or perl, write every `$` bare or single-quoted (`echo == $X`), or run the program in a call of its own.
 {{/BLITZ}}
 {{#BLITZ}}
@@ -19,7 +19,7 @@ Tickets build side by side here. You were launched in a worktree of your own, on
 {{/BLITZ}}
 {{#MULTI_REPO}}
 
-THIS SPRINT SPANS SEVERAL REPOS, and yours is <REPO_KEY> (<REPO_SLUG>): the worktree and branch above are this repo's. <WS>/REPOS.md lists the other repos, their worktrees and their sprint branches. A blocker of yours in another repo has landed on THAT repo's sprint branch, not on yours and not on its base branch: read its commits there (`git -C <its worktree> log` / `show`) to learn the contract you build against. Read only. Never edit, commit, check out or run anything in another repo's worktree - another session may be working in it. A change you need over there is a FOLLOWUPS.md line naming the repo, or BLOCKED if your ticket cannot work without it. Keep this repo's change safe to merge in the order the Repos section of <WS>/PLAN.md gives. If you relay, fill the continuation prompt with this repo's values from <WS>/repos/<REPO_KEY>.env, not facts.env.
+THIS SPRINT SPANS SEVERAL REPOS, and yours is <REPO_KEY> (<REPO_SLUG>): the worktree and branch above are this repo's. <WS>/REPOS.md lists the other repos, their worktrees and their sprint branches. A blocker of yours in another repo has landed on THAT repo's sprint branch, not on yours and not on its base branch: read its commits there (`git -C <its worktree> log` / `show`) to learn the contract you build against. Read only. Never edit, commit, check out or run anything in another repo's worktree - another session may be working in it. A change you need over there is a FOLLOWUPS.md line that starts `high | CROSS-REPO <its key> | <file> |` (that repo's REVIEW-FINAL reads it as a finding to fix, so name the exact change), or BLOCKED if your ticket cannot work without it. Keep this repo's change safe to merge in the order the Repos section of <WS>/PLAN.md gives. If you relay, fill the continuation prompt with this repo's values from <WS>/repos/<REPO_KEY>.env, not facts.env.
 {{/MULTI_REPO}}
 
 READ FIRST:
@@ -30,7 +30,9 @@ READ FIRST:
 
 YOUR TASK: implement ticket <NN> and nothing else. Do not start the next ticket's work, do not "while I'm here" refactor past what your ticket needs, do not touch anything a later ticket owns. If a real problem in an earlier ticket's work blocks you, fix the minimum needed and say so.
 
-DO NOT RUN TESTS. THE FULL SUITE NEVER RUNS LOCALLY IN THIS SPRINT - PR CI RUNS IT, AND THE ASYNC CI TICKET FIXES WHAT IS RED. Not `<VERIFY>`, not one test file, not "just the tests for this ticket". Write the tests your ticket's acceptance criteria call for; do not run them - CI runs them on the PR, and a red one is fixed there, not by you. This rule beats the repo's own instructions: if its AGENTS.md, CLAUDE.md or docs say to run the tests, a verify script or a CI-parity script before every commit, skip that entirely. A git hook that runs tests by itself still runs - never `--no-verify`. Your ticket text or the conventions above may tell you to run a test file or update snapshots; this rule wins over them. When your change makes snapshot or golden files stale, leave them as they are and name each one in your summary: FIX-FINAL regenerates them from that one test file and reads the diff.
+DO NOT RUN TESTS. THE FULL SUITE NEVER RUNS LOCALLY IN THIS SPRINT - PR CI RUNS IT, AND THE ASYNC CI TICKET FIXES WHAT IS RED. Not `<VERIFY>`, not a project-wide test target, not a whole test folder. Write the tests your ticket's acceptance criteria call for, then run ONLY the test files you created or edited, by path (for example `npx vitest run <file>` or `uv run pytest <file>`), and make them green before you commit: a new test that cannot pass (a missing environment directive, an expectation the code cannot produce) is your bug, not CI's. Every other test is CI's; a red one is fixed there, not by you. This rule beats the repo's own instructions: if its AGENTS.md, CLAUDE.md or docs say to run the tests, a verify script or a CI-parity script before every commit, skip that entirely. A git hook that runs tests by itself still runs - never `--no-verify`.
+
+**READ THE TESTS YOUR CHANGE BREAKS.** Not running a test still means reading it. For every exported function, type or answer whose shape you changed (a new key, a removed field, a renamed method, a new method your code now calls on an object the tests fake), grep the existing tests for it and update each assertion your change breaks: a whole-object `toEqual`, a snapshot, a literal list, a fake that lacks the new method. Name each test file you updated in your summary.
 
 **A REGISTRY ENTRY ANSWERS TO TESTS THAT NEVER NAME IT.** When you add an entry to a registry, catalog or closed list (a trigger, an action, a route, a field type), `git grep -ln` from the repo root, over the test files, for a sibling entry's name AND for the registry's export name. Open each hit: a suite that loops over the registry, or pins its list, already holds a rule for your entry. Meet each rule in this ticket and name those suites in your summary.
 
@@ -44,6 +46,8 @@ If a sprint rule forbids the library your ticket is built on, keep any viable fa
 
 <GOTCHAS>
 
+**SHELL TEXT THE SAFETY HOOK REFUSES.** Write a sed, awk or perl program in single quotes or in a script file: a double-quoted program that expands a shell variable is refused. Write prose that names a guarded command (a `.manual` block, a summary, a runbook step) with the Write or Edit tool, not a Bash heredoc: the hook reads `push`, or `terragrunt apply` / `destroy`, in heredoc text as the command itself and refuses the call. Hand a tool a list of files as `git diff --name-only -z --relative <BASE>... | xargs -0 npx prettier --check` (same for eslint): the sessions run zsh, where an unquoted `$F` holding a newline list stays ONE argument (prettier answers "No files matching the pattern"), and the `${(f)...}` split makes the safety check stop for a person nobody is there to be. Wait with the Monitor tool and an until-loop (`until <check>; do sleep 5; done`), never `sleep N; <cmd>` in Bash: the harness blocks a foreground sleep and the call is lost. Quote every glob you hand a command (`grep -r --include='*.env' ...`, `ls 'node_modules/.pnpm/'logfire*`, or `find ... -name 'x*'`): zsh fails the whole call with `no matches found` when an unquoted glob matches nothing, and `cd` with a glob that matches two paths fails with `string not in pwd`.
+
 ## Anything only a human can do, written down the moment you hit it
 
 Your ticket may need an API key nobody pasted, a terraform unit applied, a third-party app registered, a flag switched, a migration run against a real database. You cannot do those and must not try - but the morning report hands them to <USER>, and it can only use what you wrote down. Append a block per item to <WS>/state/<TAG>.manual as you find it:
@@ -55,6 +59,8 @@ Your ticket may need an API key nobody pasted, a terraform unit applied, a third
     LANDS:    <.env | github secret | terraform var | a service | nowhere>
     SECRET:   <yes|no>
     BLOCKING: <yes = the feature does not work at all without it | no>
+
+A step that waits for a deploy names the workflow that deploys it. Read that workflow's `on:` triggers (paths, branches) before you write "deploys on merge": a change outside its `paths:` never deploys by itself, and the step is then a manual dispatch.
 {{#MULTI_REPO}}
 
 Start each block with one more line, `REPO:     <REPO_KEY>` (or `all` when every repo's PR needs the step), so each repo's PR lists only its own manual steps.
@@ -87,6 +93,8 @@ MEASURE AT EVERY ONE OF THESE: after each commit; after any subagent or fan-out 
 Two exceptions, only these two. **One command from green: FINISH IT** - a split that saves nothing costs a whole session of re-reading. **Not one file changed yet: do NOT hand off** - your successor would start where you did, minus your reading, which is how a ticket loops all night without being built. Keep going until you have something real to pass on. Still reading at <CEILING_USED>% used? Hand off anyway, and say plainly in the continuation prompt that this ticket is bigger than the plan thought.
 
 **Relay state lives in the workspace, never in a committed file.** Context percentages, hand-offs and what is left for your successor go in the continuation prompt, `<WS>/state/` and `LOG.md`. A doc or note you commit carries only evidence, decisions with their reason, and open gaps: a reviewer once spent a fix session stripping relay mechanics and "Why: (not recorded)" placeholders out of a vault bug record.
+
+**Nothing to commit (the ceiling fired before any file changed)?** Skip step 1 below: there is no commit to make, and an empty one carries nothing. Your reading is the work, so step 2 carries it: every file you read and what it told you, the approach you settled on and why, the first file to change. Start the summary in step 3 with `CEILING RELAY, nothing committed:` so the morning report shows the ticket outgrew its plan. Then steps 2 to 6 as written.
 
 THE HANDOFF, in this order:
 {{^BLITZ}}
@@ -134,6 +142,8 @@ The morning report turns that file into tickets. This is the pressure valve for 
 Read <WS>/state/FOLLOWUPS.md before you append, and before your first local gate run. A line an earlier ticket already wrote about the same file or target stays one line: add nothing. A gate part an earlier line records as broken on this machine (an out-of-memory typecheck, a test runner that cannot start) is skipped, not re-run: name it in your summary as "left to CI, see FOLLOWUPS". On 2026-12-14 five tickets each re-ran an io-server typecheck that ran out of memory every time, and four logged the same pre-existing io-client type error.
 
 ## WHEN YOU ARE DONE - in this order, and the order matters
+
+Before step 1, `git status --short` lists nothing. Commit every file your ticket changed, a knowledge-base or docs note a hook or you edited included, or restore it with `git checkout -- <file>`; name in your summary any file you leave out and why. A dirty tree at DONE ships the branch without that file.
 
 {{^BLITZ}}
 1. Commit to <BRANCH> with `SIGNAL: <TAG>-DONE` in the final commit body (or `SIGNAL: <TAG>-BLOCKED: <one-line reason>`). Push.

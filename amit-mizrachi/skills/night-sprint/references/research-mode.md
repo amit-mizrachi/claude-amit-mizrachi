@@ -2,7 +2,8 @@
 
 Read this when the invocation says `mode: research`, when `facts.env` has `MODE=research`, or
 when `product-research` launched you as its conductor. The tickets are research questions, the
-work is reading sources, and the deliverable is **one published artifact**, not a PR.
+work is reading sources, and the deliverable is **what the brief names** - a
+published page unless it says a deck, a doc or a sheet - not a PR.
 
 **What does not change.** The runner (`watch.sh`, `advance.sh`, `launch.sh`, `revive.sh`), the
 context rungs and the conductor's own relay, one tag one session, nothing interrupts a working
@@ -16,14 +17,14 @@ fix route, Acceptance, The manual steps, The PR, and the morning report's items 
 
 | Code sprint | Research mode | Why |
 |---|---|---|
-| a git worktree of the repo, one PR | `<WS>/work`, a **local** git repo with no remote; no PR | sessions still commit, so the runner has a HEAD to diff and the reviver a log to read |
+| a git worktree of the repo, one PR | `<WS>/work`, a linked worktree of the **local** repo `<WS>/work-repo`, no remote; no PR | sessions still commit, so the runner has a HEAD to diff and the reviver a log to read |
 | `VERIFY` = the repo's checks | `VERIFY` = `bash <WS>/research-check.sh <WS>` | every claim must name its source; the review checks the source says it |
 | implementer per ticket | researcher per ticket, `research-ticket-prompt.md` | writes `findings/<NN>-<slug>.md` |
 | one deep-review run over the diff | ONE lane, **evidence**, `research-review-find-prompt.md` | re-opens the sources behind the claims |
 | one fixer at the end | always a fresh fixer, `research-review-fix-prompt.md`, or SKIP | the same as a code sprint: every finding is fixed once, at the end |
-| optional `TEST` after `FIX-FINAL`, with the async `CI` ticket beside it | `SYNTH` builds and publishes the artifact, runs `research-check.sh --final` | there is no CI; the artifact is the thing delivered |
+| optional `TEST` after `FIX-FINAL`, with the async `CI` ticket beside it | `SYNTH` builds and publishes the deliverable, runs `research-check.sh --final` | there is no CI; the artifact is the thing delivered |
 | permission mode and test session from the invocation, else `auto` and `walk` in the sprint's dev env | always `auto`, no test session | research has nothing to boot or test |
-| connectors as the work needs | connectors **READ ONLY**, always | nothing may post under the user's name at 3am |
+| connectors as the work needs | connectors **READ ONLY**; `SYNTH` alone creates the new private file it delivers | nothing may post under the user's name at 3am |
 
 ## Where the workspace lives - NOT under `~/.claude`
 
@@ -56,16 +57,28 @@ into the workspace. So:
        QUESTION=<the research question>
        DECISION=<the decision it informs>
        AUDIENCE=<who reads the artifact>
+       OUTPUT=<page | deck | doc | sheet | other; several comma separated, the main one first. Unset: page>
        SOURCES=<allowed sources, e.g. Web (WebSearch, WebFetch); Slack; Google Drive>
        TOTAL=<n>
        PERMISSION_MODE=auto
-       CONTEXT_WINDOW=<200000, or 1000000 on a 1M model>
-       WARN_AT_USED=20
-       RELAY_AT_USED=30
-       CEILING_USED=60
+       MODEL=opus[1m]
+
+   `MODEL` is the sprint's model, `opus[1m]` whatever model the launching session runs on; set
+   another only when the user names one. Leave out `CONTEXT_WINDOW`, `AUTOCOMPACT_PCT` and the
+   three rungs unless the user set them: resolve them right after writing the file, before
+   rendering anything from it, with
+
+       python3 <night-sprint skill dir>/references/session-facts.py <WS>/facts.env --derive <WS>
+
+   which adds each one you left out (the window that matches `MODEL`, `1000000`;
+   `AUTOCOMPACT_PCT=30`; the rungs `WARN_AT_USED=20`, `RELAY_AT_USED=25`, `CEILING_USED=28`),
+   keeps every value the user set, refuses a set that cannot work (every
+   rung below the compaction line), and writes the one-value files `agents.sh settings` reads for
+   a conductor launched before bootstrap. Bootstrap runs the same resolver again and changes
+   nothing.
 
 4. **Bootstrap**, exactly as SKILL.md says. With `MODE=research` it checks the research fact
-   set, creates `<WS>/work` as a local repo on `<BRANCH>`, marks it trusted in Claude Code's
+   set, creates `<WS>/work` on `<BRANCH>` as a linked worktree of a local repo, marks it trusted in Claude Code's
    config (`trust.sh` - a new git root is never covered by a parent folder's trust, and
    `claude --bg` refuses an untrusted folder), and pre-answers the runner's one-time PR ask, so
    `NEEDS-PR` never fires.
@@ -108,13 +121,14 @@ handled exactly as SKILL.md says.
 
 ## Acceptance, and the report
 
-Delivered means `state/ACCEPTANCE.verdict` starts with `PASS` **and** `state/ARTIFACT.url` is a
-published URL. `PASS` with `LOCAL-ONLY` is a partial delivery: the page exists on disk but was not
-published. Say which in the first line.
+Delivered means `state/ACCEPTANCE.verdict` starts with `PASS` **and** every line of
+`state/DELIVERABLES` (with no `OUTPUT` fact, `state/ARTIFACT.url`) is a published URL. `PASS` with
+`LOCAL-ONLY` is a partial delivery: the file exists on disk but was not published. If a session could
+not publish and you can, publish it yourself, update both files and run the check again. Say which in the first line.
 
 Write the report to `<WS>/REPORT.md` and post it as your final message, in this order:
 
-1. **The verdict and the artifact link** - one line each.
+1. **The verdict and every deliverable's link** - one line each.
 2. **The answer** - the research question and the one-line answer, with its confidence.
 3. **Ticket outcomes** - every question as answered / partly answered / blocked, with why.
 4. **The session ledger**, as SKILL.md describes it.
@@ -125,4 +139,5 @@ Write the report to `<WS>/REPORT.md` and post it as your final message, in this 
 
 Then, if the `PushNotification` tool is available (load it with ToolSearch), send one
 notification: `Research ready: <RESEARCH_TITLE> - <artifact URL>`. That is how the user hears
-the run finished; they are not watching this session.
+the run finished; they are not watching this session. Write `REPORT.md` in one go, last:
+`product-research` waits for that file to bring the result back to the user's own session.

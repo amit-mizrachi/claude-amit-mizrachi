@@ -1,0 +1,2 @@
+{"type": "assistant", "isApiErrorMessage": false, "isSidechain": false, "timestamp": "2026-12-13T00:20:01.000Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "Reading the store test next."}]}}
+{"type": "assistant", "isApiErrorMessage": true, "isSidechain": false, "error": "unknown", "timestamp": "2026-12-13T00:21:40.000Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "API Error: Your computer went to sleep mid-response. The response above may be incomplete."}]}}
