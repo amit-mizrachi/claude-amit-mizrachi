@@ -11,6 +11,7 @@
 #   - the largest tool results      -> expensive calls worth streamlining
 #   - files read three times or more -> a navigation pointer was missing
 #   - failed tool calls, with text  -> mistakes an automated check could have caught
+#   - context compactions           -> the session missed its relay line
 # It finds each session from state/<TAG>.session (full or short id) under the Claude projects
 # folder, `$CLAUDE_CONFIG_DIR/projects` (default `~/.claude/projects`). A tag whose transcript
 # is gone gets one line saying so. Writes OUT (default <WS>/state/RETRO.digest.md), prints its path.
@@ -41,6 +42,12 @@ def brief(name, inp):
             return "%s %s" % (name, re.sub(r"\s+", " ", str(inp[key]))[:90])
     return name
 
+def failure(body):
+    # A refusing hook quotes its whole command line before its reason; the reason is what a retro needs.
+    if "hook error" in body and "BLOCKED:" in body:
+        body = "hook BLOCKED:" + body.split("BLOCKED:", 1)[1]
+    return re.sub(r"\s+", " ", body)[:160]
+
 def natural(tag):
     return [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", tag)]
 
@@ -56,11 +63,14 @@ for sf in sorted(glob.glob(os.path.join(state, "*.session")),
         continue
     path = max(hits, key=os.path.getmtime)
     calls, names, sizes, reads, errors, turns = {}, collections.Counter(), [], collections.Counter(), [], 0
+    compactions, seen = 0, set()   # a transcript can hold the same tool result twice
     for raw in open(path, errors="replace"):
         try:
             rec = json.loads(raw)
         except ValueError:
             continue
+        if rec.get("type") == "system" and rec.get("subtype") == "compact_boundary":
+            compactions += 1
         msg = rec.get("message") or {}
         content = msg.get("content")
         if rec.get("type") == "assistant":
@@ -76,12 +86,13 @@ for sf in sorted(glob.glob(os.path.join(state, "*.session")),
                 names[name] += 1
                 if name == "Read" and isinstance(inp, dict) and inp.get("file_path"):
                     reads[inp["file_path"]] += 1
-            elif b.get("type") == "tool_result":
+            elif b.get("type") == "tool_result" and b.get("tool_use_id") not in seen:
+                seen.add(b.get("tool_use_id"))
                 body = text_of(b.get("content"))
                 what = calls.get(b.get("tool_use_id"), "?")
                 sizes.append((len(body), what))
                 if b.get("is_error"):
-                    errors.append("%s -> %s" % (what, re.sub(r"\s+", " ", body)[:160]))
+                    errors.append("%s -> %s" % (what, failure(body)))
     sizes.sort(reverse=True)
     lines += ["## %s" % tag, "`%s` - %d assistant turns, %d tool calls, %d KB of tool results"
               % (path, turns, sum(names.values()), sum(s for s, _ in sizes) // 1024)]
@@ -91,6 +102,8 @@ for sf in sorted(glob.glob(os.path.join(state, "*.session")),
     for f, n in sorted(reads.items(), key=lambda kv: -kv[1]):
         if n >= 3:
             lines.append("- read %d times: `%s`" % (n, f))
+    if compactions:
+        lines.append("- compactions: %d (it filled past its relay line before handing off)" % compactions)
     lines.append("- failed calls: %d" % len(errors))
     for e in errors[:5]:
         lines.append("  - `%s`" % e)

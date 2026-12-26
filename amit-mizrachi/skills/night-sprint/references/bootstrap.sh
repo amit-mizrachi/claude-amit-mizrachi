@@ -299,6 +299,20 @@ if [ "$(tr -d '[:space:]' < "$WS/MODE")" = "research" ]; then
   : > "$WS/state/.pr-asked"
 fi
 
+# --- code mode: the sprint's own worktree in each repo (`<repo>/.claude/worktrees/<slug>`) is a
+#     folder this run made, so `claude --bg` refuses it until it is trusted. T01 of
+#     threaded-alerts-relay died "Workspace not trusted" this way and waited for the conductor
+#     to run trust.sh by hand. Only a tree under `.claude/worktrees/` is marked: the user's own
+#     checkout is never trusted here, they opened it in Claude Code themselves.
+if [ "$(tr -d '[:space:]' < "$WS/MODE" 2>/dev/null)" != "research" ]; then
+  for wt in $(cat "$WS/WORKTREE" 2>/dev/null; sed -n 's/^WORKTREE=//p' "$WS"/repos/*.env 2>/dev/null); do
+    case "$wt" in
+      */.claude/worktrees/*)
+        bash "$WS/trust.sh" "$wt" || echo "bootstrap: WARNING - could not mark $wt trusted; T01 may fail with 'Workspace not trusted'" >&2 ;;
+    esac
+  done
+fi
+
 # --- the reviewer roster every FIND step runs. The conductor writes REVIEWERS.md before this
 #     script when the invocation or an AGENTS.md line names reviewers (SKILL.md, "The reviewer
 #     roster"). With none, every review runs the one default reviewer, so a sprint that names no
@@ -315,8 +329,28 @@ Source: default - no reviewer line in the invocation or in any AGENTS.md / CLAUD
 MD
 fi
 
+# --- a Codex reviewer must be able to spend tonight. A roster whose only reviewer is Codex, with a
+#     "no substitute reviewer" policy, loses the whole review when the workspace spend cap is hit:
+#     2026-12-19, studio-super-admin-default REVIEW-FINAL, Codex exited after 26s with "You hit your
+#     spend cap" and the PR went out unreviewed. One tiny call now turns that into a kickoff warning
+#     while the user may still raise the cap. A warning, never a stop, like AWS and power.
+CODEX_WARN=""
+NIGHT_SPRINT_SKIP_CODEX_CHECK="${NIGHT_SPRINT_SKIP_CODEX_CHECK:-}"
+if [ -z "$NIGHT_SPRINT_SKIP_CODEX_CHECK" ] && grep -qiE '^\|[^|]*\|[[:space:]]*codex[[:space:]]*\|' "$WS/REVIEWERS.md" \
+   && command -v codex >/dev/null 2>&1; then
+  TO=""; command -v timeout >/dev/null 2>&1 && TO="timeout 120"
+  CODEX_OUT="$($TO codex exec --skip-git-repo-check 'Reply with the single word OK.' 2>&1 < /dev/null)"; CODEX_RC=$?
+  if printf '%s' "$CODEX_OUT" | grep -qi 'spend cap\|usage limit\|quota'; then
+    CODEX_WARN="Codex is out of budget (spend cap or usage limit): raise it NOW, or tonight's Codex reviewer exits at once and the review is incomplete"
+  elif [ "$CODEX_RC" -ne 0 ]; then
+    CODEX_WARN="Codex did not answer a one-line probe (exit $CODEX_RC): check \`codex login\` and its budget now, or tonight's Codex reviewer may not run"
+  fi
+  if [ -n "$CODEX_WARN" ]; then echo "bootstrap: WARNING - $CODEX_WARN" >&2; fi
+fi
+
 : > "$WS/state/EVENTS.log"
 printf '%s bootstrap workspace ready\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$WS/state/EVENTS.log"
+if [ -n "$CODEX_WARN" ]; then printf '%s bootstrap WARNING %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$CODEX_WARN" >> "$WS/state/EVENTS.log"; fi
 if [ -n "$AWS_WARN" ]; then printf '%s bootstrap WARNING %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$AWS_WARN" >> "$WS/state/EVENTS.log"; fi
 if [ -n "$POWER_WARN" ]; then printf '%s bootstrap WARNING %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$POWER_WARN" >> "$WS/state/EVENTS.log"; fi
 echo "bootstrap: $WS ready - $(printf '%s\n' $SCRIPTS | wc -l | tr -d ' ') scripts, $(printf '%s\n' $TEMPLATES | wc -l | tr -d ' ') templates"

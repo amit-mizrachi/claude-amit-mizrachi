@@ -14,6 +14,13 @@ the box stays up after the sprint so the user can open it in the morning. Source
   If the box fails on start with `machina_fetch_failed ... 403`, the box service cannot read
   shapes-machina yet: start it again without `machina_branch`, and write the machina side as "not
   covered" with that error.
+- An **apps-studio** box (`features: ["apps-studio"]`) starts only with `runner: "branch"`,
+  `if_exists: "new"`, apps-studio as its only feature and no `machina_branch`; anything else is refused
+  (`invalid_runner`, `invalid_features`). It runs the studio in same-box mode: the studio answers only
+  on the box's own `localhost`, so `walk-capture.sh` cannot record it. Drive the walk with
+  `agent-browser` inside the box (`cloud_box_exec`), screenshot with `cloud_box_browser`, and write
+  "no video: same-box studio" in the report (2026-12-19, studio-super-admin-default TEST: two refused
+  starts, then a walk with no recording).
 - A `machina_branch` box starts with an EMPTY local Machina CONFIG KV for anything the boot does not
   seed. Gen UI is the case that bit: no `mcp-apps/policy` key, so every form is refused and the walk
   reads like a code bug (2026-12-13, TEST-1 blocked golden steps 1-6). Before the first Gen UI step,
@@ -52,6 +59,8 @@ on their Boxes page in Machina Studio.
    a box on this branch. Use it if its state is `ready` or `asleep` (`cloud_box_start` with
    `if_exists: "use"` wakes it). A reused box serves what it last built, not the sprint heads: bring
    it up to date with "After a push" before the first step.
+   A box on another branch is another sprint's, even when PLAN.md's `Stacks already up` row names it:
+   a fast-forward there changes the code under that sprint's walk. Start your own (step 2).
 2. Else `cloud_box_start` with `branch: <the platform sprint branch, or main>`, `machina_branch: <the
    machina sprint branch>` when the sprint has one, `if_exists: "use"`, `name: "night-sprint <slug>"`
    and `sleep_after_hours: 6` (the maximum). Add `features: ["slack"]` when a PLAN.md golden-path
@@ -105,6 +114,12 @@ background `cloud_box_exec`:
 4. Read the tail of `/workspace/shapes-platform/scripts/dev/.local-infra/cloud-preview.log` after
    the rebuild: a `No matching export`, `Build failed` or `ERROR` line after the pull means that
    server still serves the old code. Fix the install or build first; never walk on it.
+5. In shapes-platform, when the pull changed `apps/dreamteam-io-server`: compare the start time of
+   the io-server process (it listens on 26320, whatever `PORT` its env file says) with the pull. An
+   older process missed the pull: `touch apps/dreamteam-io-server/src/index.js`, and stop the old
+   process when it hangs. Walk once the start time is later than the pull.
+6. `app-draft-mcp` answers 502 or `catalog_unavailable`: its `wr` supervisor has used up its
+   restarts. `kill -USR1 <supervisor pid>` starts it again.
 
 Vite hot-reloads the client; restart one server only when PLAN.md says it does not reload. A step
 that behaves like the code before the sprint is checked against this list before it is filed as a
@@ -121,12 +136,24 @@ code finding.
   `["eval", "Object.defineProperty(window,'innerWidth',{configurable:true,get:()=>1440}); window.dispatchEvent(new Event('resize'))"]`.
 - **Record** with `bash <WS>/walk-capture.sh https://<id>-dev.shapes.services ...` (the RECORDING section
   of your prompt).
-- **A box command that may run over a minute goes in the background:** `cloud_box_exec` with
+- **Every box call is cut at 60 seconds, the round trip included** (`cloud_box_exec`, and a
+  `cloud_box_browser` step too): `timeout 55` in the command was still cut. Keep a foreground wait
+  to 30 seconds, and an `eval` that waits in the page to 10: a loaded box adds the rest.
+- **Build generated pages one at a time.** Four side by side ran a box out of memory and the
+  kernel killed io-server.
+- **A box command that may run over 30 seconds goes in the background:** `cloud_box_exec` with
   `background: true` returns a job id at once, and `cloud_box_job` reads its state and log. A long
   call in the foreground (a seed, a walk script, `timeout 540 ...`, a `sleep` loop that polls a log)
   ends in "The operation timed out" while the command keeps running, and the next call cannot
   tell. Between `cloud_box_job` reads, do other work or wait with a Monitor until-loop; keep every
   `sleep` out of the box command.
+- **App-draft tools answer 502 `catalog_unavailable`:** look for `EADDRINUSE` in
+  `/workspace/shapes-platform/scripts/dev/.local-infra/cloud-preview.log`. With the `integrations`
+  feature on, Integrations Studio's CSS helper (a node process with `pool_entry` in its command) can
+  take a random local port that one of the Workers needs, and then the whole `wr` service, every
+  Worker, keeps dying. What worked: write `26320-36400,47500-48000` to
+  `/proc/sys/net/ipv4/ip_local_reserved_ports`, stop that helper, and start the `wr` supervisor
+  again with its original command.
 - `cloud_box_exec` runs a shell command in the box (targeted tests, `psql` on the box's own database, a
   seed). `cloud_box_logs` is the app's preview log.
 

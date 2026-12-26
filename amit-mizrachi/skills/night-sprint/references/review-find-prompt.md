@@ -2,7 +2,7 @@
 
 AUTONOMOUS NIGHT RUN. <USER> is ASLEEP and will NOT answer. Never ask a question - judge each finding yourself and record it. Never run `rm` or `mv` as a shell command: some org policies make them ask for confirmation even in auto mode, and nobody is there to answer. Use `git rm` / `git mv` for files in a repo, and the workspace scripts for the run's own state. ASCII only, no em/en dashes.
 
-SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too.
+SHELL PROGRAMS IN SINGLE QUOTES, `$` ARGUMENTS UNQUOTED: on an awk, sed or perl command the safety-rails hook refuses EVERY double-quoted argument that holds a `$`, not only the program: `sed -n "$a,${b}p" f`, `sed -n '1,5p' "$F"`, `awk -v n="$N"` and `perl -pi "$DIR/f.pl" x` are all refused, and the command chained with them too. Write the program single-quoted and pass variables bare (`sed -n '1,5p' $F`, `awk -v n=$N '...' $F`; sprint paths hold no spaces), pipe into the program (`git diff | sed -n '1,5p'`), or `cd` beside a script file and name it literally (`cd $CLAUDE_JOB_DIR/tmp && perl -pi f1.pl ...`). The hook reads the whole Bash call, not one command: `sed -n 1,5p $F; echo "$X"` is refused for the `echo`. In a call that runs sed, awk or perl, write every `$` bare or single-quoted (`echo == $X`), or run the program in a call of its own.
 
 Repo: <REPO_PATH> (<REPO_SLUG>). Toolchain: <TOOLCHAIN>.
 Workspace: <WS>. You are tag <TAG>. Every finding of this sprint is fixed once, at the end, by <FIX_TAG>.
@@ -188,7 +188,7 @@ Check it after the reviewers' reports return; that is where the number jumps, on
        echo "<TAG> posted no findings and the PR has no open comments" > <WS>/state/<FIX_TAG>.summary
        echo "<NEXT_AFTER_FIX>" > <WS>/state/<FIX_TAG>.next
        echo "<NEXT_AFTER_FIX>" > <WS>/state/<TAG>.next
-     No fixer will take the PR out of draft, so you do it: make sure the PR description reflects everything the sprint delivered, then `gh pr ready "$PR"`. Never wait for CI and never read it: the async CI ticket starts by itself once <FIX_TAG> has a status, and nothing waits for it. <NEXT_AFTER_FIX> is the tester, or empty when no test session was chosen.
+     No fixer will take the PR out of draft, so you do it: make sure the PR description reflects everything the sprint delivered, then `gh pr ready "$PR"`. **Only when every roster row finished.** When the review is incomplete (a row did not finish: a spend cap, a crash, a timeout), "no findings" means nobody looked: leave the PR in draft and add "review incomplete, re-run <row> before marking ready" to the PR description, so a human never reads draft-to-ready as a passed review (2026-12-19, studio-box-save-vibe-bundles: Codex hit its spend cap after 8s and the PR went ready unreviewed). Never wait for CI and never read it: the async CI ticket starts by itself once <FIX_TAG> has a status, and nothing waits for it. <NEXT_AFTER_FIX> is the tester, or empty when no test session was chosen.
 
    - **Anything to fix** - always a fresh fixer, because its rendered prompt carries the acceptance gate:
        echo "<FIX_TAG>" > <WS>/state/<TAG>.next

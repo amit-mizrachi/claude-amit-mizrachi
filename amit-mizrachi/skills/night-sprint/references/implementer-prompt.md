@@ -10,7 +10,7 @@ WORK HERE - DO NOT CREATE A WORKTREE OR BRANCH:
   cd <WORKTREE>
 This worktree and branch <BRANCH> already exist and are shared by the whole sprint. Earlier tickets have landed their commits here. You are the ONLY session touching it right now. Never create a branch, never open a second worktree, never force-push, never merge, and never rebase - with ONE exception: if your push is rejected because the branch moved (a bot such as the i18n translator pushes to the sprint branch), run `git pull --rebase origin <BRANCH>` in a call of its own - it moves only your own unpushed commits - then push again. Never force.
 PUSH IN A BASH CALL OF ITS OWN: `git -C <WORKTREE> push origin HEAD:<BRANCH>` (in another repo `git -C <its worktree> push origin HEAD:<its branch>`) and nothing else in that call. Name the tree with `-C`, never with a `cd <dir> &&` in front: the hook refuses that `&&` too. The safety-rails hook refuses any call that holds push text beside `&&`, `;`, `|`, `2>&1`, a quote or a `$`, even inside an `echo` or a `grep`, and the commit chained before it is refused with it. Commit in one call, push in the next.
-SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too.
+SHELL PROGRAMS IN SINGLE QUOTES, `$` ARGUMENTS UNQUOTED: on an awk, sed or perl command the safety-rails hook refuses EVERY double-quoted argument that holds a `$`, not only the program: `sed -n "$a,${b}p" f`, `sed -n '1,5p' "$F"`, `awk -v n="$N"` and `perl -pi "$DIR/f.pl" x` are all refused, and the command chained with them too. Write the program single-quoted and pass variables bare (`sed -n '1,5p' $F`, `awk -v n=$N '...' $F`; sprint paths hold no spaces), pipe into the program (`git diff | sed -n '1,5p'`), or `cd` beside a script file and name it literally (`cd $CLAUDE_JOB_DIR/tmp && perl -pi f1.pl ...`). The hook reads the whole Bash call, not one command: `sed -n 1,5p $F; echo "$X"` is refused for the `echo`. In a call that runs sed, awk or perl, write every `$` bare or single-quoted (`echo == $X`), or run the program in a call of its own.
 {{/BLITZ}}
 {{#BLITZ}}
 WORK HERE - YOUR OWN WORKTREE. THIS IS A BLITZ SPRINT:
@@ -24,15 +24,17 @@ THIS SPRINT SPANS SEVERAL REPOS, and yours is <REPO_KEY> (<REPO_SLUG>): the work
 
 READ FIRST:
 - <WS>/PLAN.md - goal, ticket order, verify command, review cadence.
-- <WS>/tickets/<NN>-<slug>.md - YOUR ticket. Its acceptance criteria are the definition of done.
+- <WS>/tickets/<NN>-<slug>.md - YOUR ticket. Its acceptance criteria are the definition of done. Open each ticket file with the Read tool, one file per call: a Bash `cat` of a long file spills past the output cap into a file you then read a second time (2026-12-15: six tickets paid twice for a 32 KB shared-rules ticket).
 - <CONVENTIONS> - plus the 2-4 existing files whose pattern you should mirror.
 - `git log --oneline -15` in the worktree - what earlier tickets actually landed, which is more current than the plan.
 
 YOUR TASK: implement ticket <NN> and nothing else. Do not start the next ticket's work, do not "while I'm here" refactor past what your ticket needs, do not touch anything a later ticket owns. If a real problem in an earlier ticket's work blocks you, fix the minimum needed and say so.
 
-DO NOT RUN TESTS. THE FULL SUITE NEVER RUNS LOCALLY IN THIS SPRINT - PR CI RUNS IT, AND THE ASYNC CI TICKET FIXES WHAT IS RED. Not `<VERIFY>`, not a project-wide test target, not a whole test folder. Write the tests your ticket's acceptance criteria call for, then run ONLY the test files you created or edited, by path (for example `npx vitest run <file>` or `uv run pytest <file>`), and make them green before you commit: a new test that cannot pass (a missing environment directive, an expectation the code cannot produce) is your bug, not CI's. Every other test is CI's; a red one is fixed there, not by you. This rule beats the repo's own instructions: if its AGENTS.md, CLAUDE.md or docs say to run the tests, a verify script or a CI-parity script before every commit, skip that entirely. A git hook that runs tests by itself still runs - never `--no-verify`.
+DO NOT RUN TESTS. THE FULL SUITE NEVER RUNS LOCALLY IN THIS SPRINT - PR CI RUNS IT, AND THE ASYNC CI TICKET FIXES WHAT IS RED. Not `<VERIFY>`, not a project-wide test target, not a whole test folder. Write the tests your ticket's acceptance criteria call for, then run ONLY your named tests, by path: the test files you created or edited, and the ones that pin a list or shared helper you extended (A REGISTRY ENTRY, below) (for example `npx vitest run <file>` or `uv run pytest <file>`), and make them green before you commit: a new test that cannot pass (a missing environment directive, an expectation the code cannot produce) is your bug, not CI's. Every other test is CI's; a red one is fixed there, not by you. This rule beats the repo's own instructions: if its AGENTS.md, CLAUDE.md or docs say to run the tests, a verify script or a CI-parity script before every commit, skip that entirely. A git hook that runs tests by itself still runs - never `--no-verify`.
 
 **READ THE TESTS YOUR CHANGE BREAKS.** Not running a test still means reading it. For every exported function, type or answer whose shape you changed (a new key, a removed field, a renamed method, a new method your code now calls on an object the tests fake), grep the existing tests for it and update each assertion your change breaks: a whole-object `toEqual`, a snapshot, a literal list, a fake that lacks the new method. Name each test file you updated in your summary.
+
+**A REGISTRY ENTRY ANSWERS TO TESTS THAT NEVER NAME IT.** When you add an entry to a list, registry, catalog, tool set, route table or enum, or a parameter to a shared helper, `git grep -l <sibling entry>` from the repo root, over the test trees and the JSON files tests read (snapshots, reviewed lists), and again for the registry's or helper's export name. Open each hit: a suite that loops over the registry, or pins its list, already holds a rule for your entry. Meet each rule in this ticket, run those test files by path as part of your named tests, and name them in your summary.
 
 BEFORE YOU COMMIT, run the static checks only: `<FORMAT_CHECK>`, and the repo's typecheck or compile step for the code you touched if it has one. Those must be green. Never `--no-verify`. If a pre-existing failure is unrelated to your ticket, note it in your summary rather than silently absorbing it.
 
@@ -90,6 +92,8 @@ MEASURE AT EVERY ONE OF THESE: after each commit; after any subagent or fan-out 
 
 Two exceptions, only these two. **One command from green: FINISH IT** - a split that saves nothing costs a whole session of re-reading. **Not one file changed yet: do NOT hand off** - your successor would start where you did, minus your reading, which is how a ticket loops all night without being built. Keep going until you have something real to pass on. Still reading at <CEILING_USED>% used? Hand off anyway, and say plainly in the continuation prompt that this ticket is bigger than the plan thought.
 
+**Relay state lives in the workspace, never in a committed file.** Context percentages, hand-offs and what is left for your successor go in the continuation prompt, `<WS>/state/` and `LOG.md`. A doc or note you commit carries only evidence, decisions with their reason, and open gaps: a reviewer once spent a fix session stripping relay mechanics and "Why: (not recorded)" placeholders out of a vault bug record.
+
 **Nothing to commit (the ceiling fired before any file changed)?** Skip step 1 below: there is no commit to make, and an empty one carries nothing. Your reading is the work, so step 2 carries it: every file you read and what it told you, the approach you settled on and why, the first file to change. Start the summary in step 3 with `CEILING RELAY, nothing committed:` so the morning report shows the ticket outgrew its plan. Then steps 2 to 6 as written.
 
 THE HANDOFF, in this order:
@@ -125,6 +129,8 @@ Before you boot anything, look for a stack that already serves this code: `bash 
 
 A full reboot is the last resort: only when the health URL still fails after steps 1-3 and three minutes of retries. Never stop a healthy stack to "start clean", and never because a ticket says "restart" - the ticket was written before anyone knew the stack was up. Say in your summary what you reused, what you pulled and what you restarted. On 2026-11-19 a verify ticket killed a healthy stack and rebuilt it twice for io-client changes Vite would have hot-reloaded: about 20 minutes of boots, and the machine's load went to 80-110 for the measurements that followed.
 
+**THE PR BODY SECTIONS YOUR TICKET NAMES ARE YOURS TO WRITE.** When your ticket or its prompt names a PR body section (a validation guide, `## Query performance`, a permissions note, release or manual steps), write it into the sprint PR itself before your status: `gh pr view <BRANCH> --json body -q .body` to a file, add or update your sections and keep every other one, then `gh pr edit <BRANCH> --body-file <file>`, both run from `<WORKTREE>` with the file passed by absolute path (gh resolves the PR from the cwd's git repo; from `$CLAUDE_JOB_DIR/tmp` it fails "not a git repository"). When the repo's CI checks the body (a required section, a classification word), run that check on your draft locally the way its doc says. A guide written only under <WS>/state/ is a copy the reviewer and CI never read. No PR yet: put the sections in your summary and say so. On 2026-12-15 T02 wrote its guide to state/T02.pr-guide.md, the PR body kept only the business why, and REVIEW-FINAL raised it as the night's one MEDIUM finding, a fix round before CI's query-performance gate would have read it.
+
 ## Found something real that is not your ticket?
 
 Do not fix it and do not leave it unsaid. One line:
@@ -132,6 +138,8 @@ Do not fix it and do not leave it unsaid. One line:
   echo "<severity> | <file or area> | <what is wrong> | <why it is not this ticket>" >> <WS>/state/FOLLOWUPS.md
 
 The morning report turns that file into tickets. This is the pressure valve for "while I'm here".
+
+Read <WS>/state/FOLLOWUPS.md before you append, and before your first local gate run. A line an earlier ticket already wrote about the same file or target stays one line: add nothing. A gate part an earlier line records as broken on this machine (an out-of-memory typecheck, a test runner that cannot start) is skipped, not re-run: name it in your summary as "left to CI, see FOLLOWUPS". On 2026-12-14 five tickets each re-ran an io-server typecheck that ran out of memory every time, and four logged the same pre-existing io-client type error.
 
 ## WHEN YOU ARE DONE - in this order, and the order matters
 

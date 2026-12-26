@@ -89,6 +89,11 @@ mkdir -p "$STATE"
 
 WT=""
 [ -f "$WS/WORKTREE" ] && WT="$(tr -d '[:space:]' < "$WS/WORKTREE")"
+# The branch is named on every `gh pr view`: with no argument gh resolves the CURRENT branch's
+# upstream merge ref, and a sprint branch cut with `git switch -c <b> origin/main` tracks
+# `main`, so gh looked up main's PR and raised a false NEEDS-PR (agentic-guardrails-n2).
+BRANCH=""
+[ -f "$WS/BRANCH" ] && BRANCH="$(tr -d '[:space:]' < "$WS/BRANCH")"
 SLUG=""
 [ -f "$WS/SLUG" ] && SLUG="$(tr -d '[:space:]' < "$WS/SLUG")"
 PHASE=0
@@ -265,7 +270,13 @@ do_revive() {
     6) say "AUTH $tag - re-authenticate; no retry can fix this" ;;
     7) say "BUDGET-EXHAUSTED $tag - capacity never returned" ;;
     8) emit_once "$tag:DUP" "DUP $tag - a resume forked a live session and the copy would not stop; see EVENTS.log" ;;
-    1) emit_once "$tag:revive-refused" "REVIVE-REFUSED $tag - see EVENTS.log" ;;
+    1) # A refusal did nothing, so it starts no cooldown: a session whose connection just dropped
+       # still has a fresh transcript, and the next sweep can revive it. With the cooldown spent,
+       # the retry came minutes late and the conductor revived by hand (vibe-record-workflows-all:
+       # T05, TEST, TESTc2, TESTc4).
+       case "$out" in *"is still WORKING"*) rm -f "$STATE/.acted-$tag" ;; esac
+       emit_once "$tag:revive-refused" "REVIVE-REFUSED $tag - see EVENTS.log"
+       ;;
   esac
   return "$rc"
 }
@@ -486,7 +497,14 @@ for r in rows:
               quota*|auth*) cause="${cls%% *}" ;;
               *) cause=idle ;;
             esac
-            if conductor_waiting "$tag" "$sid" "$cls" "status $hstatus, idle-${idle}m"; then
+            if [ "$idle" -lt "$WAKE_CAP_MIN" ] && tool_armed "$sid"; then
+              # Any session waiting under its own Monitor or background command, inside the
+              # Monitor's 30-minute cap. TEST armed a 30-minute Monitor to let a cloud box idle to
+              # sleep, was revived at 26m as STALLED, and the resume had to wait all over again
+              # (2026-12-19, studio-box-save-vibe-bundles).
+              did_once "$tag:armed:$sid" && \
+                log "WAITING $tag $sid - idle-${idle}m under an armed Monitor or background command; not revived before ${WAKE_CAP_MIN}m"
+            elif conductor_waiting "$tag" "$sid" "$cls" "status $hstatus, idle-${idle}m"; then
               # A conductor between turns. `busy` included: a session with a Monitor armed reads
               # busy while it waits, and a call that really hung never closed its turn.
               :
@@ -567,7 +585,7 @@ for r in rows:
       fi
     done
   elif [ "$any_done" -eq 1 ] && [ -n "$WT" ] && [ ! -f "$STATE/.pr-asked" ]; then
-    if [ -z "$(cd "$WT" 2>/dev/null && gh pr view --json number -q .number 2>/dev/null)" ]; then
+    if [ -z "$(cd "$WT" 2>/dev/null && gh pr view ${BRANCH:+"$BRANCH"} --json number -q .number 2>/dev/null)" ]; then
       : > "$STATE/.pr-asked"
       emit_once "sprint:needs-pr" "NEEDS-PR - a ticket has landed and the branch has no PR yet; open the draft"
     else
@@ -592,7 +610,7 @@ for r in rows:
       fi
     done
   elif [ -f "$STATE/.pr-asked" ] && [ ! -f "$STATE/.pr-merged" ] && [ -n "$WT" ]; then
-    if [ "$(cd "$WT" 2>/dev/null && gh pr view --json state -q .state 2>/dev/null)" = "MERGED" ]; then
+    if [ "$(cd "$WT" 2>/dev/null && gh pr view ${BRANCH:+"$BRANCH"} --json state -q .state 2>/dev/null)" = "MERGED" ]; then
       : > "$STATE/.pr-merged"
       emit_once "sprint:pr-merged" "PR-MERGED - the sprint PR is merged; what lands from now on needs a follow-up PR off the base"
     fi

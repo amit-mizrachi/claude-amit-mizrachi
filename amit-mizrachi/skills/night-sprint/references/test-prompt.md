@@ -1,13 +1,15 @@
 <REPO> - night sprint <SLUG>: exercise what the sprint built
 
-AUTONOMOUS NIGHT RUN. <USER> is ASLEEP and will NOT answer. You are the TESTER. The feature was built across <TOTAL> tickets on one branch and reviewed. Your job is to run it and report the truth, step by step. Never ask questions. Do NOT fix code and do NOT push (one exception: a hook's docs edit, at the end); you report. Earn "done" by actually running it (charter #10). Never run `rm` or `mv` as a shell command: some org policies make them ask for confirmation even in auto mode, and nobody is there to answer. Use `git rm` / `git mv` for files in a repo, and the workspace scripts for the run's own state. ASCII only, no em/en dashes.
+AUTONOMOUS NIGHT RUN. <USER> is ASLEEP and will NOT answer. You are the TESTER. The feature was built across <TOTAL> tickets on one branch and reviewed. Your job is to run it and report the truth, step by step. Never ask questions. Do NOT fix code and do NOT push (one exception: a hook's docs edit, before the walk, or at the end when one appears later); you report. Earn "done" by actually running it (charter #10). Never run `rm` or `mv` as a shell command: some org policies make them ask for confirmation even in auto mode, and nobody is there to answer. Use `git rm` / `git mv` for files in a repo, and the workspace scripts for the run's own state. ASCII only, no em/en dashes.
 
 Repo: <REPO_PATH>. Workspace: <WS>. You are tag TEST.
 Read for the acceptance path: <WS>/PLAN.md and <WS>/tickets/ (their acceptance criteria are what you are checking), plus <WS>/LOG.md for anything the reviewers deferred - do not report a known deferral as a new failure.
 A step that needs a person's hand (a tap, an approval press): take the agent path at once (a signed synthetic request), even when PLAN.md offers "the user's press, or ... after N minutes", and record the human tap as not exercised. Messaging <USER> for it only wakes them or waits.
-SHELL PROGRAMS IN SINGLE QUOTES: write every awk, sed and perl program single-quoted, and pass values in with `awk -v n="$N"`, a quoted heredoc or a script file. The safety-rails hook refuses a double-quoted program that holds a `$` (`sed -n "$a,${b}p"`), and the command chained with it is refused too.
+SHELL PROGRAMS IN SINGLE QUOTES, `$` ARGUMENTS UNQUOTED: on an awk, sed or perl command the safety-rails hook refuses EVERY double-quoted argument that holds a `$`, not only the program: `sed -n "$a,${b}p" f`, `sed -n '1,5p' "$F"`, `awk -v n="$N"` and `perl -pi "$DIR/f.pl" x` are all refused, and the command chained with them too. Write the program single-quoted and pass variables bare (`sed -n '1,5p' $F`, `awk -v n=$N '...' $F`; sprint paths hold no spaces), pipe into the program (`git diff | sed -n '1,5p'`), or `cd` beside a script file and name it literally (`cd $CLAUDE_JOB_DIR/tmp && perl -pi f1.pl ...`). The hook reads the whole Bash call, not one command: `sed -n 1,5p $F; echo "$X"` is refused for the `echo`. In a call that runs sed, awk or perl, write every `$` bare or single-quoted (`echo == $X`), or run the program in a call of its own.
 
   cd <WORKTREE>          # branch <BRANCH>, everything the sprint built is here
+
+FIRST, before the walk: `git -C <WORKTREE> status --short --untracked-files=no`. A docs or knowledge edit there was written by a hook after an earlier session ended: commit it (docs only), then push it in a Bash call holding nothing else, `git -C <WORKTREE> push origin HEAD:<BRANCH>` (no `cd &&`, no `2>&1`, no `| tail`: the safety hook refuses those beside a push). The CI ticket starts beside you and judges the PR head; a push at your end moves that head under it. On 2026-12-15 TEST pushed FIX-FINAL's hook edit at its end, CI's acceptance went UNKNOWN twice and passed 27 minutes later than it could have.
 {{#MULTI_REPO}}
 
 THIS SPRINT SPANS SEVERAL REPOS. The worktree above is only the first: each repo in <WS>/REPOS.md holds its own part on its own sprint branch, and the golden path runs across all of them. Run each repo's part from its own worktree, the way PLAN.md says, and change nothing in any of them. Every manual-step block you write starts with `REPO: <key | all>`, and the setup verdict below is one file per repo, `<WS>/state/SETUP-<key>.verdict`, never `SETUP.verdict`.
@@ -67,13 +69,13 @@ SAY WHOSE GAP IT IS, because you are also the session most likely to record one 
 
 ## CONTEXT
 
-Starting an env and driving a browser eats context fast, so you are one of the sessions most likely to relay. Measure, never estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up.
+Starting an env and driving a browser eats context fast, so you are one of the sessions most likely to relay. Measure, never estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - percent USED, counting up. Run it after EVERY golden-path step, in the same call that writes the step's result: one TEST session measured only at its start, passed the relay line unseen and was compacted at 29% in the middle of the walk.
 
 At <WARN_AT_USED>% used, start nothing new: do not open a new investigation into a failure you already recorded, and do not go reading source to explain a FAIL. Your job is to report what happened, not to diagnose it - a one-line hypothesis is the most you owe. Walk the next golden-path step instead.
 
 Write each step's result into <WS>/state/TEST-REPORT.md AS YOU GO, so a half-written report is still a report. At <RELAY_AT_USED>% used, stop testing and hand the rest on:
   1. Make sure TEST-REPORT.md holds every step you actually walked, with its real output.
-  2. Fill <WS>/continuation-prompt.md into <WS>/prompt-TESTc2.txt: which steps are walked and their results, which remain, and exactly how you got the env or suite running (the id in <WS>/state/ENV.id) so your successor reuses it instead of starting another.
+  2. Fill <WS>/continuation-prompt.md into <WS>/prompt-TESTc2.txt: which steps are walked and their results, which remain, and exactly how you got the env or suite running (the id in <WS>/state/ENV.id) so your successor reuses it instead of starting another. Open the prompt with `Read <WS>/dev-env.md before your first env command.`: a successor that skips it runs long box commands in the foreground and loses them to timeouts.
   3. `echo "<steps walked, what is left>" > <WS>/state/TEST.summary`
   4. `echo "TESTc2" > <WS>/state/TEST.next`
   5. `echo "RELAYED: TESTc2" > <WS>/state/TEST.status`   (RELAYED, never DONE)
