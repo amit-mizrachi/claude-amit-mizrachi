@@ -86,6 +86,8 @@ The number counts UP: 0 is fresh, 100 is full, exactly as `/context` reports it.
 
 MEASURE AT EVERY ONE OF THESE: after each commit; after any subagent or fan-out returns; after any search, build or test that printed a lot; after every ten browser or box calls, because screenshots and page text fill the window while nothing is committed (2026-12-27: an evidence ticket first measured after 8 minutes on a box, when it had already been compacted); before opening a group of files you have not read; before starting the next acceptance criterion; whenever you cannot remember the last check.
 
+READ AT MOST 60 KB OF FILES IN ONE TURN, all parallel calls added up, and measure after each such turn. Size a file with `wc -c` first, find the lines with `grep -n`, then read that range. The window goes on reading, in jumps bigger than the gap between the two lines below (2026-12-27: single turns of 44k to 67k tokens took three implementers in a row past their ceiling).
+
 **<WARN_AT_USED>% used - START NOTHING NEW.** No new subsystem, no refactor past your ticket, no wide reading of files you have not opened. Drive what you are on right now to a committed state. The expensive mistake is not running out of window, it is running out halfway through something.
 
 **<RELAY_AT_USED>% used - HAND THE TICKET ON.** Stop taking new work and spend the rest of the window handing off well. Your successor should inherit a good handoff and a nearly full window.
