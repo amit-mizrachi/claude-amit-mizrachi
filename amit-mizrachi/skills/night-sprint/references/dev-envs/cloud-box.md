@@ -154,6 +154,10 @@ code finding.
   Worker, keeps dying. What worked: write `26320-36400,47500-48000` to
   `/proc/sys/net/ipv4/ip_local_reserved_ports`, stop that helper, and start the `wr` supervisor
   again with its original command.
+- **`cloud_box_app_start` answers 403 `app-building-closed`:** app building is off for the seed
+  account. Turn it on in the box, then call it again: `cd /workspace/shapes-platform && node
+  scripts/dev/host-scripts/enable-account-features.mjs --account <seed account id, 7 on 2026-12-27>
+  --features vibe_app_building`.
 - `cloud_box_exec` runs a shell command in the box (targeted tests, `psql` on the box's own database, a
   seed). `cloud_box_logs` is the app's preview log.
 
