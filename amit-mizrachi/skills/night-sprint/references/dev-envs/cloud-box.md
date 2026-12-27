@@ -120,6 +120,12 @@ background `cloud_box_exec`:
    process when it hangs. Walk once the start time is later than the pull.
 6. `app-draft-mcp` answers 502 or `catalog_unavailable`: its `wr` supervisor has used up its
    restarts. `kill -USR1 <supervisor pid>` starts it again.
+7. Open the first page of the golden path with `cloud_box_browser` (`login`, `open`, `snapshot`) and see
+   its content before you write or start a walk script. The server can answer 200 over a page that never
+   draws: on a blank one, read `["errors"]` first. A `does not provide an export named ...` there is the
+   client's dev server, not the feature: look at the import mapping in
+   `apps/dreamteam-io-client/plugins/workspace-sources.mjs` (workflow-hidden-ui: the walk script ran for
+   minutes against a blank page, and TEST relayed with 0 of 11 steps walked).
 
 Vite hot-reloads the client; restart one server only when PLAN.md says it does not reload. A step
 that behaves like the code before the sprint is checked against this list before it is filed as a
@@ -139,8 +145,8 @@ code finding.
 - **Every box call is cut at 60 seconds, the round trip included** (`cloud_box_exec`, and a
   `cloud_box_browser` step too): `timeout 55` in the command was still cut. Keep a foreground wait
   to 30 seconds, and an `eval` that waits in the page to 10: a loaded box adds the rest.
-- **Build generated pages one at a time.** Four side by side ran a box out of memory and the
-  kernel killed io-server.
+- **Build generated pages, and run walk scripts, one at a time.** Four builds side by side ran a box
+  out of memory and the kernel killed io-server; two Playwright walks at once made both time out.
 - **A box command that may run over 30 seconds goes in the background:** `cloud_box_exec` with
   `background: true` returns a job id at once, and `cloud_box_job` reads its state and log. A long
   call in the foreground (a seed, a walk script, `timeout 540 ...`, a `sleep` loop that polls a log)
