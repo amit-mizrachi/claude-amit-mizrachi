@@ -145,6 +145,8 @@ Read <WS>/state/FOLLOWUPS.md before you append, and before your first local gate
 
 ## WHEN YOU ARE DONE - in this order, and the order matters
 
+First, open the ticket again and put each acceptance item beside the lines of your diff that meet it. An item that names a kind of place ("filters", "every surface", "while anything is locked") is met only when every place is: list them with `git grep -l <the shared component or function>` and account for each hit, a closed popover and an empty value included. Build what is missing, or name the unmet item in your summary (2026-12-27: a ticket ended DONE with a filter's two other hosts and its "is not set" condition left out; the review found both).
+
 Before step 1, `git status --short` lists nothing. Commit every file your ticket changed, a knowledge-base or docs note a hook or you edited included, or restore it with `git checkout -- <file>`; name in your summary any file you leave out and why. A dirty tree at DONE ships the branch without that file.
 
 {{^BLITZ}}
