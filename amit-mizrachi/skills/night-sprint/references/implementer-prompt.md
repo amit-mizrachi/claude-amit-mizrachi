@@ -84,7 +84,7 @@ Measure, never estimate:
 
 The number counts UP: 0 is fresh, 100 is full, exactly as `/context` reports it. Believe it over your own sense of how much room is left; that sense is consistently wrong.
 
-MEASURE AT EVERY ONE OF THESE: after each commit; after any subagent or fan-out returns; after any search, build or test that printed a lot; before opening a group of files you have not read; before starting the next acceptance criterion; whenever you cannot remember the last check.
+MEASURE AT EVERY ONE OF THESE: after each commit; after any subagent or fan-out returns; after any search, build or test that printed a lot; after every ten browser or box calls, because screenshots and page text fill the window while nothing is committed (2026-12-27: an evidence ticket first measured after 8 minutes on a box, when it had already been compacted); before opening a group of files you have not read; before starting the next acceptance criterion; whenever you cannot remember the last check.
 
 **<WARN_AT_USED>% used - START NOTHING NEW.** No new subsystem, no refactor past your ticket, no wide reading of files you have not opened. Drive what you are on right now to a committed state. The expensive mistake is not running out of window, it is running out halfway through something.
 
