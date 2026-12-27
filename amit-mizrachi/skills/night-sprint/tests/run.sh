@@ -2513,17 +2513,22 @@ rows += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id"
          {"type": "system", "subtype": "compact_boundary"}]
 rows += [{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b2", "is_error": True,
           "content": "PreToolUse:Bash hook error: [" + "x" * 300 + "]: BLOCKED: quoted program"}]}}] * 2
+rows += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "b3", "name": "Bash", "input": {"command": "git push"}}]}},
+         {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b3", "is_error": True,
+          "content": "Exit code 1\n" + "\x1b[38;2;0;0;0m\u2500" * 60 + "\nhook: pre-push\n" + "y" * 300 + "\n ! [rejected] HEAD -> b (fetch first)\n" + "hint: pull first\n" * 9}]}}]
 open(sys.argv[1], "w").write("\n".join(json.dumps(r) for r in rows) + "\nnot json\n")
 PY2
 CLAUDE_CONFIG_DIR="$RD" bash "$REF/retro-digest.sh" "$RD" >/dev/null 2>&1
 check "retro-digest.sh writes its page" "0" "$?"
 DG="$(cat "$RD/state/RETRO.digest.md" 2>/dev/null)"
-printf '%s' "$DG" | grep -q 'calls: Read 3, Bash 2' && ok "it counts tool calls by name" || no "it counts tool calls by name" "$DG"
+printf '%s' "$DG" | grep -q 'calls: Read 3, Bash 3' && ok "it counts tool calls by name" || no "it counts tool calls by name" "$DG"
 printf '%s' "$DG" | grep -q 'read 3 times: `/r/a.ts`' && ok "it names a file read three times" || no "it names a file read three times" "$DG"
 printf '%s' "$DG" | grep -q 'Bash pnpm lint -> lint failed: no-floating-promises' && ok "it quotes a failed call" || no "it quotes a failed call" "$DG"
 printf '%s' "$DG" | grep -q 'Bash sed x -> hook BLOCKED: quoted program' && ok "it quotes a hook's reason, not its command line" \
   || no "it quotes a hook's reason, not its command line" "$DG"
-printf '%s' "$DG" | grep -q 'failed calls: 2' && ok "a result stored twice counts once" || no "a result stored twice counts once" "$DG"
+printf '%s' "$DG" | grep -q 'failed calls: 3' && ok "a result stored twice counts once" || no "a result stored twice counts once" "$DG"
+printf '%s' "$DG" | grep -q 'Exit code 1 hook: pre-push .*rejected\] HEAD -> b (fetch first)`' && ok "it quotes why a push failed, not the hook banner or git's hints" \
+  || no "it quotes why a push failed, not the hook banner or git's hints" "$DG"
 printf '%s' "$DG" | grep -q 'compactions: 1' && ok "it reports a compaction" || no "it reports a compaction" "$DG"
 printf '%s' "$DG" | grep -q 'no transcript found for session `gone0000`' && ok "a missing transcript is one line, not a crash" \
   || no "a missing transcript is one line, not a crash" "$DG"

@@ -46,7 +46,11 @@ def failure(body):
     # A refusing hook quotes its whole command line before its reason; the reason is what a retro needs.
     if "hook error" in body and "BLOCKED:" in body:
         body = "hook BLOCKED:" + body.split("BLOCKED:", 1)[1]
-    return re.sub(r"\s+", " ", body)[:160]
+    # A git hook runner paints a colored banner first, and git ends with hints: the reason sits between.
+    body = re.sub(r"\x1b?\[[0-9;]*m|[\u2500-\u257f]", "", body)
+    body = re.sub(r"(?m)^\s*hint:.*$", "", body)
+    body = re.sub(r"\s+", " ", body).strip()
+    return body if len(body) <= 260 else body[:80] + " ... " + body[-180:]
 
 def natural(tag):
     return [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", tag)]
