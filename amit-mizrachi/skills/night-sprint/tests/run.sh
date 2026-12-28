@@ -369,6 +369,7 @@ grep -q 'sleep_after_hours: 12' "$REF/dev-envs/cloud-box.md" "$REF/test-prompt.m
 grep -q 'else \*\*`walk`\*\*' "$REF/../SKILL.md" && ok "the test session defaults to walk" || no "the test session defaults to walk" "SKILL.md default is not walk"
 grep -q 'Every TEST session ends with ONE Artifact' "$REF/test-prompt.md" && ok "every TEST session publishes an Artifact" || no "every TEST session publishes an Artifact" "rule missing"
 grep -q 'Run it after EVERY golden-path step' "$REF/test-prompt.md" && ok "TEST measures its context after every step" || no "TEST measures its context after every step" "rule missing"
+grep -q 'Prove it with ONE control' "$REF/test-prompt.md" && ok "TEST proves a failure is the sprint's with a control" || no "TEST proves a failure is the sprint's with a control" "rule missing"
 grep -q 'NOT RUN - needs <that STEP>' "$REF/test-prompt.md" && ok "a step behind a post-merge human step is NOT RUN" || no "a step behind a post-merge human step is NOT RUN" "rule missing"
 grep -q "Read that workflow's \`on:\` triggers" "$REF/implementer-prompt.md" && ok "a deploy manual step names its workflow trigger" || no "a deploy manual step names its workflow trigger" "rule missing"
 grep -q "Before step 1, \`git status --short\` lists nothing" "$REF/implementer-prompt.md" && ok "an implementer leaves a clean tree before DONE" || no "an implementer leaves a clean tree before DONE" "rule missing"

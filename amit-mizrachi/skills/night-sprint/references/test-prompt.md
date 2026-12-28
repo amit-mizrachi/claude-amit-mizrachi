@@ -98,6 +98,10 @@ Before you write your status, `git status --short --untracked-files=no` in every
    The morning report's headline is built from this file, not from your status.
 
 3. **Did an IN-SCOPE step fail?** That decides everything below, so settle it here.
+   A step is in scope when the sprint's change causes the failure. Prove it with ONE control: run the
+   same step without the sprint's feature (a plain value in place of the new kind, the same screen
+   with the old input). The control fails too -> it is pre-existing: name the control in the verdict
+   and in FOLLOWUPS.md. No control possible -> say so in EVIDENCE and treat the step as in scope.
    - Yes -> you get ONE bounded repair pass, and it is not yours to walk. Write each failure as
      a finding in <WS>/state/TEST.findings.md using the manifest format (`ID / SEVERITY / LANE /
      WHERE / ISSUE / EVIDENCE / ACTION`). A repair pass is now PENDING.
