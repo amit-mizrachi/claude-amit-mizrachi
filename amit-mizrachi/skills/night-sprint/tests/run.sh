@@ -71,6 +71,8 @@ case "$got" in
   *) no "session limit resolves its reset clock" "want 'quota-session <epoch>', got '$got'" ;;
 esac
 
+check "5-hour limit is the session limit" "$got" "$(c hour-limit.jsonl)"
+
 got="$(c session-limit-no-tz.jsonl)"
 case "$got" in
   "quota-session "*) ok "session limit without a timezone still classifies" ;;
