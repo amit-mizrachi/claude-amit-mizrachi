@@ -52,6 +52,49 @@ fi
 SESSION_SETTINGS="$SESSION_SETTINGS}"
 unset _ns_model _ns_compact
 
+# decline_undecided_mcp <dir>: add to SESSION_SETTINGS a "no" for every server in <dir>/.mcp.json
+# the user has not decided on. Claude Code asks about such a server at startup, before it reads the
+# prompt, and nobody is there to answer: on 2026-12-28 T02 and REVIEW-C1 of attach-triggered-row
+# stopped on that question, and each resume met it again. It only ever declines, for the sprint's
+# sessions alone: approving a server is the user's decision. An approval in the main checkout's
+# settings.local.json counts for its worktrees; its enableAllProjectMcpServers does not (it was
+# set that night, and the question came anyway). Any error leaves SESSION_SETTINGS as it was.
+decline_undecided_mcp() {
+  local dir="${1:-}" main="" out
+  [ -n "$dir" ] && [ -f "$dir/.mcp.json" ] || return 0
+  main="$(cd "$dir" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo .)/.." 2>/dev/null && pwd -P)" || main=""
+  out="$(python3 -I - "$SESSION_SETTINGS" "$dir" "$main" 2>/dev/null <<'PY'
+import json, os, sys
+settings, tree, main = json.loads(sys.argv[1]), sys.argv[2], sys.argv[3]
+def read(path):
+    try:
+        with open(path) as f: data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+config = os.environ.get("CLAUDE_CONFIG_DIR")
+home = os.path.expanduser("~")
+own = [read(os.path.join(config or os.path.join(home, ".claude"), "settings.json")),
+       read(os.path.join(tree, ".claude/settings.json")),
+       read(os.path.join(tree, ".claude/settings.local.json"))]
+projects = read(os.path.join(config or home, ".claude.json")).get("projects") or {}
+own += [projects.get(p) or {} for p in {tree, os.path.realpath(tree)}]
+if any(s.get("enableAllProjectMcpServers") is True for s in own):
+    sys.exit(0)
+shared = [projects.get(main) or {}, read(os.path.join(main, ".claude/settings.local.json"))] if main else []
+decided = {n for s in own + shared
+           for k in ("enabledMcpjsonServers", "disabledMcpjsonServers") for n in s.get(k) or []}
+servers = read(os.path.join(tree, ".mcp.json")).get("mcpServers") or {}
+undecided = sorted(n for n in servers if n not in decided)
+if undecided:
+    settings["disabledMcpjsonServers"] = undecided
+    print(json.dumps(settings, separators=(",", ":")))
+PY
+)" || return 0
+  [ -z "$out" ] || SESSION_SETTINGS="$out"
+  return 0
+}
+
 # shellcheck shell=bash
 
 agents_json() {
@@ -345,6 +388,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
         if [ -f "$WS/$f" ]; then v="$(tr -d '[:space:]' < "$WS/$f")" || v=""; fi
         [ -n "$v" ] || { echo "agents.sh settings: no value in $WS/$f - run session-facts.py --derive or bootstrap.sh first" >&2; exit 1; }
       done
+      [ ! -f "$WS/WORKTREE" ] || decline_undecided_mcp "$(cat "$WS/WORKTREE")"
       printf '%s\n' "$SESSION_SETTINGS" ;;
     *) echo "usage: bash agents.sh settings [WS]   (or source it: . \"\$WS/agents.sh\")" >&2; exit 1 ;;
   esac

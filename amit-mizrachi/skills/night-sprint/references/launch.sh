@@ -168,6 +168,7 @@ case "$trust_it" in
     fi ;;
 esac
 
+decline_undecided_mcp "$WT"
 echo "launch: claimed $TAG, starting session '$NAME' in $WT"
 ( cd "$WT" && claude --bg --settings "$SESSION_SETTINGS" -n "$NAME" --permission-mode "$MODE" "$(cat "$PROMPT")" </dev/null ) \
   > "$STATE/$TAG.launch.log" 2>&1

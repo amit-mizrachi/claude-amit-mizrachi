@@ -2498,6 +2498,31 @@ check "sprint sessions start on the pinned model and compact at the pinned perce
   '{"remoteControlAtStartup":false,"model":"opus[1m]","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"30"}}' "$got"
 printf %s "$got" | python3 -c 'import json,sys; json.load(sys.stdin)' \
   && ok "SESSION_SETTINGS is valid JSON" || no "SESSION_SETTINGS is valid JSON" "got: $got"
+
+# A server in the repo's .mcp.json that nobody decided on asks at startup, where no one answers.
+MC="$(mktemp -d)"; mkdir -p "$MC/repo/.claude" "$MC/cfg"
+git -C "$MC/repo" init -q && git -C "$MC/repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m x
+git -C "$MC/repo" worktree add -q --detach "$MC/wt" 2>/dev/null
+printf '{"mcpServers":{"known":{},"refused":{},"new":{}}}' > "$MC/wt/.mcp.json"
+printf '{"enabledMcpjsonServers":["known"],"disabledMcpjsonServers":["refused"],"enableAllProjectMcpServers":true}' \
+  > "$MC/repo/.claude/settings.local.json"
+mcp_settings() { CLAUDE_CONFIG_DIR="$MC/cfg" WS="$SS" bash -c '. "$WS/agents.sh"; decline_undecided_mcp "$1"; printf %s "$SESSION_SETTINGS"' _ "$1"; }
+plain="$(WS="$SS" bash -c '. "$WS/agents.sh"; printf %s "$SESSION_SETTINGS"')"
+got="$(mcp_settings "$MC/wt")"
+check "an undecided MCP server is declined, a decided one is left alone" "new" \
+  "$(printf '%s' "$got" | python3 -c 'import json,sys; print(",".join(json.load(sys.stdin)["disabledMcpjsonServers"]))' 2>&1)"
+check "declining keeps every other setting" "$(printf '%s' "$plain" | python3 -c 'import json,sys; print(json.load(sys.stdin))')" \
+  "$(printf '%s' "$got" | python3 -c 'import json,sys; d=json.load(sys.stdin); d.pop("disabledMcpjsonServers"); print(d)' 2>&1)"
+check "a tree with no .mcp.json changes nothing" "$plain" "$(mcp_settings "$MC/repo")"
+printf 'not json' > "$MC/wt/.mcp.json"
+check "a broken .mcp.json changes nothing" "$plain" "$(mcp_settings "$MC/wt")"
+printf '{"mcpServers":{"new":{}}}' > "$MC/wt/.mcp.json"; printf '{"enableAllProjectMcpServers":true}' > "$MC/cfg/settings.json"
+check "a user who approves every project server is not overruled" "$plain" "$(mcp_settings "$MC/wt")"
+for f in launch.sh revive.sh; do
+  grep -B2 'claude --bg --settings' "$REF/$f" | grep -q 'decline_undecided_mcp "$WT"' \
+    && ok "$f declines undecided servers first" || no "$f declines undecided servers first" "no call"
+done
+rm -rf "$MC"
 rm -rf "$SS"
 
 # retro-digest.sh condenses each session's transcript; the retro never reads one whole.
