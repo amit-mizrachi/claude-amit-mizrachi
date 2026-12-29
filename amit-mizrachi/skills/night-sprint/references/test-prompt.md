@@ -96,6 +96,8 @@ Before you write your status, `git status --short --untracked-files=no` in every
      echo "FAIL step <n>: <what broke>" > <WS>/state/GOLDEN.verdict
      echo "UNKNOWN <why you could not run it>" > <WS>/state/GOLDEN.verdict
    The morning report's headline is built from this file, not from your status.
+   Then post that line on the sprint PR (each repo's PR in a multi-repo sprint), because the PR told
+   people to wait for it: `gh pr comment <PR number> --body "Walk test: <the verdict line>"`.
 
 3. **Did an IN-SCOPE step fail?** That decides everything below, so settle it here.
    A step is in scope when the sprint's change causes the failure. Prove it with ONE control: run the

@@ -73,7 +73,7 @@ Measure, do not estimate: `bash <WS>/context-used.sh --self <CONTEXT_WINDOW>` - 
 
 ## WHEN DONE - in this order
 
-1. PASS: if the PR is still a draft, `gh pr ready "$PR"`. Post ONE short PR comment: `CI green at <sha>` plus, if you pushed fixes, one line per fix with its sha.
+1. PASS: if the PR is still a draft, `gh pr ready "$PR"`. Post ONE short PR comment: `CI green at <sha>` plus, if you pushed fixes, one line per fix with its sha. When the sprint has a test session (`<WS>/state/TEST.headsha` exists) and `<WS>/state/GOLDEN.verdict` is missing or says FAIL, add the line `The walk test has not passed yet: merge after its PASS is posted here.` A person merges on this comment (studio-sample-records: merged 20 minutes after `CI green`, 7 minutes before the walk found a broken button, so the bug reached the base branch).
 2. BLOCKED: leave the PR as it is and post ONE PR comment naming the red lanes, what you tried, and the cause as far as you know it.
 3. `echo "<one line: PASS at <sha> | BLOCKED: <why>, n fixes pushed>" > <WS>/state/<TAG>.summary`
 4. `: > <WS>/state/<TAG>.next` - EMPTY. Nothing comes after an async tag; written BEFORE your status.

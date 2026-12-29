@@ -84,7 +84,7 @@ Your fixes are pushed. Now the PR is the sprint's deliverable, so:
 - **You are <REPO_KEY>'s fixer in a multi-repo sprint.** Change nothing outside <WORKTREE>: another repo's fixer may be working in its own tree right now, and a fix that belongs there is a FOLLOWUPS.md line naming that repo. The PR description is where the repos meet: write the sections the Repos section of <WS>/PLAN.md lists - every sibling PR linked, the merge order and this PR's place in it, and `## Manual steps after merge` for this repo - into YOUR PR only (`gh pr edit "$PR" --body-file <file>`). Your setup verdict file is <WS>/state/SETUP-<REPO_KEY>.verdict.
 {{/MULTI_REPO}}
 - **Merge the base first when the PR conflicts.** Just before `gh pr ready`, run `gh pr view "$PR" --json mergeable -q .mergeable` (repeat once after a few seconds when it says `UNKNOWN`). `CONFLICTING` means a base merge is due now: merge `origin/<BASE>` as the top of this prompt says, run the static checks, push, and only then mark it ready. A generated file in the merge (a schema dump, generated types, a lockfile) is rebuilt by its own generator, whether it conflicted or merged cleanly, and then every file generated from it: a hand merge drops lines that only CI notices. Write "regenerated" in the commit message only for a generator you ran. A conflicted PR runs no CI, and TEST walks a head that is about to change.
-- **Take the PR out of draft:** `gh pr ready "$PR"`. The sprint ends with a PR ready for review. Ready before CI is green is deliberate: some repos run their full test lanes only on a ready PR.
+- **Take the PR out of draft:** `gh pr ready "$PR"`. The sprint ends with a PR ready for review. Ready before CI is green is deliberate: some repos run their full test lanes only on a ready PR. When your `.next` is `TEST`, or a queued `TEST` waits on you, tell the people who can merge: `gh pr comment "$PR" --body "Ready for review. The walk test is still running: merge after its PASS is posted here."`
 - **Never wait for CI, and never read it.** No `gh pr checks`, no `--watch`, no loop or wake-up that waits on checks, no session launched to watch them. The CI ticket is ASYNC: the runner starts it, in its own tree, the moment you end, beside TEST. It fixes what is red, and nothing waits for it.
 - Then WHEN DONE as usual: your `.next` is `TEST` when a test session was chosen, else empty.
 {{#MULTI_REPO}}
@@ -117,7 +117,8 @@ after you have proved the failures are gone.
 3. Rewrite <WS>/state/GOLDEN.verdict with the honest result:
      echo "PASS <n> steps (repaired by <TAG>)" > <WS>/state/GOLDEN.verdict
      echo "FAIL step <n>: <what still breaks>"  > <WS>/state/GOLDEN.verdict
-   Append what you re-ran, and its real output, to <WS>/state/TEST-REPORT.md.
+   Append what you re-ran, and its real output, to <WS>/state/TEST-REPORT.md. Post the verdict line
+   on the PR as `Walk test: <the verdict line>`: people are waiting for it before they merge.
 4. **Still failing? Stop.** You get one pass, not a loop. Leave the FAIL verdict, write
    `BLOCKED: golden path still failing - <step and error>` as your status, leave `.next` EMPTY,
    and let the morning report say so plainly. A second repair pass is the user's call. If you
