@@ -185,11 +185,25 @@ Decide that deliberately rather than discovering it in the morning.
    **`VERIFY` is what PR CI runs, recorded for the `CI` ticket - never run it locally**, not even to
    check it resolves: the full suite runs only on the PR. **`FORMAT_CHECK` is the formatter or
    lint gate CI runs that the static checks would otherwise miss**, written to take the changed files
-   through `xargs -0` (zsh keeps an unquoted list as one word), calling each tool through the
-   repo's own install (`pnpm exec eslint`, never `npx eslint`) and naming the install step a fresh
+   through `xargs -0` (zsh keeps an unquoted list as one word), calling each tool from the
+   repo's own install by its `node_modules/.bin/<tool>` path and naming the install step a fresh
    worktree with no `node_modules` needs: there `npx` fetched the latest eslint, which failed on
-   the repo's config; find it now, because local
+   the repo's config, and `pnpm exec` (pnpm 11) refuses to run in a stack, snapshot or retro tree
+   that shares `node_modules` through a symlink (`confirmModulesPurge`); find it now, because local
    green that is not CI green is how a sprint reports 21 finished stages over a red PR.
+   Pin the repo's own affected command (`pnpm lint:affected --base=origin/<BASE>`, `nx affected -t
+   lint,typecheck`) over a hand-picked project list: a hand list names the projects the plan
+   expects, not the ones a ticket ends up touching. Then read the nested AGENTS.md of every tree
+   the tickets touch and add each "before you push, run" command it names: an affected run can skip
+   a parent project's lint for a child project's files (one night's gate missed
+   `nx run shapes-vibe:lint`, and a ticket hit an import-order error only CI ran). Pass changed
+   files to `eslint` with `--no-warn-ignored`, or `--max-warnings=0` reads every file the config
+   ignores as red. A gate that installs dependencies ends with `git diff --exit-code` on the
+   lockfile: one night's filtered `pnpm install --frozen-lockfile` left `pnpm-lock.yaml` modified,
+   one `git add -A` from shipping. Pin every cached typecheck with the build tool's cache bypass
+   (`--skip-nx-cache` on Nx): one night's Nx cache answered green for
+   `dreamteam-io-server:typecheck` over edited source twice, and the TS2698 it hid came back from
+   CI as a red lane.
    When the sprint edits DATA that a package's tests validate as a whole (a case corpus,
    fixtures, schemas), `FORMAT_CHECK` runs that package's whole test directory: a hand-picked
    subset of 7 of 16 corpus test files let two red files through to review and CI.
@@ -203,7 +217,10 @@ Decide that deliberately rather than discovering it in the morning.
    Add every repo-wide structural check CI runs that finishes in seconds (a file-size ceiling,
    import boundaries, generated-twin parity): read the CI workflow's target list, not only its
    lint job. One night's ruff + biome gate was green and CI then failed `module-size` on three
-   files just over 800 lines, a 0.4-second node script nobody ran.
+   files just over 800 lines, a 0.4-second node script nobody ran. Take every step of the CI job a
+   check comes from, its fast tests included: another night's gate ran `validate-root.mjs`, green,
+   but not the same job's `nx run shapes-platform:test`, whose release-set test failed CI on the
+   ticket that added a project.
    When the repo ships ONE command that runs all of them (a `check:repo` script, a "before every
    commit" line in its build doc), `FORMAT_CHECK` names that command verbatim, never a subset of
    its checks: one night's gate named 2 of its 6 node checks "e.g.", a ticket deleted a Worker,
@@ -604,7 +621,7 @@ waits and closing finished sessions itself, and logs all of them to `state/EVENT
 | `HELD <tag>` | A successor was not launched because the sprint is paused. It launches when the pause clears. Nothing to do. |
 | `REVIVE-REFUSED <tag>` | The reviver would not touch it - usually because it is still working. Read `state/EVENTS.log` and decide. |
 | `NEEDS-PR` | Open the **draft** PR. Early CI and early bot review are why it opens after the first ticket rather than at the end. Multi-repo: `NEEDS-PR <key>`, once per repo - open that repo's draft and cross-link it (`multi-repo.md`). |
-| `PR-MERGED [<key>]` | Somebody merged the sprint PR while the sprint runs. Everything that lands from now on reaches a merged branch. Tell nobody to stop: let the tickets land, then at the end carry the commits after the merge onto a new branch off the base (merge the sprint branch into it; the squash already holds the rest, so conflicts resolve to the sprint side when the base did not change those files since) and open a follow-up PR that names the merged one. |
+| `PR-MERGED [<key>]` | Somebody merged the sprint PR while the sprint runs. Everything that lands from now on reaches a merged branch. Tell nobody to stop: let the running ticket land. Before the next one launches, name the follow-up branch in `BRANCH`, in `facts.env` and in every rendered prompt not launched yet, and say there: the old PR is merged, cut the new branch off `origin/<base>` once the running ticket has ended, carry the commits after the merge onto it (merge the sprint branch into it; the squash already holds the rest, so conflicts resolve to the sprint side when the base did not change those files since). The follow-up PR names the merged one and opens with `gh pr create --draft`, then `gh pr ready` after its last push: a safety hook refuses a create without `--draft`. |
 | `STRANDED <tags>` | A successor is wired (or a tag claimed) but no session and no status appeared for five sweeps. Something failed to launch it: check `state/<tag>.launch.log` and `EVENTS.log`, then launch it with `launch.sh <WS> <tag> --reclaim`, which drops the stale claim and refuses if the tag has a session. A tag whose launch failed (`BLOCKED: could not ...`) needs no flag: plain `launch.sh` retries it. |
 | `UNCLOSED <tags>` | The runner's last pass could not remove these finished sessions from the agent list. The work is not affected. Name them in the morning report so the user can `claude rm <id>` them. |
 | `CHAIN-DONE async=<tags>` | Every blocking tag has ended; only async tags (the `CI` ticket, then `RETRO`) still run. **Write the morning report now** - do not wait for CI or the retro - with the CI line as it stands. Keep the follower armed: the runner still revives the CI ticket and closes its session when it ends. |

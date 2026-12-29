@@ -4,6 +4,7 @@
 # Sourced, not run:  . "$WS/agents.sh"
 # Provides:          agents_json [WORKTREE]   -> a JSON array on stdout, never empty output
 #                    turn_ended SID|FILE      -> 0 if its last turn closed (it waits for a message)
+#                    ended_on_api_error SID|FILE -> 0 if its last message is an API error
 #                    session_pid SID          -> the pid of a LIVE session, or nothing
 #                    nothing_armed SID        -> 0 if it is alive and no tool can wake it
 #                    stop_session SID         -> stop it, and return 0 only once it is gone
@@ -50,6 +51,49 @@ if [ -n "$_ns_compact" ]; then
 fi
 SESSION_SETTINGS="$SESSION_SETTINGS}"
 unset _ns_model _ns_compact
+
+# decline_undecided_mcp <dir>: add to SESSION_SETTINGS a "no" for every server in <dir>/.mcp.json
+# the user has not decided on. Claude Code asks about such a server at startup, before it reads the
+# prompt, and nobody is there to answer: on 2026-12-28 T02 and REVIEW-C1 of attach-triggered-row
+# stopped on that question, and each resume met it again. It only ever declines, for the sprint's
+# sessions alone: approving a server is the user's decision. An approval in the main checkout's
+# settings.local.json counts for its worktrees; its enableAllProjectMcpServers does not (it was
+# set that night, and the question came anyway). Any error leaves SESSION_SETTINGS as it was.
+decline_undecided_mcp() {
+  local dir="${1:-}" main="" out
+  [ -n "$dir" ] && [ -f "$dir/.mcp.json" ] || return 0
+  main="$(cd "$dir" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo .)/.." 2>/dev/null && pwd -P)" || main=""
+  out="$(python3 -I - "$SESSION_SETTINGS" "$dir" "$main" 2>/dev/null <<'PY'
+import json, os, sys
+settings, tree, main = json.loads(sys.argv[1]), sys.argv[2], sys.argv[3]
+def read(path):
+    try:
+        with open(path) as f: data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+config = os.environ.get("CLAUDE_CONFIG_DIR")
+home = os.path.expanduser("~")
+own = [read(os.path.join(config or os.path.join(home, ".claude"), "settings.json")),
+       read(os.path.join(tree, ".claude/settings.json")),
+       read(os.path.join(tree, ".claude/settings.local.json"))]
+projects = read(os.path.join(config or home, ".claude.json")).get("projects") or {}
+own += [projects.get(p) or {} for p in {tree, os.path.realpath(tree)}]
+if any(s.get("enableAllProjectMcpServers") is True for s in own):
+    sys.exit(0)
+shared = [projects.get(main) or {}, read(os.path.join(main, ".claude/settings.local.json"))] if main else []
+decided = {n for s in own + shared
+           for k in ("enabledMcpjsonServers", "disabledMcpjsonServers") for n in s.get(k) or []}
+servers = read(os.path.join(tree, ".mcp.json")).get("mcpServers") or {}
+undecided = sorted(n for n in servers if n not in decided)
+if undecided:
+    settings["disabledMcpjsonServers"] = undecided
+    print(json.dumps(settings, separators=(",", ":")))
+PY
+)" || return 0
+  [ -z "$out" ] || SESSION_SETTINGS="$out"
+  return 0
+}
 
 # shellcheck shell=bash
 
@@ -143,6 +187,26 @@ for line in sys.stdin:
 sys.exit(0 if last=="ended" else 1)'
 }
 
+# ---------------------------------------------------------------- did it stop on an API error?
+#
+# ended_on_api_error SID|TRANSCRIPT -> 0 when the last user or assistant record of the main thread is
+# the harness's own API error message. Any later record, a tool-only one too, means the session went
+# on by itself, so it is 1. classify-error.sh answers another question: it wants TEXT after the error
+# before it says recovered, so it still names the error while a session recovers through tool calls.
+ended_on_api_error() {
+  local f="$1"
+  [ -f "$f" ] || f="$(ls -t "$HOME"/.claude/projects/*/"$1".jsonl 2>/dev/null | head -1)"
+  [ -n "$f" ] || return 1
+  tail -n 200 "$f" 2>/dev/null | python3 -c 'import json,sys
+err=False
+for line in sys.stdin:
+    try: r=json.loads(line)
+    except Exception: continue
+    if r.get("isSidechain"): continue
+    if r.get("type") in ("user","assistant"): err=bool(r.get("isApiErrorMessage"))
+sys.exit(0 if err else 1)'
+}
+
 # ---------------------------------------------------------------- stopping a session, for real
 #
 # `claude stop` takes the SHORT session id - the `id` field of `claude agents --json`, the eight
@@ -198,6 +262,18 @@ nothing_armed() {
   # pgrep exits 1 for "no match" and 2 or more for an error. Only a clean "no match" counts.
   pgrep -P "$pid" -f 'shell-snapshots' >/dev/null 2>&1
   [ $? -eq 1 ]
+}
+
+# tool_armed SID -> 0 only when the session's process is alive AND runs a tool command (a Monitor
+# or a background Bash). Not the negation of nothing_armed: a missing pid is "not armed" here, so a
+# dead session is never mistaken for one that waits.
+tool_armed() {
+  local pid
+  pid="$(session_pid "$1")"
+  [ -n "$pid" ] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  command -v pgrep >/dev/null 2>&1 || return 1
+  pgrep -P "$pid" -f 'shell-snapshots' >/dev/null 2>&1
 }
 
 # stop_session SID -> 0 once the process is gone (or there was none), 1 if it will not stop.
@@ -312,6 +388,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
         if [ -f "$WS/$f" ]; then v="$(tr -d '[:space:]' < "$WS/$f")" || v=""; fi
         [ -n "$v" ] || { echo "agents.sh settings: no value in $WS/$f - run session-facts.py --derive or bootstrap.sh first" >&2; exit 1; }
       done
+      [ ! -f "$WS/WORKTREE" ] || decline_undecided_mcp "$(cat "$WS/WORKTREE")"
       printf '%s\n' "$SESSION_SETTINGS" ;;
     *) echo "usage: bash agents.sh settings [WS]   (or source it: . \"\$WS/agents.sh\")" >&2; exit 1 ;;
   esac

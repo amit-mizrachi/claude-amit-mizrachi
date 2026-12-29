@@ -28,6 +28,7 @@
 # The strings are the harness's own, taken verbatim from real transcripts:
 #   "You've hit your org's monthly spend limit - run /usage-credits to raise it, ..."
 #   "You've hit your session limit - resets 4:20pm (Asia/Jerusalem)"
+#   "You've hit your 5-hour limit - resets 10:20pm (Asia/Jerusalem)"   (same limit, 2026-12-28 wording)
 #   "Not logged in - Please run /login"
 #   "API Error: Connection closed mid-response. ..."
 #   "API Error: Connection lost mid-response. ..."   (killed a phase conductor on 2026-10-02)
@@ -104,7 +105,7 @@ if "spend limit" in low or "spending limit" in low or "usage-credits" in low:
 
 # --- the rolling session limit. It names its own reset, which is the whole point:
 #     the sprint can wait exactly that long instead of guessing or giving up.
-if "session limit" in low or "usage limit" in low or "rate limit" in low:
+if re.search(r"\b\d+-hour limit|session limit|usage limit|rate limit", low):
     reset = None
     m = re.search(r"resets\s+(\d{1,2})(?::(\d{2}))?\s*([ap]m)?\s*(?:\(([^)]+)\))?", text, re.I)
     if m:

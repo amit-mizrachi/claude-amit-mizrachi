@@ -71,6 +71,8 @@ case "$got" in
   *) no "session limit resolves its reset clock" "want 'quota-session <epoch>', got '$got'" ;;
 esac
 
+check "5-hour limit is the session limit" "$got" "$(c hour-limit.jsonl)"
+
 got="$(c session-limit-no-tz.jsonl)"
 case "$got" in
   "quota-session "*) ok "session limit without a timezone still classifies" ;;
@@ -368,6 +370,8 @@ grep -q 'sleep_after_hours: 12' "$REF/dev-envs/cloud-box.md" "$REF/test-prompt.m
 # The test session is on by default and always ends with an Artifact.
 grep -q 'else \*\*`walk`\*\*' "$REF/../SKILL.md" && ok "the test session defaults to walk" || no "the test session defaults to walk" "SKILL.md default is not walk"
 grep -q 'Every TEST session ends with ONE Artifact' "$REF/test-prompt.md" && ok "every TEST session publishes an Artifact" || no "every TEST session publishes an Artifact" "rule missing"
+grep -q 'Run it after EVERY golden-path step' "$REF/test-prompt.md" && ok "TEST measures its context after every step" || no "TEST measures its context after every step" "rule missing"
+grep -q 'Prove it with ONE control' "$REF/test-prompt.md" && ok "TEST proves a failure is the sprint's with a control" || no "TEST proves a failure is the sprint's with a control" "rule missing"
 grep -q 'NOT RUN - needs <that STEP>' "$REF/test-prompt.md" && ok "a step behind a post-merge human step is NOT RUN" || no "a step behind a post-merge human step is NOT RUN" "rule missing"
 grep -q "Read that workflow's \`on:\` triggers" "$REF/implementer-prompt.md" && ok "a deploy manual step names its workflow trigger" || no "a deploy manual step names its workflow trigger" "rule missing"
 grep -q "Before step 1, \`git status --short\` lists nothing" "$REF/implementer-prompt.md" && ok "an implementer leaves a clean tree before DONE" || no "an implementer leaves a clean tree before DONE" "rule missing"
@@ -1526,6 +1530,19 @@ agent_p "$U" ns-pslug-BUILD working busy "$ARMED"
 check "revive.sh refuses an unarmed revive of a conductor that has re-armed" "0" "$(prv unarmed)"
 check "and launches nothing" "$before" "$(nlaunch)"
 
+# --- studio-box-save-vibe-bundles, 2026-12-19: a session mid-turn under its own 30-minute Monitor
+#     (letting a cloud box idle to sleep) was revived as STALLED at 26m. Inside the Monitor's cap an
+#     armed session is waiting; past it, the stall rule applies again.
+cp "$FIX/clean.jsonl" "$PROJ/$U.jsonl"; ago "$U" 26
+reset_build "$U"
+agent_p "$U" ns-pslug-BUILD working busy "$ARMED"
+before="$(nlaunch)"
+pw
+check "a mid-turn session under an armed Monitor at 26m is not revived" "$before" "$(nlaunch)"
+grep -q "WAITING BUILD $U - idle-26m under an armed" "$P/state/EVENTS.log" \
+  && ok "the armed wait is logged as WAITING" || no "the armed wait is logged as WAITING" "$(grep BUILD "$P/state/EVENTS.log" | tail -2)"
+check "tool_armed: no pid is not armed" "no" "$( ( PATH="$PBIN:$PATH"; . "$P/agents.sh"; agent_p "$U" ns-pslug-BUILD working busy null; tool_armed "$U" ) && echo yes || echo no)"
+
 # --- out of rungs: the abandon writes the status and stops nothing. On 2026-10-02 the abandon
 #     stopped a healthy BUILD conductor, and the sprint runner under its Monitor died with it.
 H=0c0c0c0c-0000-4000-8000-000000000001
@@ -1571,6 +1588,24 @@ check "a session still working is refused" "1" "$(prv idle)"
 rows="$(cat "$P/state/BUILD.revivals" 2>/dev/null | wc -l | tr -d '[:space:]')"
 check "and the refusal writes no ledger row" "0" "$rows"
 
+# --- a refusal is not an action either: no cooldown, so the next sweep retries at once.
+# The pid is a stand-in, never $$: a revive that gets through stops it.
+FRESH=abababab-0000-4000-8000-000000000001
+sleep 318 & FPID=$!
+reset_build "$FRESH"
+rm -f "$P/state/.acted-BUILD"; : > "$P/state/.watch-seen"
+# A tool call after the error: classify-error.sh still names the error, revive.sh sees it working.
+cp "$FIX/connection-lost.jsonl" "$PROJ/$FRESH.jsonl"
+echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{}}]}}' >> "$PROJ/$FRESH.jsonl"
+printf '[{"sessionId":"%s","id":"abababab","name":"ns-pslug-BUILD","state":"blocked","status":"idle","pid":%s,"startedAt":1}]' \
+  "$FRESH" "$FPID" > "$MOCK_STATE/agents.json"
+pw
+grep -q "revive(BUILD,.*rc=1 .*is still WORKING ($FRESH" "$P/state/EVENTS.log" \
+  && ok "a session working again after a lost connection is refused" || no "a session working again after a lost connection is refused" \
+     "$(tail -3 "$P/state/EVENTS.log")"
+check "and the refusal starts no cooldown" "no" "$([ -f "$P/state/.acted-BUILD" ] && echo yes || echo no)"
+
+kill "$FPID" 2>/dev/null
 pkill -f 'sleep 317' 2>/dev/null
 printf '%s\n' "$WAIT" > "$P/state/BUILD.session"
 
@@ -1759,6 +1794,22 @@ dreset; drow working idle "$DPID"; sleep 1
 rc="$(cd "$DC/wt" && denv bash "$D/revive.sh" "$D" T02 idle >/dev/null 2>&1; echo $?)"
 check "revive.sh refuses a live session whose transcript is still growing, whatever its status" "1" "$rc"
 check "and launches nothing" "0" "$(dlaunches)"
+
+# The night of 2026-12-24: a dropped connection leaves a live pid and a fresh file, and the first
+# revive was refused as "still WORKING". The bookkeeping row after the error is what the harness
+# really writes. Asked of session_is_active itself: a whole revive would go on to stop $DPID.
+DERR='{"type":"assistant","isApiErrorMessage":true,"message":{"content":[{"type":"text","text":"API Error: Connection lost mid-response"}]}}'
+DTOOL='{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{}}]}}'
+sed -n '/^harness_status()/,/^}/p; /^GROWING_MIN=/p; /^session_is_active()/,/^}/p' "$REF/revive.sh" > "$DC/active.sh"
+dactive() { ( . "$D/agents.sh"; WT="$DC/wt"; ACTIVE_STALL_MIN=20; . "$DC/active.sh"; denv session_is_active "$DSID" ) && echo working || echo dead; }
+dreset; drow working idle "$DPID"; printf '%s\n' "$DERR" '{"type":"last-prompt"}' >> "$DT"
+check "a live session whose last message is an API error is not working, however fresh its file" "dead" "$(dactive)"
+drow working busy "$DPID"
+check "the same session reading busy is left alone" "working" "$(dactive)"
+drow working idle "$DPID"; mkdir -p "${DT%.jsonl}/subagents"; : > "${DT%.jsonl}/subagents/agent-a.jsonl"
+check "and so is one with a subagent still writing" "working" "$(dactive)"
+rm -rf "${DT%.jsonl}"; printf '%s\n' "$DTOOL" >> "$DT"
+check "a tool call after the error means it recovered by itself" "working" "$(dactive)"
 
 # The harness says it in words when a resume finds the session still running.
 dreset; drow working idle null; echo 1 > "$DC/mock/fork-note"
@@ -2096,6 +2147,9 @@ grep -q 'accept\.sh' "$REF/review-find-prompt.md" \
 grep -q 'bash <WS>/accept.sh <WS> 540 "[$]PWD"$' "$REF/ci-prompt.md" \
   && ok "the CI ticket reads CI in short waits, from its own tree" \
   || no "the CI ticket reads CI in short waits, from its own tree" "no accept.sh call on \$PWD"
+grep -q 'No test lane ran at the head' "$REF/ci-prompt.md" \
+  && ok "the CI ticket runs the suite itself when no PR lane can run" \
+  || no "the CI ticket runs the suite itself when no PR lane can run" "a draft or conflicted PR leaves the night untested"
 grep -q 'Run it in the foreground, as a Bash call of its own with `timeout: 600000`' "$REF/ci-prompt.md" \
   && ok "the CI ticket waits for CI in the foreground" || no "the CI ticket waits for CI in the foreground" "no foreground rule"
 grep -q 'Never `cd <WORKTREE>`' "$REF/ci-prompt.md" \
@@ -2305,6 +2359,11 @@ check "launch.sh starts T01 in <WS>/work" "0" "$(tl T01)"
 check "after marking <WS>/work trusted" "True" "$(trusted "$TH/home/.claude.json" "$TQ/work")"
 check "launch.sh starts a tag in a folder outside the run" "0" "$(tl T02)"
 check "and never trusts that folder - it is the user's" "False" "$(trusted "$TH/home/.claude.json" "$TH/repo")"
+# A snapshot tag's own tree beside the user's repo is one launch.sh made, so it is trusted.
+mkdir -p "$TH/repo-T03"; git -C "$TH/repo-T03" init -q; printf 'do it\n' > "$TQ/prompt-T03.txt"
+: > "$TQ/state/T03.snapshot"; printf '%s\n' "$TH/repo-T03" > "$TQ/state/T03.cwd"
+check "launch.sh starts a snapshot tag in its own tree" "0" "$(tl T03)"
+check "and trusts that tree - launch.sh made it (REVIEW-C1, dodly sprint)" "True" "$(trusted "$TH/home/.claude.json" "$TH/repo-T03")"
 PP="$TQ/phases"; mkdir -p "$PP/state"
 cp "$REF/agents.sh" "$REF/repos.sh" "$REF/launch.sh" "$REF/trust.sh" "$PP/"
 printf 'pslug\n' > "$PP/SLUG"; printf 'auto\n' > "$PP/PERMISSION_MODE"; printf 'c\n' > "$PP/prompt-CONDUCTOR.txt"
@@ -2442,6 +2501,31 @@ check "sprint sessions start on the pinned model and compact at the pinned perce
   '{"remoteControlAtStartup":false,"model":"opus[1m]","env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"30"}}' "$got"
 printf %s "$got" | python3 -c 'import json,sys; json.load(sys.stdin)' \
   && ok "SESSION_SETTINGS is valid JSON" || no "SESSION_SETTINGS is valid JSON" "got: $got"
+
+# A server in the repo's .mcp.json that nobody decided on asks at startup, where no one answers.
+MC="$(mktemp -d)"; mkdir -p "$MC/repo/.claude" "$MC/cfg"
+git -C "$MC/repo" init -q && git -C "$MC/repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m x
+git -C "$MC/repo" worktree add -q --detach "$MC/wt" 2>/dev/null
+printf '{"mcpServers":{"known":{},"refused":{},"new":{}}}' > "$MC/wt/.mcp.json"
+printf '{"enabledMcpjsonServers":["known"],"disabledMcpjsonServers":["refused"],"enableAllProjectMcpServers":true}' \
+  > "$MC/repo/.claude/settings.local.json"
+mcp_settings() { CLAUDE_CONFIG_DIR="$MC/cfg" WS="$SS" bash -c '. "$WS/agents.sh"; decline_undecided_mcp "$1"; printf %s "$SESSION_SETTINGS"' _ "$1"; }
+plain="$(WS="$SS" bash -c '. "$WS/agents.sh"; printf %s "$SESSION_SETTINGS"')"
+got="$(mcp_settings "$MC/wt")"
+check "an undecided MCP server is declined, a decided one is left alone" "new" \
+  "$(printf '%s' "$got" | python3 -c 'import json,sys; print(",".join(json.load(sys.stdin)["disabledMcpjsonServers"]))' 2>&1)"
+check "declining keeps every other setting" "$(printf '%s' "$plain" | python3 -c 'import json,sys; print(json.load(sys.stdin))')" \
+  "$(printf '%s' "$got" | python3 -c 'import json,sys; d=json.load(sys.stdin); d.pop("disabledMcpjsonServers"); print(d)' 2>&1)"
+check "a tree with no .mcp.json changes nothing" "$plain" "$(mcp_settings "$MC/repo")"
+printf 'not json' > "$MC/wt/.mcp.json"
+check "a broken .mcp.json changes nothing" "$plain" "$(mcp_settings "$MC/wt")"
+printf '{"mcpServers":{"new":{}}}' > "$MC/wt/.mcp.json"; printf '{"enableAllProjectMcpServers":true}' > "$MC/cfg/settings.json"
+check "a user who approves every project server is not overruled" "$plain" "$(mcp_settings "$MC/wt")"
+for f in launch.sh revive.sh; do
+  grep -B2 'claude --bg --settings' "$REF/$f" | grep -q 'decline_undecided_mcp "$WT"' \
+    && ok "$f declines undecided servers first" || no "$f declines undecided servers first" "no call"
+done
+rm -rf "$MC"
 rm -rf "$SS"
 
 # retro-digest.sh condenses each session's transcript; the retro never reads one whole.
@@ -2452,15 +2536,28 @@ import json, sys
 rows = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t%d" % i, "name": "Read", "input": {"file_path": "/r/a.ts"}}]}} for i in range(3)]
 rows += [{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t%d" % i, "content": "x" * 4096}]}} for i in range(3)]
 rows += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "b1", "name": "Bash", "input": {"command": "pnpm lint"}}]}},
-         {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b1", "is_error": True, "content": "lint failed: no-floating-promises"}]}}]
+         {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b1", "is_error": True, "content": "lint failed: no-floating-promises"}]}},
+         {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "b2", "name": "Bash", "input": {"command": "sed x"}}]}},
+         {"type": "system", "subtype": "compact_boundary"}]
+rows += [{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b2", "is_error": True,
+          "content": "PreToolUse:Bash hook error: [" + "x" * 300 + "]: BLOCKED: quoted program"}]}}] * 2
+rows += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "b3", "name": "Bash", "input": {"command": "git push"}}]}},
+         {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b3", "is_error": True,
+          "content": "Exit code 1\n" + "\x1b[38;2;0;0;0m\u2500" * 60 + "\nhook: pre-push\n" + "y" * 300 + "\n ! [rejected] HEAD -> b (fetch first)\n" + "hint: pull first\n" * 9}]}}]
 open(sys.argv[1], "w").write("\n".join(json.dumps(r) for r in rows) + "\nnot json\n")
 PY2
 CLAUDE_CONFIG_DIR="$RD" bash "$REF/retro-digest.sh" "$RD" >/dev/null 2>&1
 check "retro-digest.sh writes its page" "0" "$?"
 DG="$(cat "$RD/state/RETRO.digest.md" 2>/dev/null)"
-printf '%s' "$DG" | grep -q 'calls: Read 3, Bash 1' && ok "it counts tool calls by name" || no "it counts tool calls by name" "$DG"
+printf '%s' "$DG" | grep -q 'calls: Read 3, Bash 3' && ok "it counts tool calls by name" || no "it counts tool calls by name" "$DG"
 printf '%s' "$DG" | grep -q 'read 3 times: `/r/a.ts`' && ok "it names a file read three times" || no "it names a file read three times" "$DG"
 printf '%s' "$DG" | grep -q 'Bash pnpm lint -> lint failed: no-floating-promises' && ok "it quotes a failed call" || no "it quotes a failed call" "$DG"
+printf '%s' "$DG" | grep -q 'Bash sed x -> hook BLOCKED: quoted program' && ok "it quotes a hook's reason, not its command line" \
+  || no "it quotes a hook's reason, not its command line" "$DG"
+printf '%s' "$DG" | grep -q 'failed calls: 3' && ok "a result stored twice counts once" || no "a result stored twice counts once" "$DG"
+printf '%s' "$DG" | grep -q 'Exit code 1 hook: pre-push .*rejected\] HEAD -> b (fetch first)`' && ok "it quotes why a push failed, not the hook banner or git's hints" \
+  || no "it quotes why a push failed, not the hook banner or git's hints" "$DG"
+printf '%s' "$DG" | grep -q 'compactions: 1' && ok "it reports a compaction" || no "it reports a compaction" "$DG"
 printf '%s' "$DG" | grep -q 'no transcript found for session `gone0000`' && ok "a missing transcript is one line, not a crash" \
   || no "a missing transcript is one line, not a crash" "$DG"
 rm -rf "$RD"
@@ -2544,6 +2641,12 @@ renv bash "$RP/watch.sh" "$RP" 0 0 --once >/dev/null 2>&1
 check "the last phase (DONE, no next) keeps its row" "0" "$(rmd f6f6f6f6)"
 check "a BLOCKED phase keeps its row" "0" "$(rmd a1a1a1a1)"
 rm -rf "$RT"
+
+# A sprint branch cut with `git switch -c <b> origin/main` tracks `main`, so an argument-less
+# `gh pr view` looks up main's PR: a false NEEDS-PR (agentic-guardrails-n2). Every lookup
+# names the branch.
+bare="$(grep -n 'gh pr view --json\|gh pr view -q' "$REF"/*.sh | head -1)"
+check "every gh pr view names the branch" "" "$bare"
 
 echo
 echo "== $pass passed, $fail failed =="
